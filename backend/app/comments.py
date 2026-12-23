@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import security
+from app import access, security
 from app.db import get_db
 from app.models import Comment, Membership, User, Workspace
 from app.notifications import mentioned, notify
@@ -33,6 +33,7 @@ def list_comments(task_id: int, workspace: Workspace = Depends(member_workspace)
 @router.post("", response_model=CommentOut, status_code=201)
 def new_comment(task_id: int, data: NewComment, workspace: Workspace = Depends(member_workspace),
                 user: User = Depends(security.current_user), db: Session = Depends(get_db)):
+    access.require(db, user, "tarefa.comentar", workspace.id)
     task = _task(db, workspace, task_id)
     comment = Comment(task_id=task.id, author_id=user.id, body=data.body)
     db.add(comment)

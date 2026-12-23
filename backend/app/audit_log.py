@@ -17,7 +17,7 @@ from pydantic import ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app import audit_query, security
+from app import access, audit_query, revert, security
 from app.audit_dashboard import GRID_COLUMNS, DashboardLayout, DashboardWidget, default_widgets
 from app.db import get_db
 from app.models import AuditDashboard, AuditLog, Membership, User, Workspace, now
@@ -37,9 +37,13 @@ ACTIONS = {
     "coluna_criada": ("Criou coluna", "column"), "tarefa_criada": ("Criou tarefa", "task"),
     "tarefa_alterada": ("Alterou tarefa", "task"), "comentario": ("Comentou", "comment"),
     "anexo_enviado": ("Enviou anexo", "attachment"), "painel_alterado": ("Alterou o painel", "user"),
+    "permissoes_alteradas": ("Alterou permissões", "permission"), "grupo_criado": ("Criou grupo", "group"),
+    "grupo_excluido": ("Excluiu grupo", "group"), "grupo_membro_incluido": ("Incluiu no grupo", "group"),
+    "grupo_membro_removido": ("Removeu do grupo", "group"),
 }
 ENTITIES = {"user": "Usuário", "session": "Acesso", "area": "Área", "project": "Projeto", "column": "Coluna",
-            "task": "Tarefa", "comment": "Comentário", "attachment": "Anexo"}
+            "task": "Tarefa", "comment": "Comentário", "attachment": "Anexo", "group": "Grupo",
+            "permission": "Permissão"}
 # Acoes em que o alvo ou o texto revelam o que ha dentro da area
 CONTENT = {"projeto_criado", "coluna_criada", "tarefa_criada", "tarefa_alterada", "comentario", "anexo_enviado"}
 
@@ -60,12 +64,20 @@ def _my_areas(db: Session, user: User) -> set[int]:
     return set(db.scalars(select(Membership.workspace_id).where(Membership.user_id == user.id)))
 
 
+def _audit_areas(db: Session, user: User) -> set[int]:
+    return {wid for wid in _my_areas(db, user) if access.can(db, user, "auditoria.ver", wid)}
+
+
+def _sees_all(db: Session, user: User) -> bool:
+    return access.can(db, user, "auditoria.ver-tudo")
+
+
 def _rows(db: Session, viewer: User, f: Filters) -> list[SimpleNamespace]:
     areas = _my_areas(db, viewer)
     query = select(AuditLog, User.name, Workspace.name).outerjoin(User, User.id == AuditLog.actor_id) \
         .outerjoin(Workspace, Workspace.id == AuditLog.workspace_id)
-    if not viewer.is_admin:
-        query = query.where(AuditLog.workspace_id.in_(areas))
+    if not _sees_all(db, viewer):
+        query = query.where(AuditLog.workspace_id.in_(_audit_areas(db, viewer)))
     if f.action:
         query = query.where(AuditLog.action.in_(f.action))
     if f.user_id:
@@ -92,7 +104,7 @@ def _rows(db: Session, viewer: User, f: Filters) -> list[SimpleNamespace]:
             id=log.id, user_id=log.actor_id, user_name=name, user_email=log.actor_email,
             workspace_id=log.workspace_id, workspace_name=area, action=log.action, action_label=label, entity=kind,
             entity_label=ENTITIES[kind], entity_id=None, details=detail, created_at=at, local=at.astimezone(ZONE),
-            entity_task=None if hidden else log.task_id))
+            entity_task=None if hidden else log.task_id, log=log))
     return rows
 
 
@@ -108,16 +120,31 @@ def search(q: str | None = Query(None, max_length=200), page: int = Query(1, ge=
     keys = ("id", "user_id", "user_name", "user_email", "workspace_id", "workspace_name", "action", "action_label",
             "entity", "entity_label", "entity_id", "details", "created_at")
     start = (page - 1) * page_size
-    return {"items": [{k: getattr(r, k) for k in keys} for r in rows[start:start + page_size]], "total": len(rows),
-            "page": page, "page_size": page_size}
+    reverted = {row.reverts_id: (row.at, name) for row, name in db.execute(
+        select(AuditLog, User.name).outerjoin(User, User.id == AuditLog.actor_id).where(AuditLog.reverts_id.is_not(None)))}
+    items = []
+    for r in rows[start:start + page_size]:
+        at, by = reverted.get(r.id, (None, None))
+        can_revert = bool(r.log.undo) and at is None and revert.allowed(db, user, r.log)
+        items.append({k: getattr(r, k) for k in keys} | {
+            "revertible": can_revert,
+            "revert_summary": revert.summary(json.loads(r.log.undo)) if can_revert else None,
+            "reverted_at": at.replace(tzinfo=timezone.utc) if at else None, "reverted_by_name": by})
+    return {"items": items, "total": len(rows), "page": page, "page_size": page_size}
+
+
+@router.post("/{log_id}/revert")
+def revert_action(log_id: int, user: User = Depends(security.current_user), db: Session = Depends(get_db)):
+    return {"status": "reverted", "summary": revert.revert(db, user, log_id)}
 
 
 @router.get("/options")
 def options(user: User = Depends(security.current_user), db: Session = Depends(get_db)):
     rows = _rows(db, user, Filters(None, None, None, None, None, None, None))
     areas = select(Workspace).order_by(Workspace.name)
-    if not user.is_admin:
-        areas = areas.where(Workspace.id.in_(_my_areas(db, user)))
+    if not _sees_all(db, user):
+        areas = areas.where(Workspace.id.in_(_audit_areas(db, user)))
+    details = access.can(db, user, "usuarios.gerenciar")
     ids = {r.user_id for r in rows if r.user_id is not None}
     logins = dict(db.execute(select(AuditLog.actor_id, func.max(AuditLog.at))
                              .where(AuditLog.action == "entrou").group_by(AuditLog.actor_id)).all())
@@ -128,9 +155,9 @@ def options(user: User = Depends(security.current_user), db: Session = Depends(g
     utc = lambda value: value.replace(tzinfo=timezone.utc) if value else None
     people = [{"id": p.id, "name": p.name, "email": p.email, "is_platform_admin": p.is_admin,
                # Os detalhes da conta sao so para o administrador
-               "groups": member_of.get(p.id, []) if user.is_admin else [],
-               "created_at": utc(p.created_at) if user.is_admin else None,
-               "last_login_at": utc(logins.get(p.id)) if user.is_admin else None,
+               "groups": member_of.get(p.id, []) if details else [],
+               "created_at": utc(p.created_at) if details else None,
+               "last_login_at": utc(logins.get(p.id)) if details else None,
                "login_provider": "password", "picture_url": None}
               for p in db.scalars(select(User).where(User.id.in_(ids)).order_by(User.name))]
     tasks = {r.entity_task: r.workspace_name for r in rows if r.entity_task is not None}
@@ -197,7 +224,8 @@ def get_dashboard(_: User = Depends(security.current_user), db: Session = Depend
 
 
 @router.put("/dashboard")
-def save_dashboard(body: dict, admin: User = Depends(security.admin_user), db: Session = Depends(get_db)):
+def save_dashboard(body: dict, admin: User = Depends(security.current_user), db: Session = Depends(get_db)):
+    access.require(db, admin, "auditoria.painel")
     try:
         layout = DashboardLayout(**body)
     except (ValidationError, TypeError):
@@ -212,7 +240,8 @@ def save_dashboard(body: dict, admin: User = Depends(security.admin_user), db: S
 
 
 @router.delete("/dashboard")
-def reset_dashboard(admin: User = Depends(security.admin_user), db: Session = Depends(get_db)):
+def reset_dashboard(admin: User = Depends(security.current_user), db: Session = Depends(get_db)):
+    access.require(db, admin, "auditoria.painel")
     saved = db.get(AuditDashboard, 1)
     if saved:
         db.delete(saved)

@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
-import { api, type User, type Workspace } from '../api.ts'
+import { can } from '../access.ts'
+import { api, type Access, type Person, type User, type Workspace } from '../api.ts'
 import Icon from '../components/Icon.tsx'
 import NameModal from '../components/NameModal.tsx'
 import PageTitle from '../components/PageTitle.tsx'
 
-export default function Areas({ onChange }: { onChange: () => void }) {
+export default function Areas({ access, onChange }: { access: Access; onChange: () => void }) {
   const [areas, setAreas] = useState<Workspace[]>([])
-  const [people, setPeople] = useState<User[]>([])
+  const [people, setPeople] = useState<Person[]>([])
   const [selected, setSelected] = useState<number | null>(null)
   const [members, setMembers] = useState<number[]>([])
   const [adding, setAdding] = useState(false)
@@ -17,7 +18,7 @@ export default function Areas({ onChange }: { onChange: () => void }) {
 
   useEffect(() => {
     loadAreas()
-    api<User[]>('/users').then(setPeople).catch(fail)
+    api<Person[]>('/users/names').then(setPeople).catch(fail)
   }, [])
 
   // O administrador so le os participantes de areas de que participa
@@ -48,7 +49,9 @@ export default function Areas({ onChange }: { onChange: () => void }) {
     <>
       <PageTitle icon="folder_copy" subtitle="Cada equipe tem a sua. Quem não participa não vê.">Áreas de trabalho</PageTitle>
       <div className="toolbar end">
-        <button className="btn btn-primary" onClick={() => setAdding(true)}><Icon name="add" size={18} />Nova área</button>
+        {can(access, 'areas.criar') && (
+          <button className="btn btn-primary" onClick={() => setAdding(true)}><Icon name="add" size={18} />Nova área</button>
+        )}
       </div>
       {error && <p className="auth-error" role="alert">{error}</p>}
       <div className="settings-tabs">
@@ -62,7 +65,7 @@ export default function Areas({ onChange }: { onChange: () => void }) {
           <h2 className="settings-section-title">Quem participa</h2>
           {people.map((p) => (
             <label key={p.id} className="check">
-              <input type="checkbox" checked={members.includes(p.id)} onChange={() => toggle(p.id, members.includes(p.id))} />
+              <input type="checkbox" checked={members.includes(p.id)} disabled={!can(access, 'area.participantes', selected)} onChange={() => toggle(p.id, members.includes(p.id))} />
               {p.name} ({p.email})
             </label>
           ))}

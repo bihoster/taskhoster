@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from app import security
+from app import access, security
 from app.db import get_db
 from app.models import LoginSession, User
 from app.schemas import Credentials, NewUser, UserOut, UserPatch
@@ -80,13 +80,18 @@ def me(user: User = Depends(security.current_user)):
     return user
 
 
+def user_manager(user: User = Depends(security.current_user), db: Session = Depends(get_db)) -> User:
+    access.require(db, user, "usuarios.gerenciar")
+    return user
+
+
 @router.get("/users", response_model=list[UserOut])
-def list_users(_: User = Depends(security.admin_user), db: Session = Depends(get_db)):
+def list_users(_: User = Depends(user_manager), db: Session = Depends(get_db)):
     return db.scalars(select(User).order_by(User.name)).all()
 
 
 @router.post("/users", response_model=UserOut, status_code=201)
-def create_user(data: NewUser, admin: User = Depends(security.admin_user), db: Session = Depends(get_db)):
+def create_user(data: NewUser, admin: User = Depends(user_manager), db: Session = Depends(get_db)):
     user = _create(db, data, is_admin=False)
     security.audit(db, admin, "pessoa_criada", user.email)
     db.commit()
@@ -94,17 +99,20 @@ def create_user(data: NewUser, admin: User = Depends(security.admin_user), db: S
 
 
 @router.patch("/users/{user_id}", response_model=UserOut)
-def set_active(user_id: int, data: UserPatch, admin: User = Depends(security.admin_user),
+def set_active(user_id: int, data: UserPatch, admin: User = Depends(user_manager),
                db: Session = Depends(get_db)):
     user = db.get(User, user_id)
     if not user:
         raise HTTPException(404, "Pessoa não encontrada")
+    if user.is_admin and not admin.is_admin:
+        raise HTTPException(403, "Só um administrador mexe em um administrador")
     if user.id == admin.id:
         raise HTTPException(400, "Você não pode desativar a própria conta")
     if user.active != data.active:
         user.active = data.active
         if not data.active:
             db.execute(delete(LoginSession).where(LoginSession.user_id == user.id))
-        security.audit(db, admin, "pessoa_reativada" if data.active else "pessoa_desativada", user.email)
+        security.audit(db, admin, "pessoa_reativada" if data.active else "pessoa_desativada", user.email,
+                       undo={"type": "active", "user_id": user.id, "after": data.active})
         db.commit()
     return user

@@ -1,0 +1,86 @@
+"""Desfaz uma acao registrada. Nada some do historico: a reversao e um registro novo que aponta para o original."""
+
+import json
+from datetime import date
+
+from fastapi import HTTPException
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app import access, security
+from app.models import AuditLog, BoardColumn, LoginSession, Membership, Project, Task, User
+
+CHANGED = "O item mudou depois desta ação, então ela não pode ser revertida."
+
+
+def summary(undo: dict) -> str:
+    if undo["type"] == "task":
+        return "A tarefa volta ao valor que tinha antes desta mudança."
+    if undo["type"] == "member":
+        return "A pessoa sai da área." if undo["added"] else "A pessoa volta para a área."
+    return "O usuário é desativado." if undo["after"] else "O usuário é reativado."
+
+
+def allowed(db: Session, user: User, log: AuditLog) -> bool:
+    """Reverter pede a permissao de reverter e tambem a de fazer a mudanca."""
+    kind, area = json.loads(log.undo)["type"], log.workspace_id
+    if not access.can(db, user, "auditoria.reverter", area):
+        return False
+    if kind == "task":
+        return bool(db.get(Membership, (area, user.id))) and access.can(db, user, "tarefa.editar", area)
+    if kind == "member":
+        return access.can(db, user, "area.participantes", area) and (user.is_admin or bool(db.get(Membership, (area, user.id))))
+    return access.can(db, user, "usuarios.gerenciar")
+
+
+def revert(db: Session, actor: User, log_id: int) -> str:
+    log = db.get(AuditLog, log_id)
+    if not log or not log.undo or db.scalar(select(AuditLog.id).where(AuditLog.reverts_id == log_id)):
+        raise HTTPException(404, "Esta ação não pode ser revertida")
+    if not allowed(db, actor, log):
+        raise HTTPException(403, "Você não tem permissão para reverter esta ação")
+    undo = json.loads(log.undo)
+    extra = {"reverts_id": log.id, "workspace_id": log.workspace_id}
+    if undo["type"] == "task":
+        task, field = db.get(Task, undo["task_id"]), undo["field"]
+        now_value = getattr(task, field)
+        if (now_value.isoformat() if isinstance(now_value, date) else now_value) != undo["after"]:
+            raise HTTPException(409, CHANGED)
+        before = undo["before"]
+        if field == "due" and before:
+            before = date.fromisoformat(before)
+        if field == "column_id":
+            column = db.get(BoardColumn, before)
+            if not column or column.project_id != task.project_id:
+                raise HTTPException(409, CHANGED)
+        if field == "assignee_id" and before is not None:
+            area = db.get(Project, task.project_id).workspace_id
+            if not db.get(Membership, (area, before)):
+                raise HTTPException(409, "A pessoa que era responsável saiu da área.")
+        setattr(task, field, before)
+        security.audit(db, actor, "tarefa_alterada", f"TH-{task.id}", task_id=task.id,
+                       detail=f"reverteu: {log.detail}", **extra)
+    elif undo["type"] == "member":
+        person = db.get(User, undo["user_id"])
+        row = db.get(Membership, (log.workspace_id, person.id))
+        if bool(row) != undo["added"]:
+            raise HTTPException(409, CHANGED)
+        if row:
+            db.delete(row)
+            security.audit(db, actor, "pessoa_removida_da_area", person.email, **extra)
+        else:
+            db.add(Membership(workspace_id=log.workspace_id, user_id=person.id))
+            security.audit(db, actor, "pessoa_incluida_na_area", person.email, **extra)
+    else:
+        person = db.get(User, undo["user_id"])
+        if person.is_admin and not actor.is_admin:
+            raise HTTPException(403, "Só um administrador mexe em um administrador")
+        if person.active != undo["after"] or person.id == actor.id:
+            raise HTTPException(409, CHANGED)
+        person.active = not undo["after"]
+        if not person.active:
+            for session in db.scalars(select(LoginSession).where(LoginSession.user_id == person.id)):
+                db.delete(session)
+        security.audit(db, actor, "pessoa_reativada" if person.active else "pessoa_desativada", person.email, **extra)
+    db.commit()
+    return summary(undo)

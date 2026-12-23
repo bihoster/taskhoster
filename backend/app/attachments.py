@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import db as database
-from app import security
+from app import access, security
 from app.db import get_db
 from app.models import Attachment, User, Workspace
 from app.projects import _task
@@ -44,6 +44,7 @@ def upload(task_id: int, file: UploadFile, x_taskhoster: str | None = Header(def
     # Um formulario de outro site do mesmo dominio enviaria o cookie, mas nao consegue mandar cabecalho proprio
     if x_taskhoster is None:
         raise HTTPException(400, "Envio recusado")
+    access.require(db, user, "tarefa.anexar", workspace.id)
     task = _task(db, workspace, task_id)
     content = file.file.read(MAX_BYTES + 1)
     if len(content) > MAX_BYTES:

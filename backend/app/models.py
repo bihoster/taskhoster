@@ -41,6 +41,9 @@ class AuditLog(Base):
     workspace_id: Mapped[int | None]
     task_id: Mapped[int | None]
     detail: Mapped[str | None] = mapped_column(Text)
+    # Como desfazer (JSON) e, numa reversao, qual registro ela desfez
+    undo: Mapped[str | None] = mapped_column(Text)
+    reverts_id: Mapped[int | None]
     # Copia do e-mail no momento da acao, para o registro continuar legivel se a conta mudar
     actor_email: Mapped[str] = mapped_column(String(254))
     action: Mapped[str] = mapped_column(String(60))
@@ -140,3 +143,31 @@ class AuditDashboard(Base):
     widgets: Mapped[str] = mapped_column(Text)
     updated_by: Mapped[str] = mapped_column(String(120))
     updated_at: Mapped[datetime] = mapped_column(default=now)
+
+
+class Group(Base):
+    __tablename__ = "groups"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(80), unique=True)
+    # O grupo padrao vale para todo mundo, sem lista de participantes
+    is_default: Mapped[bool] = mapped_column(default=False)
+
+
+class GroupMember(Base):
+    __tablename__ = "group_members"
+
+    group_id: Mapped[int] = mapped_column(ForeignKey("groups.id"), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+
+
+class Grant(Base):
+    """Uma permissao dada a uma pessoa ou a um grupo. Sem area, vale no sistema todo. So soma, nunca nega."""
+
+    __tablename__ = "grants"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    subject_type: Mapped[str] = mapped_column(String(5))
+    subject_id: Mapped[int]
+    workspace_id: Mapped[int | None]
+    key: Mapped[str] = mapped_column(String(40))

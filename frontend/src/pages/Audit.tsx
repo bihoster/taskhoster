@@ -13,8 +13,8 @@ const TABS = [
 ] as const
 const TIMEZONE = 'America/Sao_Paulo'
 
-/** Igual a do BIHoster: registros e analiticos com os mesmos filtros. So o administrador muda o painel. */
-export default function Audit({ isAdmin }: { isAdmin: boolean }) {
+/** Igual a do BIHoster: registros e analiticos com os mesmos filtros. Mudar o painel pede permissao. */
+export default function Audit({ canEditDashboard }: { canEditDashboard: boolean }) {
   const [tab, setTab] = useState<(typeof TABS)[number]['key']>('records')
   const [filterState, setFilterState] = useState<AuditFilterState>(DEFAULT_FILTERS)
   const [options, setOptions] = useState<AuditOptions | null>(null)
@@ -57,7 +57,7 @@ export default function Audit({ isAdmin }: { isAdmin: boolean }) {
           <AuditTable filters={filters} timezone={TIMEZONE} people={options?.users}
             onFilterBy={(patch) => setFilterState((current) => ({ ...current, ...patch }))} />
         ) : (
-          <AuditAnalytics options={options} filters={filters} canCreate={isAdmin} canEdit={isAdmin} canDelete={isAdmin}
+          <AuditAnalytics options={options} filters={filters} canCreate={canEditDashboard} canEdit={canEditDashboard} canDelete={canEditDashboard}
             onFilterBy={(patch) => setFilterState((current) => toggleFilter(current, patch))} />
         )}
       </div>

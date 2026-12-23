@@ -10,7 +10,7 @@ def test_cada_pessoa_ve_so_as_suas_areas(admin, engine):
     assert admin.get(f"/api/workspaces/{finance}/members").status_code == 404
     assert admin.get("/api/workspaces/all").status_code == 403
     assert admin.post("/api/workspaces", json={"name": "Outra"}).status_code == 403
-    assert admin.post(f"/api/workspaces/{finance}/members", json={"user_id": bruno}).status_code == 403
+    assert admin.post(f"/api/workspaces/{finance}/members", json={"user_id": bruno}).status_code == 404
 
     admin.post("/api/auth/login", json=ADMIN)
     assert admin.post(f"/api/workspaces/{finance}/members", json={"user_id": bruno}).status_code == 204

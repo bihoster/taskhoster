@@ -63,3 +63,9 @@ export type AuditRow = {
 }
 export type AuditOptions = { areas: Workspace[]; people: string[]; actions: string[] }
 export type SearchResult = { workspace_id: number; project_id: number; task_id: number; title: string; area: string }
+export type Access = { system: string[]; areas: Record<string, string[]> }
+export type Group = { id: number; name: string; is_default: boolean; members: number[] }
+export type Person = { id: number; name: string; email: string }
+export type PermissionItem = { key: string; label: string; description: string; scope: 'area' | 'system' }
+export type GrantRow = { key: string; workspace_id: number | null }
+export type Grants = { direct: GrantRow[]; inherited: (GrantRow & { group: string })[] }

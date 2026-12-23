@@ -61,3 +61,8 @@ table.table td { vertical-align: middle; }
 @media (max-width: 767px) {
   .search-bar, .topbar-brand-name { display: none; }
 }
+td.row-actions { text-align: right; white-space: nowrap; }
+.row-actions .btn { margin-left: 6px; }
+.check.permission { align-items: flex-start; }
+.permission small { display: block; color: var(--color-text-muted); }
+fieldset.plain { border: 0; margin: 0; padding: 0; min-width: 0; }

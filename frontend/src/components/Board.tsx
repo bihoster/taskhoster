@@ -4,6 +4,8 @@ import { day, initials } from '../format.ts'
 import Icon from './Icon.tsx'
 
 type Props = {
+  canAdd: boolean
+  canMove: boolean
   columns: Column[]
   tasks: Task[]
   members: User[]
@@ -12,7 +14,7 @@ type Props = {
   onAdd: (title: string, columnId: number) => Promise<boolean>
 }
 
-export default function Board({ columns, tasks, members, onOpen, onMove, onAdd }: Props) {
+export default function Board({ canAdd, canMove, columns, tasks, members, onOpen, onMove, onAdd }: Props) {
   const [adding, setAdding] = useState<number | null>(null)
 
   async function add(event: FormEvent<HTMLFormElement>, columnId: number) {
@@ -45,7 +47,7 @@ export default function Board({ columns, tasks, members, onOpen, onMove, onAdd }
                 <button
                   key={t.id}
                   className="card"
-                  draggable
+                  draggable={canMove}
                   onDragStart={(e) => e.dataTransfer.setData('text/plain', String(t.id))}
                   onClick={() => onOpen(t.id)}
                 >
@@ -59,7 +61,7 @@ export default function Board({ columns, tasks, members, onOpen, onMove, onAdd }
                 </button>
               )
             })}
-            {adding === column.id ? (
+            {!canAdd ? null : adding === column.id ? (
               <form onSubmit={(e) => add(e, column.id)}>
                 <input className="input" name="title" aria-label="Título da tarefa" placeholder="Título e Enter" maxLength={200} autoFocus
                   onKeyDown={(e) => e.key === 'Escape' && setAdding(null)} />

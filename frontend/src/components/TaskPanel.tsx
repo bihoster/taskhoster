@@ -4,6 +4,9 @@ import Comments from './Comments.tsx'
 import Icon from './Icon.tsx'
 
 type Props = {
+  canEdit: boolean
+  canComment: boolean
+  canAttach: boolean
   task: Task
   columns: Column[]
   members: User[]
@@ -18,7 +21,7 @@ type Props = {
   onChange: (change: TaskChange) => void
 }
 
-export default function TaskPanel({ task, columns, members, history, files, filesUrl, onClose, onChange, onUpload, comments, onComment }: Props) {
+export default function TaskPanel({ canEdit, canComment, canAttach, task, columns, members, history, files, filesUrl, onClose, onChange, onUpload, comments, onComment }: Props) {
   const gone = task.assignee_id !== null && !members.some((m) => m.id === task.assignee_id)
   return (
     <aside className="panel" aria-label={`Tarefa TH-${task.id}`}>
@@ -26,6 +29,7 @@ export default function TaskPanel({ task, columns, members, history, files, file
         <small>TH-{task.id}</small>
         <button className="btn btn-ghost" onClick={onClose} title="Fechar" aria-label="Fechar"><Icon name="close" /></button>
       </header>
+      <fieldset className="plain" disabled={!canEdit}>
       <input className="input title" aria-label="Título" key={`t${task.id}${task.title}`} defaultValue={task.title} maxLength={200}
         onBlur={(e) => {
           const title = e.target.value.trim()
@@ -63,7 +67,8 @@ export default function TaskPanel({ task, columns, members, history, files, file
           </select>
         </dd>
       </dl>
-      <Comments comments={comments} members={members} onSend={onComment} />
+      </fieldset>
+      <Comments comments={comments} members={members} onSend={onComment} canSend={canComment} />
       <h3>Anexos</h3>
       <ul className="files">
         {files.map((f) => (
@@ -73,6 +78,7 @@ export default function TaskPanel({ task, columns, members, history, files, file
           </li>
         ))}
       </ul>
+      {canAttach && (<>
       <input type="file" aria-label="Anexar arquivo"
         onChange={(e) => {
           const file = e.target.files?.[0]
@@ -80,6 +86,7 @@ export default function TaskPanel({ task, columns, members, history, files, file
           e.target.value = ''
         }} />
       <p className="hint">Até 10 MB. Um anexo enviado não pode ser removido.</p>
+      </>)}
       <h3>Histórico</h3>
       <ul className="history">
         {history.map((h, i) => (

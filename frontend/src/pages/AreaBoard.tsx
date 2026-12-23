@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { api, type Attachment, type Column, type Comment, type Entry, type Project, type Task, type TaskChange, type User, type Workspace } from '../api.ts'
+import { can } from '../access.ts'
+import { api, type Access, type Attachment, type Column, type Comment, type Entry, type Project, type Task, type TaskChange, type User, type Workspace } from '../api.ts'
 import Board from '../components/Board.tsx'
 import Icon from '../components/Icon.tsx'
 import NameModal from '../components/NameModal.tsx'
@@ -10,7 +11,8 @@ type Data = { columns: Column[]; tasks: Task[] }
 
 export type Target = { projectId: number; taskId: number; seq: number }
 
-export default function AreaBoard({ area, target }: { area: Workspace; target?: Target }) {
+export default function AreaBoard({ area, target, access }: { area: Workspace; target?: Target; access: Access }) {
+  const allowed = (key: string) => can(access, key, area.id)
   const base = `/workspaces/${area.id}`
   const [projects, setProjects] = useState<Project[] | null>(null)
   const [projectId, setProjectId] = useState<number | undefined>(target?.projectId)
@@ -94,16 +96,18 @@ export default function AreaBoard({ area, target }: { area: Workspace; target?: 
           ))}
         </div>
         <div className="flex-row gap-sm">
-          {project && (
+          {project && allowed('projeto.criar') && (
             <button className="btn btn-secondary btn-sm" onClick={() => setNaming('column')}><Icon name="view_column" size={16} />Nova coluna</button>
           )}
-          <button className="btn btn-primary btn-sm" onClick={() => setNaming('project')}><Icon name="add" size={16} />Novo projeto</button>
+          {allowed('projeto.criar') && (
+            <button className="btn btn-primary btn-sm" onClick={() => setNaming('project')}><Icon name="add" size={16} />Novo projeto</button>
+          )}
         </div>
       </div>
       {error && <p className="auth-error" role="alert">{error}</p>}
       {!project && <p className="empty-state">Esta área ainda não tem projeto. Crie o primeiro.</p>}
       {board && (
-        <Board columns={board.columns} tasks={board.tasks} members={members} onOpen={setOpenId}
+        <Board canAdd={allowed('tarefa.criar')} canMove={allowed('tarefa.editar')} columns={board.columns} tasks={board.tasks} members={members} onOpen={setOpenId}
           onMove={(id, column_id) => change(id, { column_id })}
           onAdd={(title, column_id) => save(() => api(`${base}/projects/${project!.id}/tasks`, 'POST', { title, column_id }))} />
       )}
@@ -112,7 +116,8 @@ export default function AreaBoard({ area, target }: { area: Workspace; target?: 
           onSave={naming === 'project' ? createProject : createColumn} />
       )}
       {open && board && (
-        <TaskPanel task={open} columns={board.columns} members={members}
+        <TaskPanel canEdit={allowed('tarefa.editar')} canComment={allowed('tarefa.comentar')} canAttach={allowed('tarefa.anexar')}
+          task={open} columns={board.columns} members={members}
           history={history?.taskId === open.id ? history.entries : []}
           files={files?.taskId === open.id ? files.items : []}
           filesUrl={`/api${base}/tasks/${open.id}/attachments`}

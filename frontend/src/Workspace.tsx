@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { api, type User, type Workspace as Area } from './api.ts'
+import { can, NO_ACCESS } from './access.ts'
+import { api, type Access, type User, type Workspace as Area } from './api.ts'
 import AccountMenu from './components/AccountMenu.tsx'
 import Icon from './components/Icon.tsx'
 import Notices from './components/Notices.tsx'
@@ -16,6 +17,7 @@ type Props = { user: User; onUser: (user: User) => void; onLogout: () => void }
 export default function Workspace({ user, onUser, onLogout }: Props) {
   const [areas, setAreas] = useState<Area[]>([])
   const [chosenId, setChosenId] = useState<number>()
+  const [access, setAccess] = useState<Access>(NO_ACCESS)
   const [page, setPage] = useState<Page>('board')
   const [dark, setDark] = useState(() => document.documentElement.dataset.theme === 'dark')
   // Em tela estreita o menu comeca fechado e abre por cima do conteudo
@@ -25,7 +27,9 @@ export default function Workspace({ user, onUser, onLogout }: Props) {
   const area = areas.find((a) => a.id === chosenId) ?? areas[0]
 
   const loadAreas = () => api<Area[]>('/workspaces').then(setAreas).catch(() => setAreas([]))
-  useEffect(() => { loadAreas() }, [])
+  // As permissoes so escondem botoes; quem barra de verdade e o servidor
+  const loadAccess = () => api<Access>('/access/me').then(setAccess).catch(() => setAccess(NO_ACCESS))
+  useEffect(() => { loadAreas(); loadAccess() }, [])
 
   function go(next: Page) {
     setTarget(undefined)
@@ -79,7 +83,7 @@ export default function Workspace({ user, onUser, onLogout }: Props) {
       <div className="app-body">
         {!collapsed && <div className="app-body-overlay" onClick={() => setCollapsed(true)} />}
         {!collapsed && (
-          <Sidebar page={page} isAdmin={user.is_admin} areas={areas} areaId={area?.id} onPage={go}
+          <Sidebar page={page} access={access} areas={areas} areaId={area?.id} onPage={go}
             onArea={(id) => { setChosenId(id); go('board') }} />
         )}
         <main className="main">
@@ -88,15 +92,15 @@ export default function Workspace({ user, onUser, onLogout }: Props) {
               {page === 'account' ? (
                 <Account user={user} onUser={onUser} areas={areas} />
               ) : page === 'people' ? (
-                <People me={user} />
+                <People me={user} access={access} onSaved={loadAccess} />
               ) : page === 'areas' ? (
-                <Areas onChange={loadAreas} />
+                <Areas access={access} onChange={() => { loadAreas(); loadAccess() }} />
               ) : page === 'audit' ? (
-                <Audit isAdmin={user.is_admin} />
+                <Audit canEditDashboard={can(access, 'auditoria.painel')} />
               ) : !area ? (
                 <p className="empty-state">Você ainda não participa de nenhuma área. Peça a um administrador para incluir você.</p>
               ) : (
-                <AreaBoard key={`${area.id}-${target?.seq ?? 0}`} area={area} target={target} />
+                <AreaBoard key={`${area.id}-${target?.seq ?? 0}`} area={area} target={target} access={access} />
               )}
             </div>
           </div>

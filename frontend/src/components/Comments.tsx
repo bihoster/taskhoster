@@ -2,9 +2,9 @@ import { useState, type FormEvent } from 'react'
 import type { Comment, User } from '../api.ts'
 import { moment } from '../format.ts'
 
-type Props = { comments: Comment[]; members: User[]; onSend: (body: string) => Promise<boolean> }
+type Props = { comments: Comment[]; members: User[]; onSend: (body: string) => Promise<boolean>; canSend: boolean }
 
-export default function Comments({ comments, members, onSend }: Props) {
+export default function Comments({ comments, members, onSend, canSend }: Props) {
   const [body, setBody] = useState('')
 
   async function send(event: FormEvent) {
@@ -23,6 +23,7 @@ export default function Comments({ comments, members, onSend }: Props) {
           </li>
         ))}
       </ul>
+      {canSend && (
       <form onSubmit={send}>
         <textarea className="input" aria-label="Novo comentário" rows={3} maxLength={5000} placeholder="Escreva um comentário"
           value={body} onChange={(e) => setBody(e.target.value)} />
@@ -35,6 +36,7 @@ export default function Comments({ comments, members, onSend }: Props) {
           <button className="btn btn-primary">Comentar</button>
         </div>
       </form>
+      )}
     </>
   )
 }

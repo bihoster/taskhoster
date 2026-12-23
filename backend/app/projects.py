@@ -1,12 +1,12 @@
 """Projetos, colunas e tarefas. Toda rota passa por `member_workspace` e confere que o item e daquela area."""
 
-from datetime import timezone
+from datetime import date, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import security
+from app import access, security
 from app.db import get_db
 from app.models import AuditLog, BoardColumn, Membership, Project, Task, User, Workspace
 from app.notifications import notify
@@ -46,6 +46,7 @@ def list_projects(workspace: Workspace = Depends(member_workspace), db: Session 
 @router.post("/projects", response_model=ProjectOut, status_code=201)
 def new_project(data: Named, workspace: Workspace = Depends(member_workspace),
                 user: User = Depends(security.current_user), db: Session = Depends(get_db)):
+    access.require(db, user, "projeto.criar", workspace.id)
     project = Project(workspace_id=workspace.id, name=data.name)
     db.add(project)
     db.flush()
@@ -67,6 +68,7 @@ def board(project_id: int, workspace: Workspace = Depends(member_workspace), db:
 @router.post("/projects/{project_id}/columns", response_model=ColumnOut, status_code=201)
 def new_column(project_id: int, data: Named, workspace: Workspace = Depends(member_workspace),
                user: User = Depends(security.current_user), db: Session = Depends(get_db)):
+    access.require(db, user, "projeto.criar", workspace.id)
     project = _project(db, workspace, project_id)
     existing = db.scalars(select(BoardColumn).where(BoardColumn.project_id == project.id)).all()
     if any(c.name.lower() == data.name.lower() for c in existing):
@@ -81,6 +83,7 @@ def new_column(project_id: int, data: Named, workspace: Workspace = Depends(memb
 @router.post("/projects/{project_id}/tasks", response_model=TaskOut, status_code=201)
 def new_task(project_id: int, data: NewTask, workspace: Workspace = Depends(member_workspace),
              user: User = Depends(security.current_user), db: Session = Depends(get_db)):
+    access.require(db, user, "tarefa.criar", workspace.id)
     project = _project(db, workspace, project_id)
     column = _column(db, project.id, data.column_id)
     task = Task(project_id=project.id, column_id=column.id, title=data.title)
@@ -116,6 +119,7 @@ def _describe(db: Session, workspace: Workspace, task: Task, field: str, value) 
 @router.patch("/tasks/{task_id}", response_model=TaskOut)
 def change_task(task_id: int, data: TaskPatch, workspace: Workspace = Depends(member_workspace),
                 user: User = Depends(security.current_user), db: Session = Depends(get_db)):
+    access.require(db, user, "tarefa.editar", workspace.id)
     task = _task(db, workspace, task_id)
     for field in data.model_fields_set:
         value = getattr(data, field)
@@ -124,11 +128,13 @@ def change_task(task_id: int, data: TaskPatch, workspace: Workspace = Depends(me
         if value == getattr(task, field):
             continue
         detail = _describe(db, workspace, task, field, value)
+        plain = lambda v: v.isoformat() if isinstance(v, date) else v
+        undo = {"type": "task", "task_id": task.id, "field": field, "before": plain(getattr(task, field)), "after": plain(value)}
         setattr(task, field, value)
         if field == "assignee_id" and value is not None:
             notify(db, db.get(User, value), user, task, f'colocou você como responsável por TH-{task.id} "{task.title}"')
         security.audit(db, user, "tarefa_alterada", f"TH-{task.id}", workspace_id=workspace.id, task_id=task.id,
-                       detail=detail)
+                       detail=detail, undo=undo)
     db.commit()
     return task
 

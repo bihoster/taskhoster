@@ -7,6 +7,7 @@ from app.audit_log import router as audit_router
 from app.account import router as account_router
 from app.comments import router as comments_router
 from app.db import DATA_DIR, init_db
+from app.permissions import router as permissions_router
 from app.notifications import router as notifications_router
 from app.search import router as search_router
 from app.projects import router as projects_router
@@ -22,6 +23,7 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="taskhoster", lifespan=lifespan)
+app.include_router(permissions_router)
 app.include_router(router)
 app.include_router(workspaces_router)
 app.include_router(projects_router)

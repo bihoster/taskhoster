@@ -11,6 +11,8 @@ import { formatDateTime } from "../../utils/datetime";
 import type { AuditFilterState } from "../../utils/auditFilterState";
 import { todayIn } from "../../utils/auditPeriod";
 import FilterValue from "./FilterValue";
+import RevertDialog from "./RevertDialog";
+import { useToast } from "../../context/ToastContext";
 import PersonHover from "./PersonHover";
 import TablePagination from "../TablePagination";
 import { DEFAULT_PAGE_SIZE, readStoredPageSize, storePageSize, totalPages } from "../../utils/pagination";
@@ -41,6 +43,10 @@ export default function AuditTable({ filters, timezone, people, onFilterBy }: Pr
   // A quantidade por página escolhida fica guardada no navegador e vale para todas as tabelas
   const [pageSize, setPageSize] = useState(() => readStoredPageSize(DEFAULT_PAGE_SIZE));
   const [result, setResult] = useState<Result | null>(null);
+  const [reverting, setReverting] = useState<AuditLogEntry | null>(null);
+  // Sobe a cada reversao para a tabela buscar de novo
+  const [refresh, setRefresh] = useState(0);
+  const { showToast } = useToast();
 
   // Espera a pessoa parar de digitar para nao buscar a cada letra
   useEffect(() => {
@@ -51,7 +57,7 @@ export default function AuditTable({ filters, timezone, people, onFilterBy }: Pr
   // Mudou filtro ou busca: volta para a pagina 1 (derivado, sem efeito extra)
   const scope = `${JSON.stringify(filters)}|${query}`;
   const page = pageState.scope === scope ? pageState.page : 1;
-  const requestKey = `${scope}|${page}|${pageSize}`;
+  const requestKey = `${scope}|${page}|${pageSize}|${refresh}`;
 
   useEffect(() => {
     let cancelled = false;
@@ -101,6 +107,7 @@ export default function AuditTable({ filters, timezone, people, onFilterBy }: Pr
                 <th>Recurso</th>
                 <th>Onde</th>
                 <th>Detalhes</th>
+                <th>Reversão</th>
               </tr>
             </thead>
             <tbody>
@@ -157,6 +164,19 @@ export default function AuditTable({ filters, timezone, people, onFilterBy }: Pr
                       describe(log)
                     )}
                   </td>
+                  <td className="audit-revert-cell">
+                    {log.revertible ? (
+                      <button type="button" className="btn btn-ghost audit-revert" title={log.revert_summary ?? undefined}
+                        onClick={() => setReverting(log)}>
+                        <span className="material-symbols-outlined" style={{ fontSize: 18 }} aria-hidden="true">undo</span>
+                        Reverter
+                      </button>
+                    ) : log.reverted_at ? (
+                      <span className="audit-reverted" title={`Revertida em ${formatDateTime(log.reverted_at, timezone)}`}>
+                        Revertida{log.reverted_by_name ? ` por ${log.reverted_by_name}` : ""}
+                      </span>
+                    ) : null}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -178,6 +198,18 @@ export default function AuditTable({ filters, timezone, people, onFilterBy }: Pr
         />
       )}
 
+
+      {reverting && (
+        <RevertDialog
+          entry={reverting}
+          onClose={() => setReverting(null)}
+          onReverted={(summary) => {
+            setReverting(null);
+            setRefresh((tick) => tick + 1);
+            showToast(`Ação revertida. ${summary}`);
+          }}
+        />
+      )}
     </div>
   );
 }

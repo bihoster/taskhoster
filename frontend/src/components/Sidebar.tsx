@@ -1,23 +1,24 @@
-import type { Workspace } from '../api.ts'
+import { can, canSomewhere } from '../access.ts'
+import type { Access, Workspace } from '../api.ts'
 import Icon from './Icon.tsx'
 
 export type Page = 'board' | 'people' | 'areas' | 'audit' | 'account'
 
 type Props = {
   page: Page
-  isAdmin: boolean
+  access: Access
   areas: Workspace[]
   areaId: number | undefined
   onArea: (id: number) => void
   onPage: (page: Page) => void
 }
 
-export default function Sidebar({ page, isAdmin, areas, areaId, onArea, onPage }: Props) {
+export default function Sidebar({ page, access, areas, areaId, onArea, onPage }: Props) {
   const modules: { show: boolean; page: Page; icon: string; label: string }[] = [
     { show: true, page: 'board', icon: 'view_kanban', label: 'Quadro' },
-    { show: isAdmin, page: 'people', icon: 'group', label: 'Gerenciar usuários' },
-    { show: isAdmin, page: 'areas', icon: 'folder_copy', label: 'Áreas de trabalho' },
-    { show: true, page: 'audit', icon: 'fact_check', label: 'Auditoria' },
+    { show: can(access, 'usuarios.gerenciar') || can(access, 'permissoes.editar'), page: 'people', icon: 'group', label: 'Gerenciar usuários' },
+    { show: can(access, 'areas.criar') || canSomewhere(access, 'area.participantes'), page: 'areas', icon: 'folder_copy', label: 'Áreas de trabalho' },
+    { show: canSomewhere(access, 'auditoria.ver') || can(access, 'auditoria.ver-tudo'), page: 'audit', icon: 'fact_check', label: 'Auditoria' },
   ]
   return (
     <aside className="sidebar">

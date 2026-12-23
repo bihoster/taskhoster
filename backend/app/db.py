@@ -2,7 +2,7 @@ import os
 from pathlib import Path
 
 from sqlalchemy import create_engine
-from sqlalchemy.orm import DeclarativeBase, sessionmaker
+from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 DATA_DIR = Path(os.environ.get("DATA_DIR", Path(__file__).resolve().parents[1] / "data"))
 
@@ -19,14 +19,19 @@ def _add_missing_columns(bind) -> None:
     """create_all nao altera tabela que ja existe; coluna nova entra aqui e precisa aceitar vazio."""
     with bind.begin() as connection:
         existing = {row[1] for row in connection.exec_driver_sql("PRAGMA table_info(audit_log)")}
-        for name, kind in (("workspace_id", "INTEGER"), ("task_id", "INTEGER"), ("detail", "TEXT")):
+        for name, kind in (("workspace_id", "INTEGER"), ("task_id", "INTEGER"), ("detail", "TEXT"),
+                           ("undo", "TEXT"), ("reverts_id", "INTEGER")):
             if name not in existing:
                 connection.exec_driver_sql(f"ALTER TABLE audit_log ADD COLUMN {name} {kind}")
 
 
 def init_db(bind=engine) -> None:
+    from app import access  # importa aqui para nao fechar um ciclo com os modelos
+
     Base.metadata.create_all(bind)
     _add_missing_columns(bind)
+    with Session(bind) as session:
+        access.seed(session)
     # O banco recusa mudar a auditoria, mesmo que um codigo futuro tente
     with bind.begin() as connection:
         for action in ("update", "delete"):
