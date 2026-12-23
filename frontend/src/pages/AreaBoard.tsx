@@ -108,7 +108,7 @@ export default function AreaBoard({ area, target, access }: { area: Workspace; t
     let created: Task | undefined
     if (await save(async () => { created = await api<Task>(`${base}/tasks/${id}/copy`, 'POST') })) {
       setOpenId(created!.id)
-      toast('Cópia criada.')
+      toast('Tarefa duplicada.')
     }
   }
 

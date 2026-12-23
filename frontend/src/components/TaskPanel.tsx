@@ -60,7 +60,7 @@ export default function TaskPanel({ canEdit, canComment, canAttach, canManage, f
         <header>
           <small>TH-{task.id} em {columns.find((c) => c.id === task.column_id)?.name}</small>
           <div className="panel-tools">
-            {onCopy && <button type="button" className="btn btn-ghost btn-sm" onClick={onCopy}><Icon name="content_copy" size={16} />Copiar</button>}
+            {onCopy && <button type="button" className="btn btn-ghost btn-sm" onClick={onCopy}><Icon name="content_copy" size={16} />Duplicar</button>}
             {canEdit && !task.archived && (
               <button type="button" className="btn btn-ghost btn-sm" onClick={() => onChange({ archived: true })}><Icon name="inventory_2" size={16} />Arquivar</button>
             )}
