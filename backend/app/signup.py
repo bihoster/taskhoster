@@ -1,0 +1,102 @@
+"""Entrar sem ter sido cadastrado por alguem: criacao de conta pela tela de login e login com o Google.
+
+Conta nova nunca e de administrador e nao participa de nenhuma area: nao ve nada ate alguem incluir.
+"""
+
+import secrets
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from pydantic import BaseModel, Field
+from sqlalchemy import delete, func, select
+from sqlalchemy.orm import Session
+
+from app import security
+from app.appearance import current
+from app.db import get_db
+from app.models import LoginSession, User
+from app.schemas import NewUser, UserOut
+
+router = APIRouter(prefix="/api/auth")
+# Tentativas por endereco no mesmo periodo do bloqueio de login
+MAX_ATTEMPTS = 5
+
+
+class GoogleIn(BaseModel):
+    id_token: str = Field(max_length=4096)
+
+
+def verify_google_token(token: str, client_id: str) -> dict:
+    from google.auth.transport import requests as google_requests
+    from google.oauth2 import id_token
+
+    return id_token.verify_oauth2_token(token, google_requests.Request(), client_id)
+
+
+def _limit(request: Request, kind: str) -> str:
+    key = f"{kind}|{request.client.host if request.client else ''}"
+    if security.too_many_failures(key):
+        raise HTTPException(429, "Muitas tentativas. Espere alguns minutos.")
+    return key
+
+
+@router.post("/register", response_model=UserOut, status_code=201)
+def register(data: NewUser, request: Request, db: Session = Depends(get_db)):
+    if not current(db)["allow_registration"] or not db.scalar(select(func.count(User.id))):
+        raise HTTPException(403, "A criação de conta está desativada")
+    # Toda tentativa conta, para ninguem criar contas ou testar e-mails em serie
+    security.add_failure(_limit(request, "cadastro"))
+    if db.scalar(select(User).where(User.email == data.email)):
+        raise HTTPException(409, "Já existe uma pessoa com este e-mail")
+    user = User(email=data.email, name=data.name.strip(), registered_via="self",
+                password_hash=security.hash_password(data.password))
+    db.add(user)
+    db.flush()
+    security.audit(db, user, "conta_criada", user.email)
+    db.commit()
+    return user
+
+
+@router.post("/google", response_model=UserOut)
+def google_login(data: GoogleIn, request: Request, response: Response, db: Session = Depends(get_db)):
+    brand = current(db)
+    if not brand["google_enabled"] or not brand["google_client_id"] or not db.scalar(select(func.count(User.id))):
+        raise HTTPException(403, "O login com Google está desativado")
+    key = _limit(request, "google")
+    try:
+        payload = verify_google_token(data.id_token, brand["google_client_id"])
+    except ValueError:
+        security.add_failure(key)
+        raise HTTPException(401, "O Google não confirmou este acesso") from None
+    email = str(payload.get("email", "")).strip().lower()
+    if not email or payload.get("email_verified") is not True:
+        raise HTTPException(401, "O Google não confirmou o e-mail desta conta")
+
+    domains = [d.strip().lower() for d in (brand["google_domains"] or "").split(",") if d.strip()]
+    listed = email.rsplit("@", 1)[-1] in domains
+    if domains and not listed:
+        raise HTTPException(403, "O domínio deste e-mail não pode entrar com o Google aqui")
+
+    user = db.scalar(select(User).where(User.email == email))
+    if user and not user.active:
+        raise HTTPException(403, "Sua conta está desativada. Fale com quem administra o sistema.")
+    if not user:
+        # Um dominio liberado pelo administrador entra mesmo com o cadastro pela tela fechado
+        if not brand["allow_registration"] and not listed:
+            raise HTTPException(403, "A criação de conta está desativada")
+        name = str(payload.get("name") or email.split("@")[0]).strip()[:120]
+        user = User(email=email, name=name, registered_via="google", google_linked=True,
+                    password_hash=security.hash_password(secrets.token_urlsafe(32)))
+        db.add(user)
+        db.flush()
+        security.audit(db, user, "conta_criada", user.email, detail="pelo Google")
+    elif not user.google_linked:
+        # Quem criou a conta sozinho nao provou que o e-mail era seu. O Google provou agora: a senha antiga e as
+        # sessoes abertas saem, para quem cadastrou o e-mail de outra pessoa nao continuar entrando.
+        if user.registered_via == "self":
+            user.password_hash = security.hash_password(secrets.token_urlsafe(32))
+            db.execute(delete(LoginSession).where(LoginSession.user_id == user.id))
+        user.google_linked = True
+    security.audit(db, user, "entrou", detail="pelo Google")
+    security.start_session(db, user, request, response)
+    db.commit()
+    return user

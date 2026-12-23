@@ -40,6 +40,7 @@ class UserOut(BaseModel):
     is_admin: bool
     active: bool
     created_at: datetime
+    google: bool
 
 
 class NewWorkspace(BaseModel):

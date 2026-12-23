@@ -87,6 +87,7 @@ export default function Account({ user, onUser, areas }: { user: User; onUser: (
       <div className="settings-section">
         <h2 className="settings-section-title">Senha</h2>
         <p className="settings-section-desc">Ao trocar a senha, as outras sessões abertas pedem login de novo. A sua continua aberta.</p>
+        {user.google && <p className="muted">Você também entra com o Google. Se criou a conta só pelo Google, não há senha para trocar aqui.</p>}
         <form className="narrow-form" onSubmit={savePassword}>
           {field('current', 'Senha atual', 'current-password')}
           {field('next', 'Nova senha', 'new-password')}

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { api } from '../api.ts'
 import { DEFAULT, loadAppearance, useAppearance, type Appearance } from '../branding.ts'
 import { ColorField, HEX_COLOR_PATTERN, normalizeHex, PRESET_PALETTES } from '../components/brand.tsx'
+import { GoogleModal, RegistrationModal } from '../components/AuthModals.tsx'
 import { LoginScreenModal, TextScreenModal } from '../components/BrandScreens.tsx'
 import ConfirmDialog from '../components/ConfirmDialog.tsx'
 import Icon from '../components/Icon.tsx'
@@ -214,10 +215,10 @@ function IdentityForm({ brand, onClose }: { brand: Appearance; onClose: () => vo
   )
 }
 
-export default function Administration() {
+export default function Administration({ isAdmin }: { isAdmin: boolean }) {
   const brand = useAppearance()
-  const [tab, setTab] = useState<'general' | 'brand'>('general')
-  const [editing, setEditing] = useState<'app' | 'https' | 'identity' | 'login' | ScreenId>()
+  const [tab, setTab] = useState<'general' | 'brand' | 'auth'>('general')
+  const [editing, setEditing] = useState<'app' | 'https' | 'identity' | 'login' | 'registration' | 'google' | ScreenId>()
   const custom = Boolean(brand.logo_url || brand.favicon_url || brand.primary_color !== DEFAULT.primary_color
     || brand.secondary_color !== DEFAULT.secondary_color)
 
@@ -228,10 +229,10 @@ export default function Administration() {
     <div className="settings-page">
       <div className="settings-header">
         <PageTitle icon="admin_panel_settings">Administração</PageTitle>
-        <p>Gerencie o nome e a marca do sistema.</p>
+        <p>Gerencie a marca, o login e as demais configurações do sistema.</p>
       </div>
       <div className="settings-tabs" role="tablist">
-        {([['general', 'Geral', 'tune'], ['brand', 'Marca', 'palette']] as const).map(([key, label, icon]) => (
+        {([['general', 'Geral', 'settings'], ['brand', 'Marca', 'palette'], ...(isAdmin ? [['auth', 'Autenticação', 'lock'] as const] : [])] as const).map(([key, label, icon]) => (
           <button key={key} role="tab" aria-selected={tab === key} className={`settings-tab ${tab === key ? 'settings-tab-active' : ''}`}
             onClick={() => setTab(key)}><Icon name={icon} size={18} />{label}</button>
         ))}
@@ -247,6 +248,18 @@ export default function Administration() {
                 status: brand.site_url ? 'Com endereço' : 'Sem endereço', highlight: Boolean(brand.site_url), onEdit: () => setEditing('app') },
               { key: 'https', label: 'Acesso seguro (HTTPS)', description: 'Leva quem abrir o sistema por http para https.',
                 status: brand.force_https ? 'Ligado' : 'Desligado', highlight: brand.force_https, onEdit: () => setEditing('https') },
+            ]} />
+          </>
+        ) : tab === 'auth' ? (
+          <>
+            <h2 className="settings-section-title">Autenticação</h2>
+            <p className="settings-section-desc">Como as pessoas criam conta e entram no sistema. Abra uma parte para ajustar e salvar.</p>
+            <SettingsRowList rows={[
+              { key: 'registration', label: 'Criação de conta', description: 'Se novas pessoas podem se cadastrar sozinhas pela tela de login.',
+                status: brand.allow_registration ? 'Permitida' : 'Bloqueada', highlight: brand.allow_registration, onEdit: () => setEditing('registration') },
+              { key: 'google', label: 'Login com Google', description: 'Entrar com uma conta Google, com a lista de domínios aceitos.',
+                summary: brand.google_enabled ? (brand.google_domains ? `Domínios: ${brand.google_domains}` : 'Qualquer conta Google') : undefined,
+                status: brand.google_enabled ? 'Ligado' : 'Desligado', highlight: brand.google_enabled, onEdit: () => setEditing('google') },
             ]} />
           </>
         ) : (
@@ -265,6 +278,8 @@ export default function Administration() {
       {editing === 'app' && <AppModal brand={brand} onClose={() => setEditing(undefined)} />}
       {editing === 'https' && <HttpsModal brand={brand} onClose={() => setEditing(undefined)} />}
       {editing === 'identity' && <IdentityForm brand={brand} onClose={() => setEditing(undefined)} />}
+      {editing === 'registration' && <RegistrationModal brand={brand} onClose={() => setEditing(undefined)} />}
+      {editing === 'google' && <GoogleModal brand={brand} onClose={() => setEditing(undefined)} />}
       {editing === 'login' && <LoginScreenModal brand={brand} onClose={() => setEditing(undefined)} />}
       {SCREENS.map((s) => editing === s.id && <TextScreenModal key={s.id} brand={brand} id={s.id} onClose={() => setEditing(undefined)} />)}
     </div>

@@ -13,11 +13,18 @@ def now() -> datetime:
 class User(Base):
     __tablename__ = "users"
 
+    @property
+    def google(self) -> bool:
+        return bool(self.google_linked)
+
     id: Mapped[int] = mapped_column(primary_key=True)
     email: Mapped[str] = mapped_column(String(254), unique=True)
     name: Mapped[str] = mapped_column(String(120))
     password_hash: Mapped[str] = mapped_column(String(100))
     is_admin: Mapped[bool] = mapped_column(default=False)
+    # Vazio: criada por alguem em Gerenciar usuarios. 'self' ou 'google': entrou por conta propria
+    registered_via: Mapped[str | None] = mapped_column(String(10))
+    google_linked: Mapped[bool | None] = mapped_column(default=False)
     active: Mapped[bool] = mapped_column(default=True)
     created_at: Mapped[datetime] = mapped_column(default=now)
 
@@ -206,5 +213,9 @@ class Appearance(Base):
     force_https: Mapped[bool | None] = mapped_column(default=False)
     login_layout: Mapped[str | None] = mapped_column(String(10))
     login_image: Mapped[str | None] = mapped_column(String(60))
+    allow_registration: Mapped[bool | None] = mapped_column(default=False)
+    google_enabled: Mapped[bool | None] = mapped_column(default=False)
+    google_client_id: Mapped[str | None] = mapped_column(String(200))
+    google_domains: Mapped[str | None] = mapped_column(String(500))
     # Textos das telas de aviso, em JSON; so o que foi personalizado
     texts: Mapped[str | None] = mapped_column(Text)

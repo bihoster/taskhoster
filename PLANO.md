@@ -42,3 +42,4 @@ Chat, sprints, relatórios, automações e integrações.
 - Administracao: nome, cores, logo e favicon (`backend/app/appearance.py`).
 - Administracao > Geral igual a do BIHoster: URL do site, e-mail de suporte, fuso horario e HTTPS.
 - Administracao > Marca igual a do BIHoster: tela de login (centralizada ou dividida) e textos das telas de aviso.
+- Administracao > Autenticacao: criacao de conta (desligada por padrao) e login com Google. So o administrador mexe.

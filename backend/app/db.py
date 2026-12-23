@@ -28,9 +28,15 @@ def _add_missing_columns(bind) -> None:
         for table in ("columns", "lanes"):
             if "removed" not in {row[1] for row in connection.exec_driver_sql(f"PRAGMA table_info({table})")}:
                 connection.exec_driver_sql(f"ALTER TABLE {table} ADD COLUMN removed BOOLEAN")
+        existing = {row[1] for row in connection.exec_driver_sql("PRAGMA table_info(users)")}
+        for name, kind in (("registered_via", "TEXT"), ("google_linked", "BOOLEAN")):
+            if name not in existing:
+                connection.exec_driver_sql(f"ALTER TABLE users ADD COLUMN {name} {kind}")
         existing = {row[1] for row in connection.exec_driver_sql("PRAGMA table_info(appearance)")}
         for name, kind in (("site_url", "TEXT"), ("support_email", "TEXT"), ("timezone", "TEXT"), ("force_https", "BOOLEAN"),
-                           ("login_layout", "TEXT"), ("login_image", "TEXT"), ("texts", "TEXT")):
+                           ("login_layout", "TEXT"), ("login_image", "TEXT"), ("texts", "TEXT"),
+                           ("allow_registration", "BOOLEAN"), ("google_enabled", "BOOLEAN"), ("google_client_id", "TEXT"),
+                           ("google_domains", "TEXT")):
             if name not in existing:
                 connection.exec_driver_sql(f"ALTER TABLE appearance ADD COLUMN {name} {kind}")
 

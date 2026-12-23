@@ -1,4 +1,4 @@
-export type User = { id: number; email: string; name: string; is_admin: boolean; active: boolean; created_at: string }
+export type User = { id: number; email: string; name: string; is_admin: boolean; active: boolean; created_at: string; google?: boolean }
 
 export class ApiError extends Error {
   status: number

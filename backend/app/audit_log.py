@@ -39,7 +39,7 @@ ACTIONS = {
     "tarefa_criada": ("Criou tarefa", "task"),
     "tarefa_alterada": ("Alterou tarefa", "task"), "comentario": ("Comentou", "comment"),
     "anexo_enviado": ("Enviou anexo", "attachment"), "painel_alterado": ("Alterou o painel", "user"),
-    "configuracao_alterada": ("Alterou a configuração", "settings"),
+    "configuracao_alterada": ("Alterou a configuração", "settings"), "conta_criada": ("Criou a própria conta", "user"),
     "permissoes_alteradas": ("Alterou permissões", "permission"), "grupo_criado": ("Criou grupo", "group"),
     "grupo_excluido": ("Excluiu grupo", "group"), "grupo_membro_incluido": ("Incluiu no grupo", "group"),
     "grupo_membro_removido": ("Removeu do grupo", "group"),

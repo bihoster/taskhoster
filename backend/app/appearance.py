@@ -32,7 +32,11 @@ TEXT_LIMITS = {"title": 80, "message": 300, "button": 40}
 TEXT_KEYS = {f"{screen}_{part}": limit for screen in SCREENS for part, limit in TEXT_LIMITS.items()}
 LABELS = {"company_name": "nome", "primary_color": "cor primária", "secondary_color": "cor secundária",
           "site_url": "endereço do site", "support_email": "e-mail de suporte", "timezone": "fuso horário",
-          "force_https": "redirecionar para HTTPS", "login_layout": "layout da tela de login"}
+          "force_https": "redirecionar para HTTPS", "login_layout": "layout da tela de login",
+          "allow_registration": "criação de conta", "google_enabled": "login com Google",
+          "google_client_id": "Client ID do Google", "google_domains": "domínios do Google"}
+# Decidem quem consegue entrar. So o administrador mexe: quem trocasse o Client ID poderia entrar como outra pessoa.
+AUTH_FIELDS = {"allow_registration", "google_enabled", "google_client_id", "google_domains"}
 
 
 class AppearanceIn(BaseModel):
@@ -46,6 +50,10 @@ class AppearanceIn(BaseModel):
     timezone: str | None = None
     force_https: bool | None = None
     login_layout: Literal["centered", "split"] | None = None
+    allow_registration: bool | None = None
+    google_enabled: bool | None = None
+    google_client_id: str | None = Field(default=None, max_length=200)
+    google_domains: str | None = Field(default=None, max_length=500)
     # So os textos enviados mudam; vazio volta ao padrao
     texts: dict[str, str] | None = None
 
@@ -57,7 +65,7 @@ class AppearanceIn(BaseModel):
                 raise ValueError(f"texto inválido ou longo demais: {key}")
         return value
 
-    @field_validator("company_name", "site_url", "support_email", mode="before")
+    @field_validator("company_name", "site_url", "support_email", "google_client_id", "google_domains", mode="before")
     @classmethod
     def trim(cls, value):
         return value.strip() if isinstance(value, str) else value
@@ -106,7 +114,13 @@ def _out(row: Appearance) -> dict:
             "timezone": row.timezone or DEFAULT_TIMEZONE, "force_https": bool(row.force_https),
             "login_layout": row.login_layout or "centered",
             "login_image_url": f"/api/appearance/files/{row.login_image}" if row.login_image else None,
-            "texts": json.loads(row.texts) if row.texts else {}}
+            "texts": json.loads(row.texts) if row.texts else {},
+            "allow_registration": bool(row.allow_registration), "google_enabled": bool(row.google_enabled),
+            "google_client_id": row.google_client_id, "google_domains": row.google_domains}
+
+
+def current(db: Session) -> dict:
+    return _out(_row(db))
 
 
 def zone_of(db: Session) -> tuple[str, ZoneInfo]:
@@ -130,6 +144,8 @@ def read(db: Session = Depends(get_db)):
 def change(data: AppearanceIn, user: User = Depends(manager), db: Session = Depends(get_db)):
     row = _row(db)
     changes = []
+    if not user.is_admin and data.model_dump(exclude_none=True).keys() & AUTH_FIELDS:
+        raise HTTPException(403, "Só um administrador muda a autenticação")
     if data.texts is not None:
         texts = _out(row)["texts"]
         merged = texts | {key: text.strip() for key, text in data.texts.items()}
