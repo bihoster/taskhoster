@@ -1,10 +1,9 @@
 import { useState, type ClipboardEvent, type KeyboardEvent } from 'react'
 import type { Person } from '../api.ts'
+import { plain } from '../format.ts'
 import UserAvatar from './UserAvatar.tsx'
 
 type Props = { people: Person[]; chosen: number[]; onAdd: (ids: number[]) => void; onRemove: (id: number) => void }
-
-const plain = (text: string) => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
 
 /** Convite como no Trello e no Notion: digita o nome ou e-mail, escolhe na sugestao e a pessoa vira uma etiqueta. */
 export default function PeoplePicker({ people, chosen, onAdd, onRemove }: Props) {
