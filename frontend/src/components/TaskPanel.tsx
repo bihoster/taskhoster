@@ -1,4 +1,4 @@
-import type { Column, Entry, Priority, Task, TaskChange, User } from '../api.ts'
+import type { Attachment, Column, Entry, Priority, Task, TaskChange, User } from '../api.ts'
 import { moment } from '../format.ts'
 
 type Props = {
@@ -6,11 +6,15 @@ type Props = {
   columns: Column[]
   members: User[]
   history: Entry[]
+  files: Attachment[]
+  // Endereco da lista de anexos, para os links de baixar
+  filesUrl: string
+  onUpload: (file: File) => void
   onClose: () => void
   onChange: (change: TaskChange) => void
 }
 
-export default function TaskPanel({ task, columns, members, history, onClose, onChange }: Props) {
+export default function TaskPanel({ task, columns, members, history, files, filesUrl, onClose, onChange, onUpload }: Props) {
   const gone = task.assignee_id !== null && !members.some((m) => m.id === task.assignee_id)
   return (
     <aside className="panel" aria-label={`Tarefa TH-${task.id}`}>
@@ -55,6 +59,22 @@ export default function TaskPanel({ task, columns, members, history, onClose, on
           </select>
         </dd>
       </dl>
+      <h3>Anexos</h3>
+      <ul className="files">
+        {files.map((f) => (
+          <li key={f.id}>
+            <a href={`${filesUrl}/${f.id}`} download>{f.name}</a>
+            <small>{Math.max(1, Math.round(f.size / 1024))} KB</small>
+          </li>
+        ))}
+      </ul>
+      <input type="file" aria-label="Anexar arquivo"
+        onChange={(e) => {
+          const file = e.target.files?.[0]
+          if (file) onUpload(file)
+          e.target.value = ''
+        }} />
+      <p className="hint">Até 10 MB. Um anexo enviado não pode ser removido.</p>
       <h3>Histórico</h3>
       <ul className="history">
         {history.map((h, i) => (

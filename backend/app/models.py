@@ -96,3 +96,15 @@ class Task(Base):
     due: Mapped[date | None]
     priority: Mapped[str] = mapped_column(String(10), default="Média")
     created_at: Mapped[datetime] = mapped_column(default=now)
+
+
+class Attachment(Base):
+    __tablename__ = "attachments"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    task_id: Mapped[int] = mapped_column(ForeignKey("tasks.id"))
+    name: Mapped[str] = mapped_column(String(200))
+    size: Mapped[int]
+    # Nome no disco, sorteado; o nome enviado pela pessoa nunca vira caminho
+    stored_as: Mapped[str] = mapped_column(String(40))
+    created_at: Mapped[datetime] = mapped_column(default=now)

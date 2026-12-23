@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { api, type Column, type Entry, type Project, type Task, type TaskChange, type User, type Workspace } from '../api.ts'
+import { api, type Attachment, type Column, type Entry, type Project, type Task, type TaskChange, type User, type Workspace } from '../api.ts'
 import Board from '../components/Board.tsx'
 import TaskPanel from '../components/TaskPanel.tsx'
 
@@ -13,6 +13,7 @@ export default function AreaBoard({ area }: { area: Workspace }) {
   const [members, setMembers] = useState<User[]>([])
   const [openId, setOpenId] = useState<number | null>(null)
   const [history, setHistory] = useState<{ taskId: number; entries: Entry[] }>()
+  const [files, setFiles] = useState<{ taskId: number; items: Attachment[] }>()
   const [error, setError] = useState('')
 
   const project = projects?.find((p) => p.id === projectId) ?? projects?.[0]
@@ -27,12 +28,19 @@ export default function AreaBoard({ area }: { area: Workspace }) {
   const loadHistory = (id: number) =>
     api<Entry[]>(`${base}/tasks/${id}/history`).then((entries) => setHistory({ taskId: id, entries })).catch(fail)
 
+  const loadFiles = (id: number) =>
+    api<Attachment[]>(`${base}/tasks/${id}/attachments`).then((items) => setFiles({ taskId: id, items })).catch(fail)
+
   useEffect(() => {
     loadProjects()
     api<User[]>(`${base}/members`).then(setMembers).catch(fail)
   }, [])
   useEffect(() => { if (project) loadBoard(project.id) }, [project?.id])
-  useEffect(() => { if (openId !== null) loadHistory(openId) }, [openId])
+  useEffect(() => {
+    if (openId === null) return
+    loadHistory(openId)
+    loadFiles(openId)
+  }, [openId])
 
   async function save(action: () => Promise<unknown>) {
     setError('')
@@ -44,7 +52,7 @@ export default function AreaBoard({ area }: { area: Workspace }) {
       fail(e as Error)
     }
     if (project) await loadBoard(project.id)
-    if (openId !== null) await loadHistory(openId)
+    if (openId !== null) await Promise.all([loadHistory(openId), loadFiles(openId)])
     return ok
   }
 
@@ -93,7 +101,14 @@ export default function AreaBoard({ area }: { area: Workspace }) {
       {open && board && (
         <TaskPanel task={open} columns={board.columns} members={members}
           history={history?.taskId === open.id ? history.entries : []}
-          onClose={() => setOpenId(null)} onChange={(patch) => change(open.id, patch)} />
+          files={files?.taskId === open.id ? files.items : []}
+          filesUrl={`/api${base}/tasks/${open.id}/attachments`}
+          onClose={() => setOpenId(null)} onChange={(patch) => change(open.id, patch)}
+          onUpload={(file) => {
+            const form = new FormData()
+            form.append('file', file)
+            save(() => api(`${base}/tasks/${open.id}/attachments`, 'POST', form))
+          }} />
       )}
     </>
   )

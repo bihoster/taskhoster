@@ -9,10 +9,12 @@ export class ApiError extends Error {
 }
 
 export async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+  // Arquivo vai como formulario; o cabecalho proprio e exigido pelo servidor no envio
+  const file = body instanceof FormData
   const response = await fetch(`/api${path}`, {
     method,
-    headers: body ? { 'Content-Type': 'application/json' } : undefined,
-    body: body ? JSON.stringify(body) : undefined,
+    headers: file ? { 'X-Taskhoster': '1' } : body ? { 'Content-Type': 'application/json' } : undefined,
+    body: file ? body : body ? JSON.stringify(body) : undefined,
   })
   if (!response.ok) {
     const detail = (await response.json().catch(() => null))?.detail
@@ -38,3 +40,4 @@ export type Task = {
 }
 export type Entry = { who: string; what: string; at: string }
 export type TaskChange = Partial<Omit<Task, 'id'>>
+export type Attachment = { id: number; name: string; size: number }

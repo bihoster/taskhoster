@@ -46,6 +46,7 @@ test('mostra as tarefas do projeto e grava a mudança de situação', async () =
     '/api/workspaces/3/projects': [200, [{ id: 5, name: 'Site novo' }]],
     '/api/workspaces/3/projects/5/board': [200, { columns: [{ id: 1, name: 'A fazer' }, { id: 2, name: 'Concluído' }], tasks: [task] }],
     '/api/workspaces/3/tasks/7': [200, task],
+    '/api/workspaces/3/tasks/7/attachments': [200, []],
     '/api/workspaces/3/tasks/7/history': [200, [{ who: 'Ana Exemplo', what: 'criou a tarefa', at: '2026-12-23T12:00:00Z' }]],
   })
   render(<App />)
