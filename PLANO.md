@@ -2,6 +2,9 @@
 
 Cada etapa termina com testes passando e só começa depois de aprovada.
 
+As telas foram adiantadas como protótipo com dados fictícios (quadro, arrastar e histórico em `frontend/`), antes da etapa 1.
+Elas não salvam nada; a etapa 2 as liga ao backend.
+
 ## Primeira versão
 
 | Etapa | Entrega | Pronto quando |
@@ -29,4 +32,4 @@ Chat, sprints, relatórios, automações e integrações.
 ## Em aberto
 
 - Licença, a decidir antes de tornar o repositório público.
-- Paleta e logo, a aprovar antes da etapa 2.
+- Logo. A paleta é a do BIHoster.
