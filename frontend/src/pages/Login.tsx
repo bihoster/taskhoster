@@ -16,22 +16,25 @@ export default function Login({ setup, onEnter }: { setup: boolean; onEnter: (us
   }
 
   return (
-    <main className="login">
-      <form className="box" onSubmit={submit}>
-        <p className="brand">taskhoster</p>
-        <h1>{setup ? 'Criar o administrador' : 'Entrar'}</h1>
-        {setup && <p className="subtitle">A primeira conta administra o sistema.</p>}
-        {setup && <label>Nome<input name="name" required minLength={2} autoComplete="name" /></label>}
-        <label>E-mail<input name="email" type="email" required autoComplete="username" /></label>
-        <label>
-          Senha
-          <input name="password" type="password" required minLength={setup ? 10 : 1}
-            autoComplete={setup ? 'new-password' : 'current-password'} />
-        </label>
-        {setup && <small>Pelo menos 10 caracteres.</small>}
-        {error && <p className="error" role="alert">{error}</p>}
-        <button className="primary">{setup ? 'Criar e entrar' : 'Entrar'}</button>
-      </form>
-    </main>
+    <div className="auth-screen">
+      <div className="auth-card card card-elevated">
+        <img src="/icon.svg" alt="" className="auth-logo" />
+        <h1 className="auth-title">{setup ? 'Criar o administrador' : 'Entrar no taskhoster'}</h1>
+        <p className="auth-subtitle">{setup ? 'A primeira conta administra o sistema.' : 'Acesse suas tarefas e projetos'}</p>
+        {error && <p className="auth-error" role="alert">{error}</p>}
+        <form className="auth-form" onSubmit={submit}>
+          {setup && <label className="field">Nome<input className="input" name="name" required minLength={2} autoComplete="name" /></label>}
+          <label className="field">E-mail
+            <input className="input" name="email" type="email" required autoComplete="username" placeholder="voce@empresa.com" />
+          </label>
+          <label className="field">Senha
+            <input className="input" name="password" type="password" required minLength={setup ? 10 : 1}
+              placeholder="********" autoComplete={setup ? 'new-password' : 'current-password'} />
+          </label>
+          {setup && <span className="muted">Pelo menos 10 caracteres.</span>}
+          <button className="btn btn-primary btn-block">{setup ? 'Criar e entrar' : 'Entrar'}</button>
+        </form>
+      </div>
+    </div>
   )
 }

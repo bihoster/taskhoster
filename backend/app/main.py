@@ -4,9 +4,11 @@ from fastapi import FastAPI
 
 from app.attachments import router as attachments_router
 from app.audit_log import router as audit_router
+from app.account import router as account_router
 from app.comments import router as comments_router
 from app.db import DATA_DIR, init_db
 from app.notifications import router as notifications_router
+from app.search import router as search_router
 from app.projects import router as projects_router
 from app.routes import router
 from app.workspaces import router as workspaces_router
@@ -27,6 +29,8 @@ app.include_router(attachments_router)
 app.include_router(comments_router)
 app.include_router(notifications_router)
 app.include_router(audit_router)
+app.include_router(account_router)
+app.include_router(search_router)
 
 
 @app.get("/api/health")

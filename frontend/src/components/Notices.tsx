@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import { api, type Notice } from '../api.ts'
 import { moment } from '../format.ts'
+import { useDropdownMenu } from '../useDropdownMenu.ts'
+import Icon from './Icon.tsx'
 
 export default function Notices({ onOpen }: { onOpen: (notice: Notice) => void }) {
   const [notices, setNotices] = useState<Notice[]>([])
-  const [show, setShow] = useState(false)
+  const { open, setOpen, containerRef, triggerRef } = useDropdownMenu()
   const unread = notices.filter((n) => !n.read).length
 
   const load = () => api<Notice[]>('/notifications').then(setNotices).catch(() => undefined)
@@ -14,30 +16,31 @@ export default function Notices({ onOpen }: { onOpen: (notice: Notice) => void }
     return () => clearInterval(timer)
   }, [])
 
-  async function toggle() {
-    setShow(!show)
-    // Ao fechar, o que foi visto fica como lido
-    if (show && unread > 0) {
-      await api('/notifications/read', 'POST').catch(() => undefined)
-      await load()
-    }
+  async function markRead() {
+    await api('/notifications/read', 'POST').catch(() => undefined)
+    await load()
   }
 
   return (
-    <div className="notices">
-      <button className={unread ? 'primary' : 'ghost'} onClick={toggle}>Avisos{unread ? ` (${unread})` : ''}</button>
-      {show && (
-        <ul>
-          {notices.length === 0 && <li className="empty">Nenhum aviso.</li>}
+    <div ref={containerRef} className="topbar-menu">
+      <button ref={triggerRef} className="btn btn-ghost notice-trigger" onClick={() => setOpen((v) => !v)}
+        title="Avisos" aria-label={unread ? `Avisos (${unread})` : 'Avisos'} aria-expanded={open}>
+        <Icon name={unread ? 'notifications_active' : 'notifications'} />
+        {unread > 0 && <span className="notice-count">{unread}</span>}
+      </button>
+      {open && (
+        <div className="topbar-menu-dropdown notice-dropdown">
+          {notices.length === 0 && <p className="search-bar-empty">Nenhum aviso.</p>}
+          {unread > 0 && (
+            <button className="topbar-menu-item" onClick={markRead}><Icon name="done_all" size={18} />Marcar como lidos</button>
+          )}
           {notices.map((n) => (
-            <li key={n.id}>
-              <button className={n.read ? '' : 'new'} onClick={() => { toggle(); onOpen(n) }}>
-                {n.text}
-                <small>{moment(n.at)}</small>
-              </button>
-            </li>
+            <button key={n.id} className={n.read ? 'topbar-menu-item notice' : 'topbar-menu-item notice new'}
+              onClick={() => { setOpen(false); if (unread) markRead(); onOpen(n) }}>
+              <span>{n.text}<small>{moment(n.at)}</small></span>
+            </button>
           ))}
-        </ul>
+        </div>
       )}
     </div>
   )

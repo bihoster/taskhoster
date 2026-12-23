@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, type AuditOptions, type AuditRow } from '../api.ts'
+import PageTitle from '../components/PageTitle.tsx'
 
 const LABELS: Record<string, string> = {
   admin_criado: 'criou a conta de administrador',
@@ -18,6 +19,8 @@ const LABELS: Record<string, string> = {
   tarefa_alterada: 'alterou uma tarefa',
   comentario: 'comentou',
   anexo_enviado: 'enviou um anexo',
+  nome_alterado: 'alterou o próprio nome',
+  senha_alterada: 'trocou a própria senha',
 }
 
 function sentence(row: AuditRow) {
@@ -65,32 +68,32 @@ export default function Audit() {
 
   return (
     <>
-      <h1>Auditoria</h1>
-      <p className="subtitle">Quem fez o quê e quando. Estes registros não podem ser alterados.</p>
-      <div className="box row">
-        <label>Área
-          <select value={filters.workspace_id} onChange={(e) => set('workspace_id', e.target.value)}>
+      <PageTitle icon="fact_check" subtitle="Quem fez o quê e quando. Estes registros não podem ser alterados.">Auditoria</PageTitle>
+      <div className="settings-section">
+      <div className="filters">
+        <label className="field">Área
+          <select className="input" value={filters.workspace_id} onChange={(e) => set('workspace_id', e.target.value)}>
             <option value="">Todas</option>
             {options?.areas.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
           </select>
         </label>
-        <label>Pessoa
-          <select value={filters.actor} onChange={(e) => set('actor', e.target.value)}>
+        <label className="field">Pessoa
+          <select className="input" value={filters.actor} onChange={(e) => set('actor', e.target.value)}>
             <option value="">Todas</option>
             {options?.people.map((p) => <option key={p}>{p}</option>)}
           </select>
         </label>
-        <label>Ação
-          <select value={filters.action} onChange={(e) => set('action', e.target.value)}>
+        <label className="field">Ação
+          <select className="input" value={filters.action} onChange={(e) => set('action', e.target.value)}>
             <option value="">Todas</option>
             {options?.actions.map((a) => <option key={a} value={a}>{LABELS[a] ?? a}</option>)}
           </select>
         </label>
-        <label>De<input type="date" value={filters.from} onChange={(e) => set('from', e.target.value)} /></label>
-        <label>Até<input type="date" value={filters.to} onChange={(e) => set('to', e.target.value)} /></label>
+        <label className="field">De<input className="input" type="date" value={filters.from} onChange={(e) => set('from', e.target.value)} /></label>
+        <label className="field">Até<input className="input" type="date" value={filters.to} onChange={(e) => set('to', e.target.value)} /></label>
       </div>
-      {error && <p className="error" role="alert">{error}</p>}
-      <table>
+      {error && <p className="auth-error" role="alert">{error}</p>}
+      <table className="table">
         <thead><tr><th>Quando</th><th>Quem</th><th>Área</th><th>O quê</th></tr></thead>
         <tbody>
           {rows.map((r) => (
@@ -103,8 +106,9 @@ export default function Audit() {
           ))}
         </tbody>
       </table>
-      {rows.length === 0 && !error && <p className="subtitle">Nenhum registro com estes filtros.</p>}
-      {more && <button className="ghost" onClick={() => load(rows[rows.length - 1].id)}>Carregar mais</button>}
+      {rows.length === 0 && !error && <p className="empty-state">Nenhum registro com estes filtros.</p>}
+      {more && <button className="btn btn-secondary" onClick={() => load(rows[rows.length - 1].id)}>Carregar mais</button>}
+      </div>
     </>
   )
 }

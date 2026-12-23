@@ -1,0 +1,34 @@
+import type { User } from '../api.ts'
+import { useDropdownMenu } from '../useDropdownMenu.ts'
+import Icon from './Icon.tsx'
+import UserAvatar from './UserAvatar.tsx'
+
+export default function AccountMenu({ user, onAccount, onLogout }: { user: User; onAccount: () => void; onLogout: () => void }) {
+  const { open, setOpen, containerRef, triggerRef } = useDropdownMenu()
+  return (
+    <div ref={containerRef} className="topbar-menu">
+      <button ref={triggerRef} className="btn btn-ghost account-menu-trigger" onClick={() => setOpen((v) => !v)}
+        title="Menu da conta" aria-label="Menu da conta" aria-haspopup="true" aria-expanded={open}>
+        <UserAvatar name={user.name} />
+      </button>
+      {open && (
+        <div className="topbar-menu-dropdown account-menu-dropdown">
+          <div className="account-menu-header">
+            <UserAvatar name={user.name} />
+            <div style={{ minWidth: 0 }}>
+              <div className="user-name" style={{ maxWidth: 200 }}>{user.name}</div>
+              <div className="account-menu-email">{user.email}</div>
+            </div>
+          </div>
+          <div className="topbar-menu-divider" />
+          <button className="topbar-menu-item" onClick={() => { setOpen(false); onAccount() }}>
+            <Icon name="manage_accounts" size={18} />Minha conta
+          </button>
+          <button className="topbar-menu-item" onClick={() => { setOpen(false); onLogout() }}>
+            <Icon name="logout" size={18} />Sair
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}

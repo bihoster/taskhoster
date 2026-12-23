@@ -1,11 +1,19 @@
 <!doctype html>
+<!-- translate="no": os icones sao texto em ingles trocado por uma fonte, e a traducao do navegador quebra a tela -->
 <html lang="pt-BR" translate="no">
   <head>
     <meta charset="UTF-8" />
+    <meta name="google" content="notranslate" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>taskhoster</title>
   </head>
   <body>
+    <script>
+      try {
+        if (localStorage.getItem('theme') === 'dark') document.documentElement.setAttribute('data-theme', 'dark')
+      } catch (e) {}
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

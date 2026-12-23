@@ -39,6 +39,7 @@ class UserOut(BaseModel):
     name: str
     is_admin: bool
     active: bool
+    created_at: datetime
 
 
 class NewWorkspace(BaseModel):
@@ -176,3 +177,22 @@ class AuditOptions(BaseModel):
     areas: list[WorkspaceOut]
     people: list[str]
     actions: list[str]
+
+
+class NewName(BaseModel):
+    name: str = Field(min_length=2, max_length=120)
+
+    trim = field_validator("name", mode="before")(_trim)
+
+
+class NewPassword(BaseModel):
+    current_password: str = Field(max_length=72)
+    new_password: str = Field(min_length=10, max_length=72)
+
+
+class SearchResult(BaseModel):
+    workspace_id: int
+    project_id: int
+    task_id: int
+    title: str
+    area: str

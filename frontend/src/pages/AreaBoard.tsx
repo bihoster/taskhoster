@@ -1,6 +1,9 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState } from 'react'
 import { api, type Attachment, type Column, type Comment, type Entry, type Project, type Task, type TaskChange, type User, type Workspace } from '../api.ts'
 import Board from '../components/Board.tsx'
+import Icon from '../components/Icon.tsx'
+import NameModal from '../components/NameModal.tsx'
+import PageTitle from '../components/PageTitle.tsx'
 import TaskPanel from '../components/TaskPanel.tsx'
 
 type Data = { columns: Column[]; tasks: Task[] }
@@ -18,6 +21,7 @@ export default function AreaBoard({ area, target }: { area: Workspace; target?: 
   const [history, setHistory] = useState<{ taskId: number; entries: Entry[] }>()
   const [files, setFiles] = useState<{ taskId: number; items: Attachment[] }>()
   const [error, setError] = useState('')
+  const [naming, setNaming] = useState<'project' | 'column'>()
 
   const project = projects?.find((p) => p.id === projectId) ?? projects?.[0]
   // So mostra o quadro que pertence ao projeto escolhido, mesmo que uma resposta antiga chegue depois
@@ -65,45 +69,47 @@ export default function AreaBoard({ area, target }: { area: Workspace; target?: 
 
   const change = (id: number, patch: TaskChange) => save(() => api(`${base}/tasks/${id}`, 'PATCH', patch))
 
-  // Formularios de um campo so: novo projeto e nova coluna
-  async function create(event: FormEvent<HTMLFormElement>, path: string, after: (created: Project) => Promise<unknown>) {
-    event.preventDefault()
-    const form = event.currentTarget
-    setError('')
-    try {
-      const created = await api<Project>(path, 'POST', Object.fromEntries(new FormData(form)))
-      form.reset()
-      await after(created)
-    } catch (e) {
-      fail(e as Error)
-    }
+  async function createProject(name: string) {
+    const created = await api<Project>(`${base}/projects`, 'POST', { name })
+    await loadProjects()
+    setProjectId(created.id)
+    setOpenId(null)
   }
 
-  if (!projects) return error ? <p className="error" role="alert">{error}</p> : <p className="status">Carregando...</p>
+  async function createColumn(name: string) {
+    await api(`${base}/projects/${project!.id}/columns`, 'POST', { name })
+    await loadBoard(project!.id)
+  }
+
+  if (!projects) return error ? <p className="auth-error" role="alert">{error}</p> : <div className="page-loading"><div className="page-loading-spinner" /></div>
 
   return (
     <>
-      <h1>{area.name}</h1>
-      <div className="chips">
-        {projects.map((p) => (
-          <button key={p.id} className={p.id === project?.id ? 'primary' : 'ghost'}
-            onClick={() => { setProjectId(p.id); setOpenId(null) }}>{p.name}</button>
-        ))}
-        <form onSubmit={(e) => create(e, `${base}/projects`, async (p) => { await loadProjects(); setProjectId(p.id); setOpenId(null) })}>
-          <input name="name" aria-label="Novo projeto" placeholder="Novo projeto e Enter" required maxLength={60} />
-        </form>
+      <PageTitle icon="view_kanban" subtitle="Projetos e tarefas desta área de trabalho.">{area.name}</PageTitle>
+      <div className="board-toolbar">
+        <div className="settings-tabs">
+          {projects.map((p) => (
+            <button key={p.id} className={p.id === project?.id ? 'settings-tab settings-tab-active' : 'settings-tab'}
+              onClick={() => { setProjectId(p.id); setOpenId(null) }}>{p.name}</button>
+          ))}
+        </div>
+        <div className="flex-row gap-sm">
+          {project && (
+            <button className="btn btn-secondary btn-sm" onClick={() => setNaming('column')}><Icon name="view_column" size={16} />Nova coluna</button>
+          )}
+          <button className="btn btn-primary btn-sm" onClick={() => setNaming('project')}><Icon name="add" size={16} />Novo projeto</button>
+        </div>
       </div>
-      {error && <p className="error" role="alert">{error}</p>}
-      {!project && <p className="subtitle">Esta área ainda não tem projeto. Crie o primeiro acima.</p>}
+      {error && <p className="auth-error" role="alert">{error}</p>}
+      {!project && <p className="empty-state">Esta área ainda não tem projeto. Crie o primeiro.</p>}
       {board && (
-        <>
-          <Board columns={board.columns} tasks={board.tasks} members={members} onOpen={setOpenId}
-            onMove={(id, column_id) => change(id, { column_id })}
-            onAdd={(title, column_id) => save(() => api(`${base}/projects/${project!.id}/tasks`, 'POST', { title, column_id }))} />
-          <form className="new-column" onSubmit={(e) => create(e, `${base}/projects/${project!.id}/columns`, () => loadBoard(project!.id))}>
-            <input name="name" aria-label="Nova coluna" placeholder="Nova coluna e Enter" required maxLength={60} />
-          </form>
-        </>
+        <Board columns={board.columns} tasks={board.tasks} members={members} onOpen={setOpenId}
+          onMove={(id, column_id) => change(id, { column_id })}
+          onAdd={(title, column_id) => save(() => api(`${base}/projects/${project!.id}/tasks`, 'POST', { title, column_id }))} />
+      )}
+      {naming && (
+        <NameModal title={naming === 'project' ? 'Novo projeto' : 'Nova coluna'} label="Nome" onClose={() => setNaming(undefined)}
+          onSave={naming === 'project' ? createProject : createColumn} />
       )}
       {open && board && (
         <TaskPanel task={open} columns={board.columns} members={members}

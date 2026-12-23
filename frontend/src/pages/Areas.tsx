@@ -1,11 +1,15 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState } from 'react'
 import { api, type User, type Workspace } from '../api.ts'
+import Icon from '../components/Icon.tsx'
+import NameModal from '../components/NameModal.tsx'
+import PageTitle from '../components/PageTitle.tsx'
 
 export default function Areas({ onChange }: { onChange: () => void }) {
   const [areas, setAreas] = useState<Workspace[]>([])
   const [people, setPeople] = useState<User[]>([])
   const [selected, setSelected] = useState<number | null>(null)
   const [members, setMembers] = useState<number[]>([])
+  const [adding, setAdding] = useState(false)
   const [error, setError] = useState('')
 
   const fail = (e: Error) => setError(e.message)
@@ -40,37 +44,22 @@ export default function Areas({ onChange }: { onChange: () => void }) {
     }
   }
 
-  async function create(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const form = event.currentTarget
-    setError('')
-    try {
-      await api('/workspaces', 'POST', Object.fromEntries(new FormData(form)))
-      form.reset()
-      await loadAreas()
-      onChange()
-    } catch (e) {
-      fail(e as Error)
-    }
-  }
-
   return (
     <>
-      <h1>Áreas de trabalho</h1>
-      <p className="subtitle">Cada equipe tem a sua. Quem não participa não vê.</p>
-      <form className="box row" onSubmit={create}>
-        <label>Nome da área<input name="name" required minLength={2} /></label>
-        <button className="primary">Criar área</button>
-      </form>
-      {error && <p className="error" role="alert">{error}</p>}
-      <div className="chips">
+      <PageTitle icon="folder_copy" subtitle="Cada equipe tem a sua. Quem não participa não vê.">Áreas de trabalho</PageTitle>
+      <div className="toolbar end">
+        <button className="btn btn-primary" onClick={() => setAdding(true)}><Icon name="add" size={18} />Nova área</button>
+      </div>
+      {error && <p className="auth-error" role="alert">{error}</p>}
+      <div className="settings-tabs">
         {areas.map((a) => (
-          <button key={a.id} className={a.id === selected ? 'primary' : 'ghost'} onClick={() => choose(a.id)}>{a.name}</button>
+          <button key={a.id} className={a.id === selected ? 'settings-tab settings-tab-active' : 'settings-tab'}
+            onClick={() => choose(a.id)}>{a.name}</button>
         ))}
       </div>
       {selected !== null && (
-        <div className="box">
-          <strong>Quem participa</strong>
+        <div className="settings-section">
+          <h2 className="settings-section-title">Quem participa</h2>
           {people.map((p) => (
             <label key={p.id} className="check">
               <input type="checkbox" checked={members.includes(p.id)} onChange={() => toggle(p.id, members.includes(p.id))} />
@@ -78,6 +67,10 @@ export default function Areas({ onChange }: { onChange: () => void }) {
             </label>
           ))}
         </div>
+      )}
+      {adding && (
+        <NameModal title="Nova área" label="Nome da área" onClose={() => setAdding(false)}
+          onSave={async (name) => { await api('/workspaces', 'POST', { name }); await loadAreas(); onChange() }} />
       )}
     </>
   )

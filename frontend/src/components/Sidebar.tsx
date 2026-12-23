@@ -1,6 +1,7 @@
 import type { Workspace } from '../api.ts'
+import Icon from './Icon.tsx'
 
-export type Page = 'board' | 'people' | 'areas' | 'audit'
+export type Page = 'board' | 'people' | 'areas' | 'audit' | 'account'
 
 type Props = {
   page: Page
@@ -12,28 +13,36 @@ type Props = {
 }
 
 export default function Sidebar({ page, isAdmin, areas, areaId, onArea, onPage }: Props) {
+  const modules: { show: boolean; page: Page; icon: string; label: string }[] = [
+    { show: true, page: 'board', icon: 'view_kanban', label: 'Quadro' },
+    { show: isAdmin, page: 'people', icon: 'group', label: 'Gerenciar usuários' },
+    { show: isAdmin, page: 'areas', icon: 'folder_copy', label: 'Áreas de trabalho' },
+    { show: true, page: 'audit', icon: 'fact_check', label: 'Auditoria' },
+  ]
   return (
     <aside className="sidebar">
-      <p className="brand">taskhoster</p>
-      {areas.length > 0 && (
-        <label>
-          Área de trabalho
-          <select value={areaId} onChange={(e) => onArea(Number(e.target.value))}>
-            {areas.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-          </select>
-        </label>
-      )}
-      <p className="section">Menu</p>
-      <button className={page === 'board' ? 'item active' : 'item'} onClick={() => onPage('board')}>Quadro</button>
-      <span className="item soon">Minhas tarefas</span>
-      <button className={page === 'audit' ? 'item active' : 'item'} onClick={() => onPage('audit')}>Auditoria</button>
-      {isAdmin && (
-        <button className={page === 'people' ? 'item active' : 'item'} onClick={() => onPage('people')}>Pessoas</button>
-      )}
-      {isAdmin && (
-        <button className={page === 'areas' ? 'item active' : 'item'} onClick={() => onPage('areas')}>Áreas</button>
-      )}
-      <p className="note">Em desenvolvimento.</p>
+      <div className="sidebar-scroll">
+        {areas.length > 0 && (
+          <div className="sidebar-section">
+            <label className="field">
+              Área de trabalho
+              <select className="input" value={areaId} onChange={(e) => onArea(Number(e.target.value))}>
+                {areas.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+              </select>
+            </label>
+          </div>
+        )}
+        <div className="sidebar-section">
+          {modules.filter((m) => m.show).map((m) => (
+            <button key={m.page} className={`sidebar-home-link ${page === m.page ? 'sidebar-home-link-active' : ''}`}
+              aria-current={page === m.page ? 'page' : undefined} onClick={() => onPage(m.page)}>
+              <Icon name={m.icon} className="sidebar-home-icon" />
+              {m.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <p className="sidebar-version">dev</p>
     </aside>
   )
 }

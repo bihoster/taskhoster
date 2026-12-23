@@ -31,5 +31,5 @@ export default function App() {
   if (state.kind === 'loading') return <p className="status">Carregando...</p>
   if (state.kind === 'offline') return <p className="status">O servidor não respondeu. Recarregue a página.</p>
   if (state.kind === 'out') return <Login setup={state.setup} onEnter={(user) => setState({ kind: 'in', user })} />
-  return <Workspace user={state.user} onLogout={logout} />
+  return <Workspace user={state.user} onUser={(user) => setState({ kind: 'in', user })} onLogout={logout} />
 }

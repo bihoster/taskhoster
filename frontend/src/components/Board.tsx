@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import type { Column, Task, User } from '../api.ts'
 import { day, initials } from '../format.ts'
+import Icon from './Icon.tsx'
 
 type Props = {
   columns: Column[]
@@ -52,7 +53,7 @@ export default function Board({ columns, tasks, members, onOpen, onMove, onAdd }
                   <strong>{t.title}</strong>
                   <span className="meta">
                     <em className={`priority ${t.priority === 'Alta' ? 'high' : ''}`}>{t.priority}</em>
-                    {t.due && <span>{day(t.due).slice(0, 5)}</span>}
+                    {t.due && <span className="due"><Icon name="event" size={14} />{day(t.due).slice(0, 5)}</span>}
                     {owner && <span className="avatar" title={owner.name}>{initials(owner.name)}</span>}
                   </span>
                 </button>
@@ -60,11 +61,11 @@ export default function Board({ columns, tasks, members, onOpen, onMove, onAdd }
             })}
             {adding === column.id ? (
               <form onSubmit={(e) => add(e, column.id)}>
-                <input name="title" aria-label="Título da tarefa" placeholder="Título e Enter" maxLength={200} autoFocus
+                <input className="input" name="title" aria-label="Título da tarefa" placeholder="Título e Enter" maxLength={200} autoFocus
                   onKeyDown={(e) => e.key === 'Escape' && setAdding(null)} />
               </form>
             ) : (
-              <button className="add" onClick={() => setAdding(column.id)}>+ Nova tarefa</button>
+              <button className="add" onClick={() => setAdding(column.id)}><Icon name="add" size={16} />Nova tarefa</button>
             )}
           </section>
         )

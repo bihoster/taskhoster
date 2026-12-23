@@ -1,4 +1,4 @@
-export type User = { id: number; email: string; name: string; is_admin: boolean; active: boolean }
+export type User = { id: number; email: string; name: string; is_admin: boolean; active: boolean; created_at: string }
 
 export class ApiError extends Error {
   status: number
@@ -62,3 +62,4 @@ export type AuditRow = {
   hidden: boolean
 }
 export type AuditOptions = { areas: Workspace[]; people: string[]; actions: string[] }
+export type SearchResult = { workspace_id: number; project_id: number; task_id: number; title: string; area: string }
