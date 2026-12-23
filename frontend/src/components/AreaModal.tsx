@@ -6,6 +6,7 @@ import AreaIcon from './AreaIcon.tsx'
 import ConfirmDialog from './ConfirmDialog.tsx'
 import ImageUploadField from './ImageUploadField.tsx'
 import Modal from './Modal.tsx'
+import PeoplePicker from './PeoplePicker.tsx'
 
 const COLORS = ['#1e3a6b', '#0b6bcb', '#0f7b6c', '#2e7d32', '#b45309', '#c0392b', '#ad1457', '#6b3fa0']
 
@@ -69,14 +70,22 @@ export default function AreaModal({ area: initial, access, onClose, onChange }: 
     }
   }
 
-  async function toggle(userId: number) {
-    const inside = members.includes(userId)
-    if (!area) return setMembers(inside ? members.filter((id) => id !== userId) : [...members, userId])
+  async function include(ids: number[]) {
+    if (!area) return setMembers((now) => [...now, ...ids])
+    await updateMembers(ids.map((user_id) => () => api(`/workspaces/${area.id}/members`, 'POST', { user_id })))
+  }
+
+  async function exclude(userId: number) {
+    if (!area) return setMembers((now) => now.filter((id) => id !== userId))
+    await updateMembers([() => api(`/workspaces/${area.id}/members/${userId}`, 'DELETE')])
+  }
+
+  // Numa area que ja existe, cada inclusao ou retirada vale na hora
+  async function updateMembers(calls: (() => Promise<unknown>)[]) {
     setError('')
     try {
-      if (inside) await api(`/workspaces/${area.id}/members/${userId}`, 'DELETE')
-      else await api(`/workspaces/${area.id}/members`, 'POST', { user_id: userId })
-      await loadMembers(area.id)
+      for (const call of calls) await call()
+      await loadMembers(area!.id)
       await onChange()
     } catch (e) {
       fail(e)
@@ -115,16 +124,7 @@ export default function AreaModal({ area: initial, access, onClose, onChange }: 
     )
   }
 
-  const list = (
-    <div className="area-people">
-      {people.map((p) => (
-        <label key={p.id} className="check">
-          <input type="checkbox" checked={members.includes(p.id)} onChange={() => void toggle(p.id)} />
-          {p.name} <span className="muted">{p.email}</span>
-        </label>
-      ))}
-    </div>
-  )
+  const picker = <PeoplePicker people={people} chosen={members} onAdd={(ids) => void include(ids)} onRemove={(id) => void exclude(id)} />
 
   return (
     <Modal title={initial ? 'Configurações da área' : 'Criar área de trabalho'} onClose={onClose}>
@@ -154,7 +154,7 @@ export default function AreaModal({ area: initial, access, onClose, onChange }: 
             <ImageUploadField label="Ícone" hint="Opcional. PNG ou JPG, até 5 MB. Sem imagem, vale a inicial na cor."
               imageUrl={area.icon_url ?? null} onUpload={(file) => void changeIcon(file)} onRemove={() => void changeIcon()} />
           )}
-          {!area && people.length > 0 && <div className="field">Pessoas (opcional, dá para incluir depois){list}</div>}
+          {!area && people.length > 0 && <div className="field">Convidar pessoas (opcional){picker}</div>}
           {error && <p className="auth-error" role="alert">{error}</p>}
           <div className="form-actions">
             <button type="button" className="btn btn-ghost" onClick={onClose}>Cancelar</button>
@@ -164,8 +164,8 @@ export default function AreaModal({ area: initial, access, onClose, onChange }: 
       )}
       {manage && (
         <div className="field field-spaced">Quem participa
-          {outside && <p className="muted">Você não participa desta área. Marque o seu nome para entrar.</p>}
-          {list}
+          {outside && <p className="muted">Você não participa desta área. Adicione o seu nome para entrar.</p>}
+          {picker}
         </div>
       )}
       {!configure && error && <p className="auth-error" role="alert">{error}</p>}
