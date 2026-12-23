@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react'
 import { can } from '../access.ts'
 import { api, type Access, type Attachment, type Column, type Comment, type Entry, type Project, type Task, type TaskChange, type User, type Workspace } from '../api.ts'
 import Board from '../components/Board.tsx'
-import Icon from '../components/Icon.tsx'
 import NameModal from '../components/NameModal.tsx'
+import NewMenu from '../components/NewMenu.tsx'
 import PageTitle from '../components/PageTitle.tsx'
 import TaskPanel from '../components/TaskPanel.tsx'
 
@@ -23,7 +23,7 @@ export default function AreaBoard({ area, target, access }: { area: Workspace; t
   const [history, setHistory] = useState<{ taskId: number; entries: Entry[] }>()
   const [files, setFiles] = useState<{ taskId: number; items: Attachment[] }>()
   const [error, setError] = useState('')
-  const [naming, setNaming] = useState<'project' | 'column'>()
+  const [naming, setNaming] = useState<'task' | 'project' | 'column'>()
 
   const project = projects?.find((p) => p.id === projectId) ?? projects?.[0]
   // So mostra o quadro que pertence ao projeto escolhido, mesmo que uma resposta antiga chegue depois
@@ -83,6 +83,18 @@ export default function AreaBoard({ area, target, access }: { area: Workspace; t
     await loadBoard(project!.id)
   }
 
+  // Pelo botao "Novo" a tarefa entra na primeira coluna
+  async function createTask(title: string) {
+    await api(`${base}/projects/${project!.id}/tasks`, 'POST', { title, column_id: board!.columns[0].id })
+    await loadBoard(project!.id)
+  }
+
+  const forms = {
+    task: { title: 'Nova tarefa', label: 'Título', save: createTask },
+    project: { title: 'Novo projeto', label: 'Nome', save: createProject },
+    column: { title: 'Nova coluna', label: 'Nome', save: createColumn },
+  }
+
   if (!projects) return error ? <p className="auth-error" role="alert">{error}</p> : <div className="page-loading"><div className="page-loading-spinner" /></div>
 
   return (
@@ -95,14 +107,14 @@ export default function AreaBoard({ area, target, access }: { area: Workspace; t
               onClick={() => { setProjectId(p.id); setOpenId(null) }}>{p.name}</button>
           ))}
         </div>
-        <div className="flex-row gap-sm">
-          {project && allowed('projeto.criar') && (
-            <button className="btn btn-secondary btn-sm" onClick={() => setNaming('column')}><Icon name="view_column" size={16} />Nova coluna</button>
-          )}
-          {allowed('projeto.criar') && (
-            <button className="btn btn-primary btn-sm" onClick={() => setNaming('project')}><Icon name="add" size={16} />Novo projeto</button>
-          )}
-        </div>
+        <NewMenu options={[
+          ...(board?.columns.length && allowed('tarefa.criar')
+            ? [{ key: 'task', label: 'Tarefa', icon: 'add_task', onSelect: () => setNaming('task') }] : []),
+          ...(allowed('projeto.criar')
+            ? [{ key: 'project', label: 'Projeto', icon: 'create_new_folder', onSelect: () => setNaming('project') }] : []),
+          ...(project && allowed('projeto.criar')
+            ? [{ key: 'column', label: 'Coluna', icon: 'view_column', onSelect: () => setNaming('column') }] : []),
+        ]} />
       </div>
       {error && <p className="auth-error" role="alert">{error}</p>}
       {!project && <p className="empty-state">Esta área ainda não tem projeto. Crie o primeiro.</p>}
@@ -112,8 +124,8 @@ export default function AreaBoard({ area, target, access }: { area: Workspace; t
           onAdd={(title, column_id) => save(() => api(`${base}/projects/${project!.id}/tasks`, 'POST', { title, column_id }))} />
       )}
       {naming && (
-        <NameModal title={naming === 'project' ? 'Novo projeto' : 'Nova coluna'} label="Nome" onClose={() => setNaming(undefined)}
-          onSave={naming === 'project' ? createProject : createColumn} />
+        <NameModal title={forms[naming].title} label={forms[naming].label} maxLength={naming === 'task' ? 200 : 60} onClose={() => setNaming(undefined)}
+          onSave={forms[naming].save} />
       )}
       {open && board && (
         <TaskPanel canEdit={allowed('tarefa.editar')} canComment={allowed('tarefa.comentar')} canAttach={allowed('tarefa.anexar')}
