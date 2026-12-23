@@ -4,6 +4,7 @@ import Notices from './components/Notices.tsx'
 import Sidebar, { type Page } from './components/Sidebar.tsx'
 import AreaBoard, { type Target } from './pages/AreaBoard.tsx'
 import Areas from './pages/Areas.tsx'
+import Audit from './pages/Audit.tsx'
 import People from './pages/People.tsx'
 
 export default function Workspace({ user, onLogout }: { user: User; onLogout: () => void }) {
@@ -51,6 +52,8 @@ export default function Workspace({ user, onLogout }: { user: User; onLogout: ()
             <People me={user} />
           ) : page === 'areas' ? (
             <Areas onChange={loadAreas} />
+          ) : page === 'audit' ? (
+            <Audit />
           ) : !area ? (
             <p className="subtitle">Você ainda não participa de nenhuma área. Peça a um administrador para incluir você.</p>
           ) : (

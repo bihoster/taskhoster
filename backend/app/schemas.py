@@ -154,3 +154,25 @@ class NotificationOut(BaseModel):
     workspace_id: int
     project_id: int
     task_id: int
+
+
+class AuditRow(BaseModel):
+    id: int
+    at: datetime
+    who: str
+    area: str | None
+    action: str
+    target: str
+    detail: str | None
+    hidden: bool
+
+
+class AuditOut(BaseModel):
+    items: list[AuditRow]
+    more: bool
+
+
+class AuditOptions(BaseModel):
+    areas: list[WorkspaceOut]
+    people: list[str]
+    actions: list[str]

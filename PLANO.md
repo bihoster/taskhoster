@@ -12,7 +12,7 @@ Cada etapa termina com testes passando e só começa depois de aprovada.
 | 2 (feita) | Projetos (sempre dentro de uma área), quadros, colunas e tarefas que se arrastam, no visual do BIHoster | Criar um quadro e mover uma tarefa |
 | 3 (feita) | Anexos (responsável, prazo, prioridade e histórico já vieram na etapa 2) | O histórico mostra cada mudança, com autor e hora |
 | 4 (feita) | Comentários, menção com @ e notificações | A pessoa mencionada é avisada |
-| 5 | Tela de auditoria geral, com filtros | Dá para responder quem fez o quê |
+| 5 (feita) | Tela de auditoria geral, com filtros | Dá para responder quem fez o quê |
 | 6 | Imagens Docker, CI e instalação sozinho | `docker compose up -d` numa máquina limpa |
 | 7 | Entrar pelo login do BIHoster (portão de serviços) | Sem segunda senha, e cabeçalho forjado é recusado |
 | 8 | Botão Instalar no BIHoster | Com acesso ao Docker, instala; sem ele, mostra o comando |

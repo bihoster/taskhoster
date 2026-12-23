@@ -1,6 +1,6 @@
 import type { Workspace } from '../api.ts'
 
-export type Page = 'board' | 'people' | 'areas'
+export type Page = 'board' | 'people' | 'areas' | 'audit'
 
 type Props = {
   page: Page
@@ -26,7 +26,7 @@ export default function Sidebar({ page, isAdmin, areas, areaId, onArea, onPage }
       <p className="section">Menu</p>
       <button className={page === 'board' ? 'item active' : 'item'} onClick={() => onPage('board')}>Quadro</button>
       <span className="item soon">Minhas tarefas</span>
-      <span className="item soon">Auditoria</span>
+      <button className={page === 'audit' ? 'item active' : 'item'} onClick={() => onPage('audit')}>Auditoria</button>
       {isAdmin && (
         <button className={page === 'people' ? 'item active' : 'item'} onClick={() => onPage('people')}>Pessoas</button>
       )}

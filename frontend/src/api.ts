@@ -51,3 +51,14 @@ export type Notice = {
   project_id: number
   task_id: number
 }
+export type AuditRow = {
+  id: number
+  at: string
+  who: string
+  area: string | null
+  action: string
+  target: string
+  detail: string | null
+  hidden: boolean
+}
+export type AuditOptions = { areas: Workspace[]; people: string[]; actions: string[] }

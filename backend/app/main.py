@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app.attachments import router as attachments_router
+from app.audit_log import router as audit_router
 from app.comments import router as comments_router
 from app.db import DATA_DIR, init_db
 from app.notifications import router as notifications_router
@@ -25,6 +26,7 @@ app.include_router(projects_router)
 app.include_router(attachments_router)
 app.include_router(comments_router)
 app.include_router(notifications_router)
+app.include_router(audit_router)
 
 
 @app.get("/api/health")

@@ -116,3 +116,6 @@ textarea { font: inherit; color: inherit; background: var(--surface); border: 1p
 .notices li button.new { font-weight: 700; }
 .notices li small { display: block; color: var(--muted); font-weight: 400; }
 .notices .empty { padding: 8px; color: var(--muted); font-weight: 400; }
+td.what { overflow-wrap: anywhere; }
+td.what em { color: var(--muted); }
+td { vertical-align: top; }
