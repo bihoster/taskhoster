@@ -3,10 +3,14 @@ import type { Person } from '../api.ts'
 import { plain } from '../format.ts'
 import UserAvatar from './UserAvatar.tsx'
 
-type Props = { people: Person[]; chosen: number[]; onAdd: (ids: number[]) => void; onRemove: (id: number) => void }
+type Props = {
+  people: Person[]; chosen: number[]; onAdd: (ids: number[]) => void; onRemove: (id: number) => void
+  /** Lista de participantes de uma area que ja existe, em linhas, no lugar das etiquetas */
+  rows?: { me: number | undefined }
+}
 
 /** Convite como no Trello e no Notion: digita o nome ou e-mail, escolhe na sugestao e a pessoa vira uma etiqueta. */
-export default function PeoplePicker({ people, chosen, onAdd, onRemove }: Props) {
+export default function PeoplePicker({ people, chosen, onAdd, onRemove, rows }: Props) {
   const [text, setText] = useState('')
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
@@ -19,6 +23,7 @@ export default function PeoplePicker({ people, chosen, onAdd, onRemove }: Props)
     onAdd(ids)
     setText('')
     setActive(0)
+    setOpen(false)
   }
 
   function keyDown(event: KeyboardEvent<HTMLInputElement>) {
@@ -30,7 +35,7 @@ export default function PeoplePicker({ people, chosen, onAdd, onRemove }: Props)
       // Enter escolhe a pessoa em vez de enviar o formulario
       event.preventDefault()
       if (open && found[index]) add([found[index].id])
-    } else if (event.key === 'Backspace' && !text && inside.length) {
+    } else if (event.key === 'Backspace' && !rows && !text && inside.length) {
       onRemove(inside[inside.length - 1].id)
     } else if (event.key === 'Escape' && open) {
       // Fecha so a sugestao, nao a janela
@@ -52,7 +57,7 @@ export default function PeoplePicker({ people, chosen, onAdd, onRemove }: Props)
 
   return (
     <div className="people-picker">
-      {inside.length > 0 && (
+      {!rows && inside.length > 0 && (
         <ul className="people-chips">
           {inside.map((p) => (
             <li key={p.id} className="people-chip" title={p.email}>
@@ -63,6 +68,7 @@ export default function PeoplePicker({ people, chosen, onAdd, onRemove }: Props)
           ))}
         </ul>
       )}
+      <div className="people-field">
       <input className="input" role="combobox" aria-label="Convidar pessoas" aria-expanded={open} aria-autocomplete="list"
         placeholder="Digite um nome ou e-mail" value={text} autoComplete="off" onKeyDown={keyDown} onPaste={paste}
         onFocus={() => setOpen(true)} onClick={() => setOpen(true)} onBlur={() => setOpen(false)}
@@ -79,7 +85,26 @@ export default function PeoplePicker({ people, chosen, onAdd, onRemove }: Props)
           {found.length === 0 && <li className="people-option muted">Ninguém encontrado</li>}
         </ul>
       )}
+      </div>
       {notice && <p className="muted" role="status">{notice}</p>}
+      {rows && (
+        <>
+          <p className="people-count">{inside.length === 1 ? '1 participante' : `${inside.length} participantes`}</p>
+          <ul className="people-rows">
+            {inside.map((p) => (
+              <li key={p.id} className="people-row">
+                <UserAvatar name={p.name} />
+                <span className="people-row-text">
+                  <strong>{p.name}{p.id === rows.me && <span className="people-you">Você</span>}</strong>
+                  <span className="muted">{p.email}</span>
+                </span>
+                <button type="button" className="btn btn-ghost btn-sm" aria-label={p.id === rows.me ? 'Sair da área' : `Remover ${p.name}`}
+                  onClick={() => onRemove(p.id)}>{p.id === rows.me ? 'Sair' : 'Remover'}</button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </div>
   )
 }

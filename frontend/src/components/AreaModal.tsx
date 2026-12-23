@@ -25,6 +25,9 @@ export default function AreaModal({ area: initial, access, onClose, onChange }: 
   const [color, setColor] = useState(initial?.color ?? DEFAULT_COLOR)
   const [symbol, setSymbol] = useState(initial?.symbol ?? '')
   const [picking, setPicking] = useState(false)
+  const [tab, setTab] = useState<'general' | 'people'>('general')
+  const [me, setMe] = useState<number>()
+  const [leaving, setLeaving] = useState(false)
   const [people, setPeople] = useState<Person[]>([])
   const [members, setMembers] = useState<number[]>([])
   const [outside, setOutside] = useState(false)
@@ -48,8 +51,11 @@ export default function AreaModal({ area: initial, access, onClose, onChange }: 
   const areaId = area?.id
   useEffect(() => {
     // Quem cria ja entra na area, entao nao aparece na lista de convite
-    Promise.all([api<Person[]>('/users/names'), initial ? undefined : api<User>('/auth/me')])
-      .then(([all, me]) => setPeople(all.filter((p) => p.id !== me?.id)))
+    Promise.all([api<Person[]>('/users/names'), api<User>('/auth/me')])
+      .then(([all, user]) => {
+        setMe(user.id)
+        setPeople(initial ? all : all.filter((p) => p.id !== user.id))
+      })
       .catch(() => setPeople([]))
     if (initial && areaId !== undefined) loadMembers(areaId)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -93,6 +99,18 @@ export default function AreaModal({ area: initial, access, onClose, onChange }: 
     }
   }
 
+  async function leave() {
+    setLeaving(false)
+    try {
+      await api(`/workspaces/${area!.id}/members/${me}`, 'DELETE')
+      await onChange()
+      toast('Você saiu da área.')
+      onClose()
+    } catch (e) {
+      fail(e)
+    }
+  }
+
   async function changeIcon(file?: File) {
     setError('')
     try {
@@ -126,51 +144,73 @@ export default function AreaModal({ area: initial, access, onClose, onChange }: 
     )
   }
 
-  const picker = <PeoplePicker people={people} chosen={members} onAdd={(ids) => void include(ids)} onRemove={(id) => void exclude(id)} />
+  if (leaving) {
+    return (
+      <ConfirmDialog title="Sair da área" confirmLabel="Sair" onConfirm={() => void leave()} onCancel={() => setLeaving(false)}
+        message={`Você deixa de ver a área "${area!.name}". Para voltar, alguém precisa incluir você de novo.`} />
+    )
+  }
+
+  const showPeople = manage && (tab === 'people' || !configure)
 
   return (
     <Modal title={initial ? 'Configurações da área' : 'Criar área de trabalho'} onClose={onClose}>
       {!initial && <p className="settings-section-desc">Um espaço para uma equipe: só quem participa vê os projetos e tarefas.</p>}
-      {configure && (
-        <form className="auth-form" onSubmit={save}>
-          <div className="area-heading">
-            <button type="button" className="area-icon-button" aria-label="Escolher ícone e cor" title="Escolher ícone e cor"
-              aria-expanded={picking} onClick={() => setPicking(!picking)}>
-              <AreaIcon area={{ name, color, symbol, icon_url: symbol ? null : area?.icon_url }} />
-              <span className="area-icon-edit" aria-hidden="true"><Icon name="edit" size={13} /></span>
-            </button>
-            <label className="field">Nome
-              <input className="input" required minLength={2} maxLength={80} value={name} onChange={(e) => setName(e.target.value)}
-                placeholder="Marketing, Financeiro, Projeto X" autoFocus />
-            </label>
-          </div>
-          {picking && (
-            <IconPicker name={name} color={color} symbol={symbol} onColor={setColor} onSymbol={setSymbol} onClose={() => setPicking(false)}
-              image={area ? { present: !!area.icon_url && !symbol, onUpload: (file) => void changeIcon(file), onRemove: () => void changeIcon() } : undefined} />
-          )}
-          <label className="field">Descrição (opcional)
-            <textarea className="input" rows={2} maxLength={300} value={description} onChange={(e) => setDescription(e.target.value)}
-              placeholder="Para que serve esta área" />
-          </label>
-          {!area && people.length > 0 && <div className="field">Convidar pessoas (opcional){picker}</div>}
-          {error && <p className="auth-error" role="alert">{error}</p>}
-          <div className="form-actions">
-            <button type="button" className="btn btn-ghost" onClick={onClose}>Cancelar</button>
-            <button className="btn btn-primary">{area ? 'Salvar' : 'Criar área'}</button>
-          </div>
-        </form>
+      {configure && manage && (
+        <div className="settings-tabs" role="tablist">
+          {([['general', 'Geral', 'settings'], ['people', 'Participantes', 'group']] as const).map(([id, label, icon]) => (
+            <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? 'settings-tab settings-tab-active' : 'settings-tab'}
+              onClick={() => { setError(''); setTab(id) }}><Icon name={icon} size={18} />{label}</button>
+          ))}
+        </div>
       )}
-      {manage && (
-        <div className="field field-spaced">Quem participa
+      {showPeople ? (
+        <>
           {outside && <p className="muted">Você não participa desta área. Adicione o seu nome para entrar.</p>}
-          {picker}
-        </div>
-      )}
-      {!configure && error && <p className="auth-error" role="alert">{error}</p>}
-      {area && configure && (
-        <div className="field-spaced">
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setArchiving(true)}>Arquivar área</button>
-        </div>
+          <PeoplePicker people={people} chosen={members} onAdd={(ids) => void include(ids)}
+            onRemove={(id) => (id === me ? setLeaving(true) : void exclude(id))} rows={{ me }} />
+          {error && <p className="auth-error" role="alert">{error}</p>}
+        </>
+      ) : configure && (
+        <>
+          <form className="auth-form" onSubmit={save}>
+            <div className="area-heading">
+              <button type="button" className="area-icon-button" aria-label="Escolher ícone e cor" title="Escolher ícone e cor"
+                aria-expanded={picking} onClick={() => setPicking(!picking)}>
+                <AreaIcon area={{ name, color, symbol, icon_url: symbol ? null : area?.icon_url }} />
+                <span className="area-icon-edit" aria-hidden="true"><Icon name="edit" size={13} /></span>
+              </button>
+              <label className="field">Nome
+                <input className="input" required minLength={2} maxLength={80} value={name} onChange={(e) => setName(e.target.value)}
+                  placeholder="Marketing, Financeiro, Projeto X" autoFocus />
+              </label>
+            </div>
+            {picking && (
+              <IconPicker name={name} color={color} symbol={symbol} onColor={setColor} onSymbol={setSymbol} onClose={() => setPicking(false)}
+                image={area ? { present: !!area.icon_url && !symbol, onUpload: (file) => void changeIcon(file), onRemove: () => void changeIcon() } : undefined} />
+            )}
+            <label className="field">Descrição (opcional)
+              <textarea className="input" rows={2} maxLength={300} value={description} onChange={(e) => setDescription(e.target.value)}
+                placeholder="Para que serve esta área" />
+            </label>
+            {!area && people.length > 0 && (
+              <div className="field">Convidar pessoas (opcional)
+                <PeoplePicker people={people} chosen={members} onAdd={(ids) => void include(ids)} onRemove={(id) => void exclude(id)} />
+              </div>
+            )}
+            {error && <p className="auth-error" role="alert">{error}</p>}
+            <div className="form-actions">
+              <button type="button" className="btn btn-ghost" onClick={onClose}>Cancelar</button>
+              <button className="btn btn-primary">{area ? 'Salvar' : 'Criar área'}</button>
+            </div>
+          </form>
+          {area && (
+            <div className="area-danger">
+              <span><strong>Arquivar esta área</strong><span className="muted">Some para todos. Nada é apagado e dá para restaurar.</span></span>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setArchiving(true)}>Arquivar área</button>
+            </div>
+          )}
+        </>
       )}
     </Modal>
   )
