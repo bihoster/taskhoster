@@ -7,10 +7,15 @@ export type Appearance = {
   secondary_color: string
   logo_url: string | null
   favicon_url: string | null
+  site_url: string | null
+  support_email: string | null
+  timezone: string
+  force_https: boolean
 }
 
 export const DEFAULT: Appearance = {
   company_name: 'taskhoster', primary_color: '#1E3A6B', secondary_color: '#5B9BD5', logo_url: null, favicon_url: null,
+  site_url: null, support_email: null, timezone: 'America/Sao_Paulo', force_https: false,
 }
 
 let current = DEFAULT
@@ -40,6 +45,9 @@ function apply(next: Appearance) {
 export function loadAppearance() {
   return api<Appearance>('/appearance').then((data) => data?.company_name && apply(data)).catch(() => undefined)
 }
+
+/** Fuso escolhido em Administracao, para formatar horarios fora de componentes. */
+export const timezone = () => current.timezone
 
 export function useAppearance() {
   return useSyncExternalStore(

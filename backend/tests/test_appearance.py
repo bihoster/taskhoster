@@ -29,3 +29,21 @@ def test_marca(admin):
     assert admin.delete("/api/appearance/logo").json()["logo_url"] is None
     assert admin.get(url).status_code == 404
     assert any(r["action"] == "configuracao_alterada" for r in admin.get("/api/audit/search").json()["items"])
+
+
+def test_dados_gerais(admin):
+    for bad in ({"site_url": "acme.com"}, {"support_email": "nada"}, {"timezone": "Marte/Olympus"}):
+        assert admin.put("/api/appearance", json=bad).status_code == 422
+    good = {"site_url": "https://tarefas.acme.com", "support_email": "suporte@acme.com", "timezone": "America/Manaus"}
+    assert admin.put("/api/appearance", json=good).json()["timezone"] == "America/Manaus"
+    assert admin.get("/api/audit/summary").json()["timezone"] == "America/Manaus"
+    assert admin.put("/api/appearance", json={"support_email": ""}).json()["support_email"] is None
+
+
+def test_forcar_https(admin):
+    assert admin.get("/api/appearance", follow_redirects=False).status_code == 200
+    admin.put("/api/appearance", json={"force_https": True})
+    response = admin.get("/api/appearance", follow_redirects=False)
+    assert response.status_code == 301 and response.headers["location"].startswith("https://")
+    assert admin.get("http://localhost/api/appearance", follow_redirects=False).status_code == 200
+    assert admin.get("/api/health", follow_redirects=False).status_code == 200

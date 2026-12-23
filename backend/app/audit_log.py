@@ -19,12 +19,11 @@ from sqlalchemy.orm import Session
 
 from app import access, audit_query, revert, security
 from app.audit_dashboard import GRID_COLUMNS, DashboardLayout, DashboardWidget, default_widgets
+from app.appearance import zone_of
 from app.db import get_db
 from app.models import AuditDashboard, AuditLog, Membership, User, Workspace, now
 
 router = APIRouter(prefix="/api/audit")
-ZONE_NAME = "America/Sao_Paulo"
-ZONE = ZoneInfo(ZONE_NAME)
 
 # codigo: (nome da acao, tipo de recurso)
 ACTIONS = {
@@ -61,8 +60,8 @@ class Filters:
         self.report_id, self.entity, self.date_from, self.date_to = report_id, entity, date_from, date_to
 
 
-def _utc(day: date) -> datetime:
-    return datetime.combine(day, time(), ZONE).astimezone(timezone.utc).replace(tzinfo=None)
+def _utc(day: date, zone: ZoneInfo) -> datetime:
+    return datetime.combine(day, time(), zone).astimezone(timezone.utc).replace(tzinfo=None)
 
 
 def _my_areas(db: Session, user: User) -> set[int]:
@@ -79,6 +78,7 @@ def _sees_all(db: Session, user: User) -> bool:
 
 def _rows(db: Session, viewer: User, f: Filters) -> list[SimpleNamespace]:
     areas = _my_areas(db, viewer)
+    zone = zone_of(db)[1]
     query = select(AuditLog, User.name, Workspace.name).outerjoin(User, User.id == AuditLog.actor_id) \
         .outerjoin(Workspace, Workspace.id == AuditLog.workspace_id)
     if not _sees_all(db, viewer):
@@ -93,9 +93,9 @@ def _rows(db: Session, viewer: User, f: Filters) -> list[SimpleNamespace]:
         # Filtrar por tarefa so vale dentro das areas da pessoa
         query = query.where(AuditLog.task_id.in_(f.report_id), AuditLog.workspace_id.in_(areas))
     if f.date_from:
-        query = query.where(AuditLog.at >= _utc(f.date_from))
+        query = query.where(AuditLog.at >= _utc(f.date_from, zone))
     if f.date_to:
-        query = query.where(AuditLog.at < _utc(f.date_to + timedelta(days=1)))
+        query = query.where(AuditLog.at < _utc(f.date_to + timedelta(days=1), zone))
     rows = []
     for log, name, area in db.execute(query.order_by(AuditLog.id.desc())):
         label, kind = ACTIONS.get(log.action, (log.action, "user"))
@@ -108,7 +108,7 @@ def _rows(db: Session, viewer: User, f: Filters) -> list[SimpleNamespace]:
         rows.append(SimpleNamespace(
             id=log.id, user_id=log.actor_id, user_name=name, user_email=log.actor_email,
             workspace_id=log.workspace_id, workspace_name=area, action=log.action, action_label=label, entity=kind,
-            entity_label=ENTITIES[kind], entity_id=None, details=detail, created_at=at, local=at.astimezone(ZONE),
+            entity_label=ENTITIES[kind], entity_id=None, details=detail, created_at=at, local=at.astimezone(zone),
             entity_task=None if hidden else log.task_id, log=log))
     return rows
 
@@ -177,7 +177,7 @@ def options(user: User = Depends(security.current_user), db: Session = Depends(g
 
 @router.get("/summary")
 def summary(f: Filters = Depends(), user: User = Depends(security.current_user), db: Session = Depends(get_db)):
-    rows, today = _rows(db, user, f), datetime.now(ZONE)
+    rows, today = _rows(db, user, f), datetime.now(zone_of(db)[1])
 
     def top(by: str, limit: int) -> list[dict]:
         return audit_query.group(rows, "events", by, limit, f.date_from, f.date_to, today)
@@ -199,7 +199,7 @@ def summary(f: Filters = Depends(), user: User = Depends(security.current_user),
         "top_reports": [{"report_id": r["key"], "name": r["label"], "collection": area_of.get(r["key"]),
                          "visits": r["value"]} for r in top("report", 5)],
         "login_methods": {"password": count("logins"), "google": 0},
-        "timezone": ZONE_NAME,
+        "timezone": zone_of(db)[0],
     }
 
 
@@ -210,9 +210,9 @@ def query(metric: audit_query.Metric, group_by: audit_query.GroupBy, limit: int 
     total = audit_query.measure(rows, metric)
     label = audit_query.METRIC_LABELS[metric]
     grouped = [{"key": "total", "label": label, "value": total}] if group_by == "none" else \
-        audit_query.group(rows, metric, group_by, limit, f.date_from, f.date_to, datetime.now(ZONE))
+        audit_query.group(rows, metric, group_by, limit, f.date_from, f.date_to, datetime.now(zone_of(db)[1]))
     return {"metric": metric, "metric_label": label, "group_by": group_by, "rows": grouped, "total": total,
-            "timezone": ZONE_NAME}
+            "timezone": zone_of(db)[0]}
 
 
 def _dashboard(db: Session) -> dict:

@@ -1,8 +1,11 @@
-"""Nome, cores, logo e favicon da instalacao. A leitura e publica porque a tela de login ja usa a marca."""
+"""Dados e marca da instalacao. A leitura e publica porque a tela de login ja usa a marca."""
 
+import re
 import uuid
+from zoneinfo import ZoneInfo, available_timezones
 
 from fastapi import APIRouter, Depends, Header, HTTPException, UploadFile
+from email_validator import EmailNotValidError, validate_email
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
@@ -13,12 +16,15 @@ from app.db import get_db
 from app.models import Appearance, User
 
 router = APIRouter(prefix="/api/appearance")
+DEFAULT_TIMEZONE = "America/Sao_Paulo"
 MAX_BYTES = 5 * 1024 * 1024
 # Reconhece a imagem pelo conteudo, nao pelo nome. SVG fica de fora porque pode carregar script.
 SIGNATURES = {b"\x89PNG\r\n\x1a\n": "png", b"\xff\xd8\xff": "jpg", b"\x00\x00\x01\x00": "ico"}
 MEDIA = {"png": "image/png", "jpg": "image/jpeg", "ico": "image/x-icon"}
 IMAGES = {"logo": "o logo", "favicon": "o favicon"}
-LABELS = {"company_name": "nome", "primary_color": "cor primária", "secondary_color": "cor secundária"}
+LABELS = {"company_name": "nome", "primary_color": "cor primária", "secondary_color": "cor secundária",
+          "site_url": "endereço do site", "support_email": "e-mail de suporte", "timezone": "fuso horário",
+          "force_https": "redirecionar para HTTPS"}
 
 
 class AppearanceIn(BaseModel):
@@ -26,10 +32,40 @@ class AppearanceIn(BaseModel):
     primary_color: str | None = Field(default=None, pattern="^#[0-9a-fA-F]{6}$")
     secondary_color: str | None = Field(default=None, pattern="^#[0-9a-fA-F]{6}$")
 
-    @field_validator("company_name", mode="before")
+    # Texto vazio limpa o campo
+    site_url: str | None = Field(default=None, max_length=254)
+    support_email: str | None = Field(default=None, max_length=254)
+    timezone: str | None = None
+    force_https: bool | None = None
+
+    @field_validator("company_name", "site_url", "support_email", mode="before")
     @classmethod
     def trim(cls, value):
         return value.strip() if isinstance(value, str) else value
+
+    @field_validator("site_url")
+    @classmethod
+    def web_address(cls, value):
+        if value and not re.fullmatch(r"https?://[^\s/]+(/\S*)?", value):
+            raise ValueError("o endereço precisa começar com http:// ou https://")
+        return value
+
+    @field_validator("support_email")
+    @classmethod
+    def email(cls, value):
+        if value:
+            try:
+                validate_email(value, check_deliverability=False)
+            except EmailNotValidError:
+                raise ValueError("e-mail inválido") from None
+        return value
+
+    @field_validator("timezone")
+    @classmethod
+    def known_zone(cls, value):
+        if value is not None and value not in available_timezones():
+            raise ValueError("fuso horário desconhecido")
+        return value
 
 
 def manager(user: User = Depends(security.current_user), db: Session = Depends(get_db)) -> User:
@@ -46,7 +82,15 @@ def _out(row: Appearance) -> dict:
     return {"company_name": row.company_name, "primary_color": row.primary_color,
             "secondary_color": row.secondary_color,
             "logo_url": f"/api/appearance/files/{row.logo}" if row.logo else None,
-            "favicon_url": f"/api/appearance/files/{row.favicon}" if row.favicon else None}
+            "favicon_url": f"/api/appearance/files/{row.favicon}" if row.favicon else None,
+            "site_url": row.site_url, "support_email": row.support_email,
+            "timezone": row.timezone or DEFAULT_TIMEZONE, "force_https": bool(row.force_https)}
+
+
+def zone_of(db: Session) -> tuple[str, ZoneInfo]:
+    """Fuso escolhido em Administracao, usado nos horarios da auditoria."""
+    name = _row(db).timezone or DEFAULT_TIMEZONE
+    return name, ZoneInfo(name)
 
 
 def _folder():
@@ -65,8 +109,10 @@ def change(data: AppearanceIn, user: User = Depends(manager), db: Session = Depe
     row = _row(db)
     changes = []
     for field, value in data.model_dump(exclude_none=True).items():
-        if value != getattr(row, field):
-            changes.append(f'{LABELS[field]}: "{getattr(row, field)}" para "{value}"')
+        value = None if value == "" else value
+        if value != _out(row)[field]:
+            shown = lambda v: "" if v is None else {True: "sim", False: "não"}.get(v, v) if isinstance(v, bool) else v
+            changes.append(f'{LABELS[field]}: "{shown(_out(row)[field])}" para "{shown(value)}"')
             setattr(row, field, value)
     if changes:
         db.add(row)

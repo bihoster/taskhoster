@@ -36,6 +36,9 @@ export default function Login({ setup, onEnter }: { setup: boolean; onEnter: (us
           {setup && <span className="muted">Pelo menos 10 caracteres.</span>}
           <button className="btn btn-primary btn-block">{setup ? 'Criar e entrar' : 'Entrar'}</button>
         </form>
+        {brand.support_email && (
+          <p className="auth-footer">Problemas para entrar? <a href={`mailto:${brand.support_email}`}>{brand.support_email}</a></p>
+        )}
       </div>
     </div>
   )

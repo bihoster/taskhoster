@@ -1,13 +1,18 @@
-import { useState, type FormEvent } from 'react'
+import { useState } from 'react'
 import { api } from '../api.ts'
 import { DEFAULT, loadAppearance, useAppearance, type Appearance } from '../branding.ts'
 import { ColorField, HEX_COLOR_PATTERN, normalizeHex, PRESET_PALETTES } from '../components/brand.tsx'
+import ConfirmDialog from '../components/ConfirmDialog.tsx'
 import Icon from '../components/Icon.tsx'
 import ImageUploadField from '../components/ImageUploadField.tsx'
 import Modal from '../components/Modal.tsx'
 import PageTitle from '../components/PageTitle.tsx'
+import SettingsEditModal from '../components/SettingsEditModal.tsx'
+import { Field, ToggleField } from '../components/SettingsFields.tsx'
 import SettingsRowList from '../components/SettingsRowList.tsx'
 import { useToast } from '../toast.ts'
+import { getUtcOffsetLabel } from '../utils/datetime.ts'
+import { listTimezones } from '../utils/timezones.ts'
 
 /** Grava, recarrega a marca e avisa. Devolve se deu certo. */
 function useSave() {
@@ -25,25 +30,90 @@ function useSave() {
   }
 }
 
-function NameForm({ brand, onClose }: { brand: Appearance; onClose: () => void }) {
-  const save = useSave()
+type ModalProps = { brand: Appearance; onClose: () => void }
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const company_name = String(new FormData(event.currentTarget).get('name')).trim()
-    if (company_name && (await save(() => api('/appearance', 'PUT', { company_name }), 'Nome salvo.'))) onClose()
+/** Grava pela janela de edicao; o erro aparece dentro dela e o que foi digitado continua. */
+function useModalSave(onClose: () => void) {
+  const toast = useToast()
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  async function save(body: Partial<Appearance>) {
+    setError(null)
+    setSaving(true)
+    try {
+      await api('/appearance', 'PUT', body)
+      await loadAppearance()
+      toast('Configurações salvas.')
+      onClose()
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setSaving(false)
+    }
   }
+  return { save, saving, error }
+}
+
+/** Nome do site, endereco, e-mail de suporte e fuso horario */
+function AppModal({ brand, onClose }: ModalProps) {
+  const saved = {
+    company_name: brand.company_name, site_url: brand.site_url ?? '',
+    support_email: brand.support_email ?? '', timezone: brand.timezone,
+  }
+  const [form, setForm] = useState(saved)
+  const { save, saving, error } = useModalSave(onClose)
+  const set = (field: keyof typeof saved, value: string) => setForm((f) => ({ ...f, [field]: value }))
+  const dirty = (Object.keys(saved) as (keyof typeof saved)[]).some((k) => form[k] !== saved[k])
 
   return (
-    <Modal title="Dados do aplicativo" onClose={onClose}>
-      <form className="auth-form" onSubmit={submit}>
-        <label className="field">Nome do site<input className="input" name="name" required maxLength={60} defaultValue={brand.company_name} /></label>
-        <div className="form-actions">
-          <button type="button" className="btn btn-ghost" onClick={onClose}>Cancelar</button>
-          <button className="btn btn-primary">Salvar</button>
-        </div>
-      </form>
-    </Modal>
+    <SettingsEditModal title="Dados do aplicativo" description="Informações gerais desta instância do sistema." wide
+      dirty={dirty} saving={saving} error={error} canSave={form.company_name.trim() !== ''} onSave={() => void save(form)} onClose={onClose}>
+      <div className="settings-grid settings-grid-two">
+        <Field id="general-company-name" label="Nome do site" hint="Usado nesta instância. Aparece no menu superior e na tela de login.">
+          <input id="general-company-name" className="input" maxLength={60} value={form.company_name}
+            aria-describedby="general-company-name-hint" onChange={(e) => set('company_name', e.target.value)} />
+        </Field>
+        <Field id="general-site-url" label="URL do site"
+          hint="Usada como referência em links gerados pelo sistema, como os dos e-mails. Só mude se souber o que está fazendo.">
+          <input id="general-site-url" className="input" value={form.site_url} placeholder="https://tarefas.minhaempresa.com"
+            aria-describedby="general-site-url-hint" onChange={(e) => set('site_url', e.target.value)} />
+        </Field>
+        <Field id="general-support-email" label="E-mail de suporte" hint="Para onde os usuários devem ir se encontrarem um problema.">
+          <input id="general-support-email" className="input" type="email" value={form.support_email} placeholder="suporte@minhaempresa.com"
+            aria-describedby="general-support-email-hint" onChange={(e) => set('support_email', e.target.value)} />
+        </Field>
+        <Field id="general-timezone" label="Fuso horário"
+          hint={`Usado para exibir horários em todo o sistema, incluindo a Auditoria. Atual: ${getUtcOffsetLabel(form.timezone)}.`}>
+          <select id="general-timezone" className="input" value={form.timezone} aria-describedby="general-timezone-hint"
+            onChange={(e) => set('timezone', e.target.value)}>
+            {listTimezones(form.timezone).map((o) => <option key={o.tz} value={o.tz}>({o.offsetLabel}) {o.label}</option>)}
+          </select>
+        </Field>
+      </div>
+    </SettingsEditModal>
+  )
+}
+
+/** Ligar pede confirmacao: com o site ainda sem certificado, o sistema pode ficar fora do ar. */
+function HttpsModal({ brand, onClose }: ModalProps) {
+  const [force, setForce] = useState(brand.force_https)
+  const [confirming, setConfirming] = useState(false)
+  const { save, saving, error } = useModalSave(onClose)
+
+  return (
+    <>
+      <SettingsEditModal title="Acesso seguro (HTTPS)" description="Leva quem abrir o sistema por http para https."
+        dirty={force !== brand.force_https} saving={saving} error={error} onClose={onClose}
+        onSave={() => (force ? setConfirming(true) : void save({ force_https: false }))}>
+        <ToggleField id="general-force-https" label="Redirecionar para HTTPS" checked={force} onChange={setForce}
+          hint="Só funciona quando o site está acessível por um domínio real (não afeta localhost)." />
+      </SettingsEditModal>
+      {confirming && (
+        <ConfirmDialog title="Ligar o redirecionamento para HTTPS?" confirmLabel="Ligar e salvar"
+          message="Depois de salvar, quem abrir o sistema por http será levado para https. Se o domínio ainda não tiver certificado, o acesso pode ficar fora do ar. Confirme só se você já consegue abrir o site por https."
+          onConfirm={() => { setConfirming(false); void save({ force_https: true }) }} onCancel={() => setConfirming(false)} />
+      )}
+    </>
   )
 }
 
@@ -145,7 +215,7 @@ function IdentityForm({ brand, onClose }: { brand: Appearance; onClose: () => vo
 export default function Administration() {
   const brand = useAppearance()
   const [tab, setTab] = useState<'general' | 'brand'>('general')
-  const [editing, setEditing] = useState<'name' | 'identity'>()
+  const [editing, setEditing] = useState<'app' | 'https' | 'identity'>()
   const custom = Boolean(brand.logo_url || brand.favicon_url || brand.primary_color !== DEFAULT.primary_color
     || brand.secondary_color !== DEFAULT.secondary_color)
 
@@ -166,7 +236,13 @@ export default function Administration() {
           <>
             <h2 className="settings-section-title">Configuração do aplicativo</h2>
             <p className="settings-section-desc">Informações gerais desta instância do sistema.</p>
-            <SettingsRowList rows={[{ key: 'app', label: 'Dados do aplicativo', description: 'Nome do site.', summary: brand.company_name, onEdit: () => setEditing('name') }]} />
+            <SettingsRowList rows={[
+              { key: 'app', label: 'Dados do aplicativo', description: 'Nome do site, endereço, e-mail de suporte e fuso horário.',
+                summary: `${brand.company_name} · ${getUtcOffsetLabel(brand.timezone)}`,
+                status: brand.site_url ? 'Com endereço' : 'Sem endereço', highlight: Boolean(brand.site_url), onEdit: () => setEditing('app') },
+              { key: 'https', label: 'Acesso seguro (HTTPS)', description: 'Leva quem abrir o sistema por http para https.',
+                status: brand.force_https ? 'Ligado' : 'Desligado', highlight: brand.force_https, onEdit: () => setEditing('https') },
+            ]} />
           </>
         ) : (
           <>
@@ -177,7 +253,8 @@ export default function Administration() {
           </>
         )}
       </div>
-      {editing === 'name' && <NameForm brand={brand} onClose={() => setEditing(undefined)} />}
+      {editing === 'app' && <AppModal brand={brand} onClose={() => setEditing(undefined)} />}
+      {editing === 'https' && <HttpsModal brand={brand} onClose={() => setEditing(undefined)} />}
       {editing === 'identity' && <IdentityForm brand={brand} onClose={() => setEditing(undefined)} />}
     </div>
   )

@@ -200,3 +200,7 @@ class Appearance(Base):
     secondary_color: Mapped[str] = mapped_column(String(7))
     logo: Mapped[str | None] = mapped_column(String(60))
     favicon: Mapped[str | None] = mapped_column(String(60))
+    site_url: Mapped[str | None] = mapped_column(String(254))
+    support_email: Mapped[str | None] = mapped_column(String(254))
+    timezone: Mapped[str | None] = mapped_column(String(60))
+    force_https: Mapped[bool | None] = mapped_column(default=False)
