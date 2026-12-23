@@ -41,3 +41,4 @@ Chat, sprints, relatórios, automações e integrações.
 - Renomear e excluir colunas (so vazias) e raias, pelo menu de tres pontos.
 - Administracao: nome, cores, logo e favicon (`backend/app/appearance.py`).
 - Administracao > Geral igual a do BIHoster: URL do site, e-mail de suporte, fuso horario e HTTPS.
+- Administracao > Marca igual a do BIHoster: tela de login (centralizada ou dividida) e textos das telas de aviso.

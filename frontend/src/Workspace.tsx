@@ -3,6 +3,8 @@ import { can, NO_ACCESS } from './access.ts'
 import { api, type Access, type User, type Workspace as Area } from './api.ts'
 import { useAppearance } from './branding.ts'
 import AccountMenu from './components/AccountMenu.tsx'
+import ScreenView from './components/ScreenView.tsx'
+import { screenTexts } from './screens.ts'
 import Icon from './components/Icon.tsx'
 import Notices from './components/Notices.tsx'
 import SearchBar from './components/SearchBar.tsx'
@@ -19,6 +21,8 @@ type Props = { user: User; onUser: (user: User) => void; onLogout: () => void }
 export default function Workspace({ user, onUser, onLogout }: Props) {
   const brand = useAppearance()
   const [areas, setAreas] = useState<Area[]>([])
+  // So mostra o aviso de "sem area" depois que a lista chegou
+  const [loaded, setLoaded] = useState(false)
   const [chosenId, setChosenId] = useState<number>()
   const [access, setAccess] = useState<Access>(NO_ACCESS)
   const [page, setPage] = useState<Page>('board')
@@ -29,7 +33,7 @@ export default function Workspace({ user, onUser, onLogout }: Props) {
   const [target, setTarget] = useState<Target>()
   const area = areas.find((a) => a.id === chosenId) ?? areas[0]
 
-  const loadAreas = () => api<Area[]>('/workspaces').then(setAreas).catch(() => setAreas([]))
+  const loadAreas = () => api<Area[]>('/workspaces').then(setAreas).catch(() => setAreas([])).finally(() => setLoaded(true))
   // As permissoes so escondem botoes; quem barra de verdade e o servidor
   const loadAccess = () => api<Access>('/access/me').then(setAccess).catch(() => setAccess(NO_ACCESS))
   useEffect(() => { loadAreas(); loadAccess() }, [])
@@ -103,7 +107,7 @@ export default function Workspace({ user, onUser, onLogout }: Props) {
               ) : page === 'admin' ? (
                 <Administration />
               ) : !area ? (
-                <p className="empty-state">Você ainda não participa de nenhuma área. Peça a um administrador para incluir você.</p>
+                loaded && <ScreenView style={{ minHeight: 0 }} logo={brand.logo_url} code="Oi" texts={screenTexts('no_access', brand)} onAction={onLogout} />
               ) : (
                 <AreaBoard key={`${area.id}-${target?.seq ?? 0}`} area={area} target={target} access={access} />
               )}

@@ -204,3 +204,7 @@ class Appearance(Base):
     support_email: Mapped[str | None] = mapped_column(String(254))
     timezone: Mapped[str | None] = mapped_column(String(60))
     force_https: Mapped[bool | None] = mapped_column(default=False)
+    login_layout: Mapped[str | None] = mapped_column(String(10))
+    login_image: Mapped[str | None] = mapped_column(String(60))
+    # Textos das telas de aviso, em JSON; so o que foi personalizado
+    texts: Mapped[str | None] = mapped_column(Text)

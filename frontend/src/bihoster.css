@@ -498,6 +498,24 @@ table.table tr:last-child td {
   }
 }
 
+.error-page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  min-height: 60vh;
+  padding: 24px;
+}
+
+.error-page-logo {
+  height: 48px;
+  width: auto;
+  max-width: 240px;
+  object-fit: contain;
+  margin-bottom: 24px;
+}
+
 .brand-logo-dark {
   display: none;
 }
@@ -508,6 +526,27 @@ table.table tr:last-child td {
 
 :root[data-theme="dark"] .brand-logo-dark {
   display: inline-block;
+}
+
+.error-page-code {
+  font-size: 56px;
+  font-weight: 700;
+  color: var(--color-primary-text);
+  font-family: var(--font-mono);
+  line-height: 1;
+  margin-bottom: 8px;
+}
+
+.error-page-title {
+  margin: 0 0 8px;
+  font-size: 20px;
+}
+
+.error-page-desc {
+  color: var(--color-text-muted);
+  font-size: 14px;
+  margin: 0 0 24px;
+  max-width: 380px;
 }
 
 .toast-container {
@@ -932,11 +971,36 @@ table.table tr:last-child td {
   color: currentColor;
 }
 
+.visibility-option {
+  display: block;
+  cursor: pointer;
+  transition: border-color 0.15s ease;
+}
+
+.visibility-option:hover {
+  border-color: var(--color-secondary);
+}
+
 .empty-state {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 4px;
+}
+
+.auth-split {
+  display: flex;
+  height: 100vh;
+}
+
+.auth-split-left {
+  width: 440px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px;
+  background-color: var(--color-surface);
 }
 
 .auth-card-flat {
@@ -945,6 +1009,28 @@ table.table tr:last-child td {
   box-shadow: none;
   border: none;
   padding: 0;
+}
+
+.auth-split-right {
+  flex: 1;
+  background-size: cover;
+  background-position: center;
+  position: relative;
+}
+
+.auth-split-right-fallback {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, var(--color-primary), var(--color-secondary) 55%, var(--color-accent));
+}
+
+@media (max-width: 860px) {
+  .auth-split-right {
+    display: none;
+  }
+  .auth-split-left {
+    width: 100%;
+  }
 }
 
 @media (max-width: 768px) {
@@ -1458,6 +1544,17 @@ table.table tr:last-child td {
 .preset-palette-swatch span {
   flex: 1;
   height: 100%;
+}
+
+.login-preview-frame {
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.login-preview-stage {
+  transform-origin: top left;
+  pointer-events: none;
 }
 
 .search-bar {

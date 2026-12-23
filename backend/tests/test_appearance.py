@@ -47,3 +47,16 @@ def test_forcar_https(admin):
     assert response.status_code == 301 and response.headers["location"].startswith("https://")
     assert admin.get("http://localhost/api/appearance", follow_redirects=False).status_code == 200
     assert admin.get("/api/health", follow_redirects=False).status_code == 200
+
+
+def test_tela_de_login_e_textos(admin):
+    assert admin.put("/api/appearance", json={"login_layout": "outro"}).status_code == 422
+    assert admin.put("/api/appearance", json={"texts": {"qualquer": "x"}}).status_code == 422
+    assert admin.put("/api/appearance", json={"texts": {"error_button": "x" * 41}}).status_code == 422
+    admin.put("/api/appearance", json={"login_layout": "split", "texts": {"error_title": "Ops", "no_access_title": "Oi"}})
+    data = admin.put("/api/appearance", json={"texts": {"error_title": " "}}).json()
+    assert data["login_layout"] == "split" and data["texts"] == {"no_access_title": "Oi"}
+    image = {"file": ("x.png", PNG, "image/png")}
+    url = admin.post("/api/appearance/login-image", files=image, headers=HEADER).json()["login_image_url"]
+    assert admin.get(url).content == PNG
+    assert admin.delete("/api/appearance/login-image").json()["login_image_url"] is None

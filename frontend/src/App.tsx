@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react'
 import { api, ApiError, type User } from './api.ts'
-import { loadAppearance } from './branding.ts'
+import { loadAppearance, useAppearance } from './branding.ts'
+import ErrorBoundary from './components/ErrorBoundary.tsx'
+import ScreenView from './components/ScreenView.tsx'
+import { screenTexts } from './screens.ts'
 import Login from './pages/Login.tsx'
 import Workspace from './Workspace.tsx'
 
@@ -21,6 +24,7 @@ async function start(): Promise<State> {
 }
 
 export default function App() {
+  const brand = useAppearance()
   const [state, setState] = useState<State>({ kind: 'loading' })
   useEffect(() => { start().then(setState) }, [])
   useEffect(() => { loadAppearance() }, [])
@@ -30,8 +34,16 @@ export default function App() {
     setState(await start())
   }
 
+  // O sistema vive todo na raiz; qualquer outro endereco nao existe
+  if (window.location.pathname !== '/') {
+    return <ScreenView logo={brand.logo_url} code="404" texts={screenTexts('not_found', brand)} onAction={() => { window.location.href = '/' }} />
+  }
   if (state.kind === 'loading') return <p className="status">Carregando...</p>
   if (state.kind === 'offline') return <p className="status">O servidor não respondeu. Recarregue a página.</p>
   if (state.kind === 'out') return <Login setup={state.setup} onEnter={(user) => setState({ kind: 'in', user })} />
-  return <Workspace user={state.user} onUser={(user) => setState({ kind: 'in', user })} onLogout={logout} />
+  return (
+    <ErrorBoundary brand={brand}>
+      <Workspace user={state.user} onUser={(user) => setState({ kind: 'in', user })} onLogout={logout} />
+    </ErrorBoundary>
+  )
 }

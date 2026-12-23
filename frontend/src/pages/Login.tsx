@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { api, type User } from '../api.ts'
 import { useAppearance } from '../branding.ts'
+import AuthLayout from '../components/AuthLayout.tsx'
 
 export default function Login({ setup, onEnter }: { setup: boolean; onEnter: (user: User) => void }) {
   const [error, setError] = useState('')
@@ -18,8 +19,7 @@ export default function Login({ setup, onEnter }: { setup: boolean; onEnter: (us
   }
 
   return (
-    <div className="auth-screen">
-      <div className="auth-card card card-elevated">
+    <AuthLayout layout={brand.login_layout} image={brand.login_image_url}>
         <img src={brand.logo_url ?? '/icon.svg'} alt="" className="auth-logo" />
         <h1 className="auth-title">{setup ? 'Criar o administrador' : `Entrar no ${brand.company_name}`}</h1>
         <p className="auth-subtitle">{setup ? 'A primeira conta administra o sistema.' : 'Acesse suas tarefas e projetos'}</p>
@@ -39,7 +39,6 @@ export default function Login({ setup, onEnter }: { setup: boolean; onEnter: (us
         {brand.support_email && (
           <p className="auth-footer">Problemas para entrar? <a href={`mailto:${brand.support_email}`}>{brand.support_email}</a></p>
         )}
-      </div>
-    </div>
+    </AuthLayout>
   )
 }

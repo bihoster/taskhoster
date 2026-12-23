@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { api } from '../api.ts'
 import { DEFAULT, loadAppearance, useAppearance, type Appearance } from '../branding.ts'
 import { ColorField, HEX_COLOR_PATTERN, normalizeHex, PRESET_PALETTES } from '../components/brand.tsx'
+import { LoginScreenModal, TextScreenModal } from '../components/BrandScreens.tsx'
 import ConfirmDialog from '../components/ConfirmDialog.tsx'
 import Icon from '../components/Icon.tsx'
 import ImageUploadField from '../components/ImageUploadField.tsx'
@@ -10,6 +11,7 @@ import PageTitle from '../components/PageTitle.tsx'
 import SettingsEditModal from '../components/SettingsEditModal.tsx'
 import { Field, ToggleField } from '../components/SettingsFields.tsx'
 import SettingsRowList from '../components/SettingsRowList.tsx'
+import { SCREENS, type ScreenId } from '../screens.ts'
 import { useToast } from '../toast.ts'
 import { getUtcOffsetLabel } from '../utils/datetime.ts'
 import { listTimezones } from '../utils/timezones.ts'
@@ -215,9 +217,12 @@ function IdentityForm({ brand, onClose }: { brand: Appearance; onClose: () => vo
 export default function Administration() {
   const brand = useAppearance()
   const [tab, setTab] = useState<'general' | 'brand'>('general')
-  const [editing, setEditing] = useState<'app' | 'https' | 'identity'>()
+  const [editing, setEditing] = useState<'app' | 'https' | 'identity' | 'login' | ScreenId>()
   const custom = Boolean(brand.logo_url || brand.favicon_url || brand.primary_color !== DEFAULT.primary_color
     || brand.secondary_color !== DEFAULT.secondary_color)
+
+  const brandRow = (key: 'login' | ScreenId, label: string, description: string, changed: boolean) => (
+    { key, label, description, status: changed ? 'Personalizado' : 'Padrão', highlight: changed, onEdit: () => setEditing(key) })
 
   return (
     <div className="settings-page">
@@ -247,15 +252,21 @@ export default function Administration() {
         ) : (
           <>
             <h2 className="settings-section-title">Marca e telas do sistema</h2>
-            <p className="settings-section-desc">As cores e os logos das telas que a pessoa vê.</p>
+            <p className="settings-section-desc">As cores, os logos e os textos das telas que a pessoa vê.</p>
             <SettingsRowList rows={[{ key: 'identity', label: 'Cores e logos', description: 'As cores do sistema, o logo e o favicon. Valem no menu e na tela de login.',
-              status: custom ? 'Personalizado' : 'Padrão', highlight: custom, onEdit: () => setEditing('identity') }]} />
+              status: custom ? 'Personalizado' : 'Padrão', highlight: custom, onEdit: () => setEditing('identity') },
+              brandRow('login', 'Tela de login', 'O layout do formulário de entrada e a imagem do painel, quando o layout é dividido.',
+                brand.login_layout === 'split' || Boolean(brand.login_image_url)),
+              ...SCREENS.map((s) => brandRow(s.id, s.label, s.description, Object.keys(brand.texts).some((k) => k.startsWith(`${s.id}_`)))),
+            ]} />
           </>
         )}
       </div>
       {editing === 'app' && <AppModal brand={brand} onClose={() => setEditing(undefined)} />}
       {editing === 'https' && <HttpsModal brand={brand} onClose={() => setEditing(undefined)} />}
       {editing === 'identity' && <IdentityForm brand={brand} onClose={() => setEditing(undefined)} />}
+      {editing === 'login' && <LoginScreenModal brand={brand} onClose={() => setEditing(undefined)} />}
+      {SCREENS.map((s) => editing === s.id && <TextScreenModal key={s.id} brand={brand} id={s.id} onClose={() => setEditing(undefined)} />)}
     </div>
   )
 }
