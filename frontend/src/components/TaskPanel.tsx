@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Act, Attachment, CheckItem, Column, Comment, Entry, Kind, Label, Lane, Priority, Task, TaskChange, User } from '../api.ts'
 import { moment } from '../format.ts'
+import Attachments from './Attachments.tsx'
 import Checklist from './Checklist.tsx'
 import Comments from './Comments.tsx'
 import Icon from './Icon.tsx'
@@ -151,14 +152,7 @@ export default function TaskPanel({ canEdit, canComment, canAttach, canManage, f
       </div>
       <div role="tabpanel" hidden={tab !== 'files'}>
         {files.length === 0 && <p className="muted">Nenhum anexo ainda.</p>}
-        <ul className="files">
-          {files.map((f) => (
-            <li key={f.id}>
-              <a href={`${filesUrl}/${f.id}`} download>{f.name}</a>
-              <small>{Math.max(1, Math.round(f.size / 1024))} KB</small>
-            </li>
-          ))}
-        </ul>
+        <Attachments files={files} url={filesUrl} />
         {canAttach && (<>
           <input type="file" aria-label="Anexar arquivo"
             onChange={(e) => {
