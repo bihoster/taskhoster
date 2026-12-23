@@ -1,4 +1,4 @@
-import { useState, type DragEvent, type FormEvent } from 'react'
+import { useState, type DragEvent } from 'react'
 import type { Column, Label, Lane, Task, User } from '../api.ts'
 import Card from './Card.tsx'
 import Icon from './Icon.tsx'
@@ -21,7 +21,7 @@ type Props = {
   onOpen: (id: number) => void
   onMove: (id: number, columnId: number, laneId: number | null, beforeId: number | null) => void
   onMoveColumn: (id: number, index: number) => void
-  onAdd: (title: string, columnId: number, laneId: number | null) => Promise<boolean>
+  onAdd: (columnId: number, laneId: number | null) => void
 }
 
 // Tipos proprios no arrasto: arquivo ou texto vindo de fora nao move nada
@@ -29,17 +29,9 @@ const CARD = 'application/x-th-card'
 const COLUMN = 'application/x-th-column'
 
 export default function Board({ canManage, onRename, onDelete, canAdd, canMove, columns, lanes, tasks, labels, onDone, members, onOpen, onMove, onMoveColumn, onAdd }: Props) {
-  const [adding, setAdding] = useState<string | null>(null)
   const [dragging, setDragging] = useState<number | null>(null)
   // Onde o cartao vai cair: a celula e o cartao que fica logo depois
   const [drop, setDrop] = useState<{ cell: string; before: number | null } | null>(null)
-
-  async function add(event: FormEvent<HTMLFormElement>, columnId: number, laneId: number | null) {
-    event.preventDefault()
-    const form = event.currentTarget
-    const title = String(new FormData(form).get('title')).trim()
-    if (title && (await onAdd(title, columnId, laneId))) form.reset()
-  }
 
   const stop = () => { setDragging(null); setDrop(null) }
 
@@ -98,12 +90,13 @@ export default function Board({ canManage, onRename, onDelete, canAdd, canMove, 
               onDragStart={(e) => { e.dataTransfer.setData(COLUMN, String(column.id)); e.dataTransfer.effectAllowed = 'move' }}>
               <h2>{column.name}</h2>
               <span className="column-count">{inColumn.length}</span>
-              {canManage && (
+              {(canManage || canAdd) && (
                 <ItemMenu name={column.name}
-                  onRename={() => onRename({ kind: 'column', id: column.id, name: column.name })}
-                  onDelete={() => onDelete({ kind: 'column', id: column.id, name: column.name })}
-                  onLeft={position > 0 ? () => onMoveColumn(column.id, position - 1) : undefined}
-                  onRight={position < columns.length - 1 ? () => onMoveColumn(column.id, position + 1) : undefined} />
+                  onAdd={canAdd ? () => onAdd(column.id, laneId) : undefined}
+                  onRename={canManage ? () => onRename({ kind: 'column', id: column.id, name: column.name }) : undefined}
+                  onDelete={canManage ? () => onDelete({ kind: 'column', id: column.id, name: column.name }) : undefined}
+                  onLeft={canManage && position > 0 ? () => onMoveColumn(column.id, position - 1) : undefined}
+                  onRight={canManage && position < columns.length - 1 ? () => onMoveColumn(column.id, position + 1) : undefined} />
               )}
             </header>
             <div className="column-cards">
@@ -128,21 +121,6 @@ export default function Board({ canManage, onRename, onDelete, canAdd, canMove, 
               ))}
               {marker && marker.before === null && <div className="drop-line" />}
             </div>
-            {!canAdd ? null : adding === cell ? (
-              <form className="composer" onSubmit={(e) => add(e, column.id, laneId)}>
-                <textarea className="input" name="title" rows={2} maxLength={200} autoFocus aria-label="Título da tarefa" placeholder="Título da tarefa"
-                  onKeyDown={(e) => {
-                    if (e.key === 'Escape') setAdding(null)
-                    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.currentTarget.form!.requestSubmit() }
-                  }} />
-                <div>
-                  <button type="submit" className="btn btn-primary btn-sm">Adicionar</button>
-                  <button type="button" className="add" aria-label="Cancelar" onClick={() => setAdding(null)}><Icon name="close" size={18} /></button>
-                </div>
-              </form>
-            ) : (
-              <button type="button" className="add" onClick={() => setAdding(cell)}><Icon name="add" size={16} />Nova tarefa</button>
-            )}
           </section>
         )
       })}

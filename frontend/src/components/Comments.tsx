@@ -14,7 +14,6 @@ export default function Comments({ comments, members, onSend, canSend }: Props) 
 
   return (
     <>
-      <h3>Comentários</h3>
       <ul className="comments">
         {comments.map((c) => (
           <li key={c.id}>

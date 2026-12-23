@@ -31,6 +31,9 @@ export default function AreaBoard({ area, target, access }: { area: Workspace; t
   const [showArchived, setShowArchived] = useState(false)
   const toast = useToast()
   const [naming, setNaming] = useState<'task' | 'project' | 'column' | 'lane'>()
+  const [cell, setCell] = useState<{ columnId: number; laneId: number | null }>()
+  // Tarefa recem-criada: o painel abre com o titulo selecionado
+  const [freshId, setFreshId] = useState<number>()
 
   const [renaming, setRenaming] = useState<BoardItem>()
   const [removing, setRemoving] = useState<BoardItem>()
@@ -157,14 +160,22 @@ export default function AreaBoard({ area, target, access }: { area: Workspace; t
     await loadBoard(project!.id)
   }
 
-  // Pelo botao "Novo" a tarefa entra na primeira coluna
-  async function createTask(title: string) {
-    await api(`${base}/projects/${project!.id}/tasks`, 'POST', { title, column_id: board!.columns[0].id })
+  async function createTask(columnId: number, laneId: number | null, title: string) {
+    const created = await api<Task>(`${base}/projects/${project!.id}/tasks`, 'POST', { title, column_id: columnId, lane_id: laneId })
     await loadBoard(project!.id)
+    setFreshId(created.id)
+    setOpenId(created.id)
+  }
+
+  // Como no Notion: a tarefa nasce e abre no painel. Quem nao pode editar precisa dar o titulo antes
+  function startTask(columnId: number, laneId: number | null) {
+    if (allowed('tarefa.editar')) return void createTask(columnId, laneId, 'Nova tarefa').catch(fail)
+    setCell({ columnId, laneId })
+    setNaming('task')
   }
 
   const forms = {
-    task: { title: 'Nova tarefa', label: 'Título', save: createTask },
+    task: { title: 'Nova tarefa', label: 'Título', save: (title: string) => createTask(cell!.columnId, cell!.laneId, title) },
     project: { title: 'Novo projeto', label: 'Nome', save: createProject },
     column: { title: 'Nova coluna', label: 'Nome', save: createColumn },
     lane: { title: 'Nova raia', label: 'Nome', save: createLane },
@@ -184,7 +195,7 @@ export default function AreaBoard({ area, target, access }: { area: Workspace; t
         </div>
         <NewMenu options={[
           ...(board?.columns.length && allowed('tarefa.criar')
-            ? [{ key: 'task', label: 'Tarefa', icon: 'add_task', onSelect: () => setNaming('task') }] : []),
+            ? [{ key: 'task', label: 'Tarefa', icon: 'add_task', onSelect: () => startTask(board.columns[0].id, null) }] : []),
           ...(allowed('projeto.criar')
             ? [{ key: 'project', label: 'Projeto', icon: 'create_new_folder', onSelect: () => setNaming('project') }] : []),
           ...(project && allowed('projeto.criar')
@@ -218,7 +229,7 @@ export default function AreaBoard({ area, target, access }: { area: Workspace; t
       {board && (
         <Board canManage={allowed('projeto.criar')} onRename={setRenaming} onDelete={setRemoving} canAdd={allowed('tarefa.criar')} canMove={allowed('tarefa.editar')} columns={board.columns} lanes={board.lanes} tasks={board.tasks.filter((t) => !t.archived)} labels={board.labels ?? []} onDone={setDone} members={members} onOpen={setOpenId}
           onMove={moveTask} onMoveColumn={moveColumn}
-          onAdd={(title, column_id, lane_id) => save(() => api(`${base}/projects/${project!.id}/tasks`, 'POST', { title, column_id, lane_id }))} />
+          onAdd={startTask} />
       )}
       {naming && (
         <NameModal title={forms[naming].title} label={forms[naming].label} maxLength={naming === 'task' ? 200 : 60} onClose={() => setNaming(undefined)}
@@ -237,7 +248,7 @@ export default function AreaBoard({ area, target, access }: { area: Workspace; t
           onConfirm={() => { const item = removing; setRemoving(undefined); save(() => api(itemPath(item), 'DELETE')) }} />
       )}
       {open && board && (
-        <TaskPanel canEdit={allowed('tarefa.editar')} canComment={allowed('tarefa.comentar')} canAttach={allowed('tarefa.anexar')}
+        <TaskPanel key={open.id} fresh={open.id === freshId} canEdit={allowed('tarefa.editar')} canComment={allowed('tarefa.comentar')} canAttach={allowed('tarefa.anexar')}
           task={open} columns={board.columns} lanes={board.lanes} members={members}
           history={history?.taskId === open.id ? history.entries : []}
           files={files?.taskId === open.id ? files.items : []}
