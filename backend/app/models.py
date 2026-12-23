@@ -129,3 +129,14 @@ class Notification(Base):
     text: Mapped[str] = mapped_column(String(300))
     read: Mapped[bool] = mapped_column(default=False)
     created_at: Mapped[datetime] = mapped_column(default=now)
+
+
+class AuditDashboard(Base):
+    """Layout do painel de Analiticos, o mesmo para todos. So existe a linha 1."""
+
+    __tablename__ = "audit_dashboard"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    widgets: Mapped[str] = mapped_column(Text)
+    updated_by: Mapped[str] = mapped_column(String(120))
+    updated_at: Mapped[datetime] = mapped_column(default=now)

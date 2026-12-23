@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api, type Notice } from '../api.ts'
 import { moment } from '../format.ts'
-import { useDropdownMenu } from '../useDropdownMenu.ts'
+import { useDropdownMenu } from '../hooks/useDropdownMenu.ts'
 import Icon from './Icon.tsx'
 
 export default function Notices({ onOpen }: { onOpen: (notice: Notice) => void }) {

@@ -92,7 +92,7 @@ export default function Workspace({ user, onUser, onLogout }: Props) {
               ) : page === 'areas' ? (
                 <Areas onChange={loadAreas} />
               ) : page === 'audit' ? (
-                <Audit />
+                <Audit isAdmin={user.is_admin} />
               ) : !area ? (
                 <p className="empty-state">Você ainda não participa de nenhuma área. Peça a um administrador para incluir você.</p>
               ) : (

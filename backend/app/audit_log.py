@@ -1,70 +1,221 @@
-"""Consulta da auditoria. Cada pessoa ve os registros das suas areas; o administrador ve todos, mas sem o conteudo
-das areas de que nao participa."""
+"""Consulta da auditoria, no mesmo formato do BIHoster para as telas serem iguais.
 
-from datetime import datetime, timezone
+Cada pessoa ve os registros das suas areas; o administrador ve todos, mas sem o conteudo das areas de que nao participa.
+A redacao acontece antes da busca e dos graficos, para o texto escondido nao aparecer por nenhum caminho.
 
-from fastapi import APIRouter, Depends, Query
-from sqlalchemy import select
+ponytail: os registros filtrados sao lidos inteiros e contados em Python. Com centenas de milhares de linhas, levar a
+contagem e a paginacao para o SQL.
+"""
+
+import json
+from datetime import date, datetime, time, timedelta, timezone
+from types import SimpleNamespace
+from zoneinfo import ZoneInfo
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import ValidationError
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app import security
+from app import audit_query, security
+from app.audit_dashboard import GRID_COLUMNS, DashboardLayout, DashboardWidget, default_widgets
 from app.db import get_db
-from app.models import AuditLog, Membership, User, Workspace
-from app.schemas import AuditOptions, AuditOut
+from app.models import AuditDashboard, AuditLog, Membership, User, Workspace, now
 
 router = APIRouter(prefix="/api/audit")
-PAGE = 50
+ZONE_NAME = "America/Sao_Paulo"
+ZONE = ZoneInfo(ZONE_NAME)
+
+# codigo: (nome da acao, tipo de recurso)
+ACTIONS = {
+    "admin_criado": ("Criou o administrador", "user"), "entrou": ("Entrou", "session"), "saiu": ("Saiu", "session"),
+    "entrada_recusada": ("Entrada recusada", "session"), "pessoa_criada": ("Criou usuário", "user"),
+    "pessoa_desativada": ("Desativou usuário", "user"), "pessoa_reativada": ("Reativou usuário", "user"),
+    "nome_alterado": ("Alterou o nome", "user"), "senha_alterada": ("Trocou a senha", "user"),
+    "area_criada": ("Criou área", "area"), "pessoa_incluida_na_area": ("Incluiu na área", "area"),
+    "pessoa_removida_da_area": ("Removeu da área", "area"), "projeto_criado": ("Criou projeto", "project"),
+    "coluna_criada": ("Criou coluna", "column"), "tarefa_criada": ("Criou tarefa", "task"),
+    "tarefa_alterada": ("Alterou tarefa", "task"), "comentario": ("Comentou", "comment"),
+    "anexo_enviado": ("Enviou anexo", "attachment"), "painel_alterado": ("Alterou o painel", "user"),
+}
+ENTITIES = {"user": "Usuário", "session": "Acesso", "area": "Área", "project": "Projeto", "column": "Coluna",
+            "task": "Tarefa", "comment": "Comentário", "attachment": "Anexo"}
 # Acoes em que o alvo ou o texto revelam o que ha dentro da area
 CONTENT = {"projeto_criado", "coluna_criada", "tarefa_criada", "tarefa_alterada", "comentario", "anexo_enviado"}
+
+
+class Filters:
+    def __init__(self, action: list[str] | None = Query(None), user_id: list[int] | None = Query(None),
+                 workspace_id: list[int] | None = Query(None), report_id: list[int] | None = Query(None),
+                 entity: list[str] | None = Query(None), date_from: date | None = None, date_to: date | None = None):
+        self.action, self.user_id, self.workspace_id = action, user_id, workspace_id
+        self.report_id, self.entity, self.date_from, self.date_to = report_id, entity, date_from, date_to
+
+
+def _utc(day: date) -> datetime:
+    return datetime.combine(day, time(), ZONE).astimezone(timezone.utc).replace(tzinfo=None)
 
 
 def _my_areas(db: Session, user: User) -> set[int]:
     return set(db.scalars(select(Membership.workspace_id).where(Membership.user_id == user.id)))
 
 
-def _visible(query, user: User, areas: set[int]):
-    return query if user.is_admin else query.where(AuditLog.workspace_id.in_(areas))
-
-
-def _naive_utc(value: datetime) -> datetime:
-    return value.astimezone(timezone.utc).replace(tzinfo=None) if value.tzinfo else value
-
-
-@router.get("", response_model=AuditOut)
-def entries(workspace_id: int | None = None, actor: str | None = None, action: str | None = None,
-            since: datetime | None = None, until: datetime | None = None, before: int | None = Query(None, ge=1),
-            user: User = Depends(security.current_user), db: Session = Depends(get_db)):
-    areas = _my_areas(db, user)
-    query = _visible(select(AuditLog, Workspace.name).outerjoin(Workspace, Workspace.id == AuditLog.workspace_id),
-                     user, areas)
-    filters = [
-        (workspace_id, lambda v: AuditLog.workspace_id == v),
-        (actor, lambda v: AuditLog.actor_email == v),
-        (action, lambda v: AuditLog.action == v),
-        (since, lambda v: AuditLog.at >= _naive_utc(v)),
-        (until, lambda v: AuditLog.at < _naive_utc(v)),
-        (before, lambda v: AuditLog.id < v),
-    ]
-    for value, condition in filters:
-        if value:
-            query = query.where(condition(value))
-    rows = db.execute(query.order_by(AuditLog.id.desc()).limit(PAGE + 1)).all()
-    items = []
-    for log, area in rows[:PAGE]:
+def _rows(db: Session, viewer: User, f: Filters) -> list[SimpleNamespace]:
+    areas = _my_areas(db, viewer)
+    query = select(AuditLog, User.name, Workspace.name).outerjoin(User, User.id == AuditLog.actor_id) \
+        .outerjoin(Workspace, Workspace.id == AuditLog.workspace_id)
+    if not viewer.is_admin:
+        query = query.where(AuditLog.workspace_id.in_(areas))
+    if f.action:
+        query = query.where(AuditLog.action.in_(f.action))
+    if f.user_id:
+        query = query.where(AuditLog.actor_id.in_(f.user_id))
+    if f.workspace_id:
+        query = query.where(AuditLog.workspace_id.in_(f.workspace_id))
+    if f.report_id:
+        # Filtrar por tarefa so vale dentro das areas da pessoa
+        query = query.where(AuditLog.task_id.in_(f.report_id), AuditLog.workspace_id.in_(areas))
+    if f.date_from:
+        query = query.where(AuditLog.at >= _utc(f.date_from))
+    if f.date_to:
+        query = query.where(AuditLog.at < _utc(f.date_to + timedelta(days=1)))
+    rows = []
+    for log, name, area in db.execute(query.order_by(AuditLog.id.desc())):
+        label, kind = ACTIONS.get(log.action, (log.action, "user"))
+        if f.entity and kind not in f.entity:
+            continue
         hidden = log.action in CONTENT and log.workspace_id not in areas
-        items.append({"id": log.id, "at": log.at.replace(tzinfo=timezone.utc), "who": log.actor_email, "area": area,
-                      "action": log.action, "target": "" if hidden else log.target,
-                      "detail": None if hidden else log.detail, "hidden": hidden})
-    return {"items": items, "more": len(rows) > PAGE}
+        detail = "(conteúdo restrito à área)" if hidden else \
+            f"{log.target}: {log.detail}" if log.detail else log.target or None
+        at = log.at.replace(tzinfo=timezone.utc)
+        rows.append(SimpleNamespace(
+            id=log.id, user_id=log.actor_id, user_name=name, user_email=log.actor_email,
+            workspace_id=log.workspace_id, workspace_name=area, action=log.action, action_label=label, entity=kind,
+            entity_label=ENTITIES[kind], entity_id=None, details=detail, created_at=at, local=at.astimezone(ZONE),
+            entity_task=None if hidden else log.task_id))
+    return rows
 
 
-@router.get("/options", response_model=AuditOptions)
+@router.get("/search")
+def search(q: str | None = Query(None, max_length=200), page: int = Query(1, ge=1),
+           page_size: int = Query(25, ge=1, le=100), f: Filters = Depends(),
+           user: User = Depends(security.current_user), db: Session = Depends(get_db)):
+    rows = _rows(db, user, f)
+    if q and q.strip():
+        term = q.strip().lower()
+        rows = [r for r in rows if term in " ".join(filter(None, (
+            r.user_name, r.user_email, r.action_label, r.entity_label, r.workspace_name, r.details))).lower()]
+    keys = ("id", "user_id", "user_name", "user_email", "workspace_id", "workspace_name", "action", "action_label",
+            "entity", "entity_label", "entity_id", "details", "created_at")
+    start = (page - 1) * page_size
+    return {"items": [{k: getattr(r, k) for k in keys} for r in rows[start:start + page_size]], "total": len(rows),
+            "page": page, "page_size": page_size}
+
+
+@router.get("/options")
 def options(user: User = Depends(security.current_user), db: Session = Depends(get_db)):
-    areas = _my_areas(db, user)
-    area_query = select(Workspace).order_by(Workspace.name)
+    rows = _rows(db, user, Filters(None, None, None, None, None, None, None))
+    areas = select(Workspace).order_by(Workspace.name)
     if not user.is_admin:
-        area_query = area_query.where(Workspace.id.in_(areas))
-    people = _visible(select(AuditLog.actor_email).distinct(), user, areas).order_by(AuditLog.actor_email)
-    actions = _visible(select(AuditLog.action).distinct(), user, areas).order_by(AuditLog.action)
-    return {"areas": db.scalars(area_query).all(), "people": db.scalars(people).all(),
-            "actions": db.scalars(actions).all()}
+        areas = areas.where(Workspace.id.in_(_my_areas(db, user)))
+    ids = {r.user_id for r in rows if r.user_id is not None}
+    logins = dict(db.execute(select(AuditLog.actor_id, func.max(AuditLog.at))
+                             .where(AuditLog.action == "entrou").group_by(AuditLog.actor_id)).all())
+    member_of: dict[int, list[str]] = {}
+    for person_id, name in db.execute(select(Membership.user_id, Workspace.name)
+                                      .join(Workspace, Workspace.id == Membership.workspace_id).order_by(Workspace.name)):
+        member_of.setdefault(person_id, []).append(name)
+    utc = lambda value: value.replace(tzinfo=timezone.utc) if value else None
+    people = [{"id": p.id, "name": p.name, "email": p.email, "is_platform_admin": p.is_admin,
+               # Os detalhes da conta sao so para o administrador
+               "groups": member_of.get(p.id, []) if user.is_admin else [],
+               "created_at": utc(p.created_at) if user.is_admin else None,
+               "last_login_at": utc(logins.get(p.id)) if user.is_admin else None,
+               "login_provider": "password", "picture_url": None}
+              for p in db.scalars(select(User).where(User.id.in_(ids)).order_by(User.name))]
+    tasks = {r.entity_task: r.workspace_name for r in rows if r.entity_task is not None}
+    return {"actions": sorted(({"action": a, "label": ACTIONS.get(a, (a, ""))[0]} for a in {r.action for r in rows}),
+                              key=lambda o: o["label"]),
+            "entities": sorted(({"entity": e, "label": ENTITIES[e]} for e in {r.entity for r in rows}),
+                               key=lambda o: o["label"]),
+            "users": people,
+            "collections": [{"id": a.id, "name": a.name} for a in db.scalars(areas)],
+            "reports": [{"id": t, "name": f"TH-{t}", "collection": area} for t, area in sorted(tasks.items())]}
+
+
+@router.get("/summary")
+def summary(f: Filters = Depends(), user: User = Depends(security.current_user), db: Session = Depends(get_db)):
+    rows, today = _rows(db, user, f), datetime.now(ZONE)
+
+    def top(by: str, limit: int) -> list[dict]:
+        return audit_query.group(rows, "events", by, limit, f.date_from, f.date_to, today)
+
+    count = lambda metric: audit_query.measure(audit_query.of_metric(rows, metric), metric)
+    email = {str(r.user_id): r.user_email for r in rows}
+    area_of = {str(r.entity_task): r.workspace_name for r in rows if r.entity_task is not None}
+    return {
+        "totals": {"events": len(rows), "active_users": count("people"), "logins_ok": count("logins"),
+                   "logins_blocked": count("logins_blocked"), "tasks_created": count("tasks_created"),
+                   "accounts_locked": 0},
+        "by_day": [{"date": r["key"], "count": r["value"]} for r in top("day", 0)],
+        "by_hour": [r["value"] for r in top("hour", 0)],
+        "by_action": [{"action": r["key"], "label": r["label"], "count": r["value"]} for r in top("action", 8)],
+        "top_users": [{"user_id": int(r["key"]), "name": r["label"], "email": email.get(r["key"]), "count": r["value"]}
+                      for r in top("user", 5)],
+        "top_collections": [{"workspace_id": int(r["key"]), "name": r["label"], "visits": r["value"]}
+                            for r in top("collection", 5)],
+        "top_reports": [{"report_id": r["key"], "name": r["label"], "collection": area_of.get(r["key"]),
+                         "visits": r["value"]} for r in top("report", 5)],
+        "login_methods": {"password": count("logins"), "google": 0},
+        "timezone": ZONE_NAME,
+    }
+
+
+@router.get("/query")
+def query(metric: audit_query.Metric, group_by: audit_query.GroupBy, limit: int = Query(8, ge=1, le=50),
+          f: Filters = Depends(), user: User = Depends(security.current_user), db: Session = Depends(get_db)):
+    rows = audit_query.of_metric(_rows(db, user, f), metric)
+    total = audit_query.measure(rows, metric)
+    label = audit_query.METRIC_LABELS[metric]
+    grouped = [{"key": "total", "label": label, "value": total}] if group_by == "none" else \
+        audit_query.group(rows, metric, group_by, limit, f.date_from, f.date_to, datetime.now(ZONE))
+    return {"metric": metric, "metric_label": label, "group_by": group_by, "rows": grouped, "total": total,
+            "timezone": ZONE_NAME}
+
+
+def _dashboard(db: Session) -> dict:
+    saved = db.get(AuditDashboard, 1)
+    widgets = json.loads(saved.widgets) if saved else default_widgets()
+    return {"widgets": [DashboardWidget(**w).model_dump() for w in widgets], "columns": GRID_COLUMNS,
+            "is_default": saved is None, "updated_by": saved.updated_by if saved else None,
+            "updated_at": saved.updated_at.replace(tzinfo=timezone.utc) if saved else None}
+
+
+@router.get("/dashboard")
+def get_dashboard(_: User = Depends(security.current_user), db: Session = Depends(get_db)):
+    return _dashboard(db)
+
+
+@router.put("/dashboard")
+def save_dashboard(body: dict, admin: User = Depends(security.admin_user), db: Session = Depends(get_db)):
+    try:
+        layout = DashboardLayout(**body)
+    except (ValidationError, TypeError):
+        raise HTTPException(422, "Painel inválido")
+    saved = db.get(AuditDashboard, 1) or AuditDashboard(id=1)
+    saved.widgets = json.dumps([w.model_dump() for w in layout.widgets])
+    saved.updated_by, saved.updated_at = admin.name, now()
+    db.add(saved)
+    security.audit(db, admin, "painel_alterado")
+    db.commit()
+    return _dashboard(db)
+
+
+@router.delete("/dashboard")
+def reset_dashboard(admin: User = Depends(security.admin_user), db: Session = Depends(get_db)):
+    saved = db.get(AuditDashboard, 1)
+    if saved:
+        db.delete(saved)
+        security.audit(db, admin, "painel_alterado")
+        db.commit()
+    return _dashboard(db)

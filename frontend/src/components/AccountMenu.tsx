@@ -1,5 +1,5 @@
 import type { User } from '../api.ts'
-import { useDropdownMenu } from '../useDropdownMenu.ts'
+import { useDropdownMenu } from '../hooks/useDropdownMenu.ts'
 import Icon from './Icon.tsx'
 import UserAvatar from './UserAvatar.tsx'
 

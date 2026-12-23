@@ -13,7 +13,7 @@ def test_trocar_nome_e_senha(admin):
     assert admin.post("/api/auth/password", json=change).status_code == 204
     assert admin.get("/api/auth/me").status_code == 200
     assert admin.post("/api/auth/login", json=ADMIN).status_code == 401
-    seen = [r["action"] for r in admin.get("/api/audit").json()["items"]]
+    seen = [r["action"] for r in admin.get("/api/audit/search").json()["items"]]
     assert "senha_alterada" in seen and "nome_alterado" in seen
 
 

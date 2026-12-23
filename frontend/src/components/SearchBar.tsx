@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { api, type SearchResult } from '../api.ts'
-import { useDropdownMenu } from '../useDropdownMenu.ts'
+import { useDropdownMenu } from '../hooks/useDropdownMenu.ts'
 
 export default function SearchBar({ onOpen }: { onOpen: (result: SearchResult) => void }) {
   const [query, setQuery] = useState('')
