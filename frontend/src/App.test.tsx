@@ -56,6 +56,7 @@ test('mostra as tarefas do projeto e grava a mudança de situação', async () =
   render(<App />)
   fireEvent.click(await screen.findByText('Formulário'))
   expect(await screen.findByText(/criou a tarefa/)).toBeDefined()
-  fireEvent.change(screen.getByRole('combobox', { name: 'Situação' }), { target: { value: '2' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Situação: A fazer' }))
+  fireEvent.click(screen.getByRole('option', { name: 'Concluído' }))
   await waitFor(() => expect(calls.find((c) => c.method === 'PATCH')?.body).toBe('{"column_id":2}'))
 })

@@ -1,13 +1,12 @@
 import { useState } from 'react'
-import type { Act, Attachment, CheckItem, Column, Comment, Entry, Kind, Label, Lane, Priority, Task, TaskChange, User } from '../api.ts'
+import type { Act, Attachment, CheckItem, Column, Comment, Entry, Label, Lane, Task, TaskChange, User } from '../api.ts'
 import { moment } from '../format.ts'
-import AssigneePicker from './AssigneePicker.tsx'
 import Attachments from './Attachments.tsx'
 import Checklist from './Checklist.tsx'
 import Comments from './Comments.tsx'
 import Icon from './Icon.tsx'
 import Labels from './Labels.tsx'
-import Swatches from './Swatches.tsx'
+import TaskProps from './TaskProps.tsx'
 
 type Props = {
   canEdit: boolean
@@ -66,9 +65,6 @@ export default function TaskPanel({ canEdit, canComment, canAttach, canManage, f
         </div>
       )}
       <fieldset className="plain" disabled={!canEdit}>
-        <button type="button" className={task.done ? 'done-toggle on' : 'done-toggle'} aria-pressed={!!task.done} onClick={() => onChange({ done: !task.done })}>
-          <Icon name={task.done ? 'check_circle' : 'radio_button_unchecked'} size={18} />{task.done ? 'Concluída' : 'Marcar como concluída'}
-        </button>
         <input className="input title" aria-label="Título" key={`t${task.title}`} defaultValue={task.title} maxLength={200}
           // So enquanto a tarefa ainda nao ganhou nome
           autoFocus={fresh && task.title === 'Nova tarefa'} onFocus={(e) => e.target.value === 'Nova tarefa' && e.target.select()}
@@ -78,6 +74,7 @@ export default function TaskPanel({ canEdit, canComment, canAttach, canManage, f
             if (title && title !== task.title) onChange({ title })
             else e.target.value = task.title
           }} />
+        <TaskProps task={task} columns={columns} lanes={lanes} members={members} onChange={onChange} />
       </fieldset>
       <div className="settings-tabs panel-tabs" role="tablist">
         {tabs.map(([id, label, icon, count]) => (
@@ -95,47 +92,6 @@ export default function TaskPanel({ canEdit, canComment, canAttach, canManage, f
           <textarea className="input" aria-label="Descrição" rows={5} maxLength={10000} placeholder="Descrição"
             key={`d${task.description}`} defaultValue={task.description}
             onBlur={(e) => e.target.value !== task.description && onChange({ description: e.target.value })} />
-          <dl>
-            <dt>Tipo</dt>
-            <dd>
-              <select className="input" aria-label="Tipo" value={task.kind ?? 'Tarefa'} onChange={(e) => onChange({ kind: e.target.value as Kind })}>
-                {['Tarefa', 'Bug', 'História'].map((k) => <option key={k}>{k}</option>)}
-              </select>
-            </dd>
-            <dt>Situação</dt>
-            <dd>
-              <select className="input" aria-label="Situação" value={task.column_id} onChange={(e) => onChange({ column_id: Number(e.target.value) })}>
-                {columns.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
-            </dd>
-            {lanes.length > 0 && (<>
-            <dt>Raia</dt>
-            <dd>
-              <select className="input" aria-label="Raia" value={task.lane_id ?? ''}
-                onChange={(e) => onChange({ lane_id: e.target.value ? Number(e.target.value) : null })}>
-                <option value="">Sem raia</option>
-                {lanes.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-              </select>
-            </dd>
-            </>)}
-            <dt>Responsável</dt>
-            <dd>
-              <AssigneePicker members={members} value={task.assignee_id} onChange={(assignee_id) => onChange({ assignee_id })} />
-            </dd>
-            <dt>Prazo</dt>
-            <dd>
-              <input className="input" type="date" aria-label="Prazo" key={`p${task.due}`} defaultValue={task.due ?? ''}
-                onBlur={(e) => e.target.value !== (task.due ?? '') && onChange({ due: e.target.value || null })} />
-            </dd>
-            <dt>Prioridade</dt>
-            <dd>
-              <select className="input" aria-label="Prioridade" value={task.priority} onChange={(e) => onChange({ priority: e.target.value as Priority })}>
-                {['Alta', 'Média', 'Baixa'].map((p) => <option key={p}>{p}</option>)}
-              </select>
-            </dd>
-            <dt>Capa</dt>
-            <dd><Swatches label="Capa" value={task.cover} allowNone onChange={(cover) => onChange({ cover })} /></dd>
-          </dl>
         </fieldset>
         <Checklist taskId={task.id} items={checklist} canEdit={canEdit} act={act} />
       </div>
@@ -147,12 +103,15 @@ export default function TaskPanel({ canEdit, canComment, canAttach, canManage, f
         {files.length === 0 && <p className="muted">Nenhum anexo ainda.</p>}
         <Attachments files={files} url={filesUrl} />
         {canAttach && (<>
-          <input type="file" aria-label="Anexar arquivo"
-            onChange={(e) => {
-              const file = e.target.files?.[0]
-              if (file) onUpload(file)
-              e.target.value = ''
-            }} />
+          <label className="btn btn-secondary btn-sm attach">
+            <Icon name="upload" size={16} />Anexar arquivo
+            <input type="file" className="visually-hidden" aria-label="Anexar arquivo"
+              onChange={(e) => {
+                const file = e.target.files?.[0]
+                if (file) onUpload(file)
+                e.target.value = ''
+              }} />
+          </label>
           <p className="hint">Até 10 MB. Um anexo enviado não pode ser removido.</p>
         </>)}
       </div>
