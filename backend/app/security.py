@@ -26,10 +26,11 @@ def check_password(password: str, password_hash: str) -> bool:
 
 
 def audit(db: Session, actor: User | None, action: str, target: str = "", email: str = "",
-          workspace_id: int | None = None) -> None:
+          workspace_id: int | None = None, task_id: int | None = None, detail: str | None = None) -> None:
     """Entra na mesma transacao da mudanca: quem chama faz o commit."""
     db.add(AuditLog(actor_id=actor.id if actor else None, actor_email=actor.email if actor else email,
-                    action=action, target=target, workspace_id=workspace_id))
+                    action=action, target=target, workspace_id=workspace_id,
+                    task_id=task_id, detail=detail))
 
 
 def too_many_failures(key: str) -> bool:

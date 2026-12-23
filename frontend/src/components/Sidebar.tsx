@@ -33,7 +33,7 @@ export default function Sidebar({ page, isAdmin, areas, areaId, onArea, onPage }
       {isAdmin && (
         <button className={page === 'areas' ? 'item active' : 'item'} onClick={() => onPage('areas')}>Áreas</button>
       )}
-      <p className="note">O quadro ainda é um protótipo: dados fictícios, nada é salvo.</p>
+      <p className="note">Em desenvolvimento.</p>
     </aside>
   )
 }

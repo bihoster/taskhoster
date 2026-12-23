@@ -15,8 +15,18 @@ engine = create_engine(f"sqlite:///{DATA_DIR / 'taskhoster.db'}", connect_args={
 SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
 
 
+def _add_missing_columns(bind) -> None:
+    """create_all nao altera tabela que ja existe; coluna nova entra aqui e precisa aceitar vazio."""
+    with bind.begin() as connection:
+        existing = {row[1] for row in connection.exec_driver_sql("PRAGMA table_info(audit_log)")}
+        for name, kind in (("workspace_id", "INTEGER"), ("task_id", "INTEGER"), ("detail", "TEXT")):
+            if name not in existing:
+                connection.exec_driver_sql(f"ALTER TABLE audit_log ADD COLUMN {name} {kind}")
+
+
 def init_db(bind=engine) -> None:
     Base.metadata.create_all(bind)
+    _add_missing_columns(bind)
     # O banco recusa mudar a auditoria, mesmo que um codigo futuro tente
     with bind.begin() as connection:
         for action in ("update", "delete"):

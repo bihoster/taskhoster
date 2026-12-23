@@ -23,3 +23,18 @@ export async function api<T>(path: string, method = 'GET', body?: unknown): Prom
 }
 
 export type Workspace = { id: number; name: string }
+
+export type Priority = 'Alta' | 'Média' | 'Baixa'
+export type Project = { id: number; name: string }
+export type Column = { id: number; name: string }
+export type Task = {
+  id: number
+  column_id: number
+  title: string
+  description: string
+  assignee_id: number | null
+  due: string | null
+  priority: Priority
+}
+export type Entry = { who: string; what: string; at: string }
+export type TaskChange = Partial<Omit<Task, 'id'>>

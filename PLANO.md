@@ -2,8 +2,6 @@
 
 Cada etapa termina com testes passando e só começa depois de aprovada.
 
-As telas foram adiantadas como protótipo com dados fictícios (quadro, arrastar e histórico em `frontend/`), antes da etapa 1.
-Elas não salvam nada; a etapa 2 as liga ao backend.
 
 ## Primeira versão
 
@@ -11,8 +9,8 @@ Elas não salvam nada; a etapa 2 as liga ao backend.
 |---|---|---|
 | 0 | Base: backend, frontend e testes | Os dois sobem e os testes passam |
 | 1 (feita) | Login próprio, primeiro administrador, cadastro de pessoas e áreas de trabalho por equipe. Auditoria desde já | Entrar, sair, criar pessoa e mudar quem participa de uma área ficam registrados |
-| 2 | Projetos (sempre dentro de uma área), quadros, colunas e tarefas que se arrastam, no visual do BIHoster | Criar um quadro e mover uma tarefa |
-| 3 | Responsável, prazo, prioridade, anexos e histórico da tarefa | O histórico mostra cada mudança, com autor e hora |
+| 2 (feita) | Projetos (sempre dentro de uma área), quadros, colunas e tarefas que se arrastam, no visual do BIHoster | Criar um quadro e mover uma tarefa |
+| 3 | Anexos (responsável, prazo, prioridade e histórico já vieram na etapa 2) | O histórico mostra cada mudança, com autor e hora |
 | 4 | Comentários, menção com @ e notificações | A pessoa mencionada é avisada |
 | 5 | Tela de auditoria geral, com filtros | Dá para responder quem fez o quê |
 | 6 | Imagens Docker, CI e instalação sozinho | `docker compose up -d` numa máquina limpa |

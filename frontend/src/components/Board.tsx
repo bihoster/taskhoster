@@ -1,41 +1,71 @@
-import { COLUMNS, type Task } from '../data.ts'
+import { useState, type FormEvent } from 'react'
+import type { Column, Task, User } from '../api.ts'
+import { day, initials } from '../format.ts'
 
-type Props = { tasks: Task[]; onOpen: (id: string) => void; onMove: (id: string, status: string) => void }
+type Props = {
+  columns: Column[]
+  tasks: Task[]
+  members: User[]
+  onOpen: (id: number) => void
+  onMove: (id: number, columnId: number) => void
+  onAdd: (title: string, columnId: number) => Promise<boolean>
+}
 
-export default function Board({ tasks, onOpen, onMove }: Props) {
+export default function Board({ columns, tasks, members, onOpen, onMove, onAdd }: Props) {
+  const [adding, setAdding] = useState<number | null>(null)
+
+  async function add(event: FormEvent<HTMLFormElement>, columnId: number) {
+    event.preventDefault()
+    const form = event.currentTarget
+    const title = String(new FormData(form).get('title')).trim()
+    if (title && (await onAdd(title, columnId))) form.reset()
+  }
+
   return (
     <div className="board">
-      {COLUMNS.map((column) => {
-        const inColumn = tasks.filter((t) => t.status === column)
+      {columns.map((column) => {
+        const inColumn = tasks.filter((t) => t.column_id === column.id)
         return (
           <section
-            key={column}
+            key={column.id}
             className="column"
-            aria-label={column}
+            aria-label={column.name}
             onDragOver={(e) => e.preventDefault()}
             onDrop={(e) => {
               e.preventDefault()
-              onMove(e.dataTransfer.getData('text/plain'), column)
+              const id = Number(e.dataTransfer.getData('text/plain'))
+              if (tasks.some((t) => t.id === id && t.column_id !== column.id)) onMove(id, column.id)
             }}
           >
-            <h2>{column} <span>{inColumn.length}</span></h2>
-            {inColumn.map((t) => (
-              <button
-                key={t.id}
-                className="card"
-                draggable
-                onDragStart={(e) => e.dataTransfer.setData('text/plain', t.id)}
-                onClick={() => onOpen(t.id)}
-              >
-                <small>{t.id}</small>
-                <strong>{t.title}</strong>
-                <span className="meta">
-                  <em className={`priority ${t.priority === 'Alta' ? 'high' : ''}`}>{t.priority}</em>
-                  <span>{t.due}</span>
-                  <span className="avatar" title={t.owner}>{t.owner.split(' ').map((p) => p[0]).join('')}</span>
-                </span>
-              </button>
-            ))}
+            <h2>{column.name} <span>{inColumn.length}</span></h2>
+            {inColumn.map((t) => {
+              const owner = members.find((m) => m.id === t.assignee_id)
+              return (
+                <button
+                  key={t.id}
+                  className="card"
+                  draggable
+                  onDragStart={(e) => e.dataTransfer.setData('text/plain', String(t.id))}
+                  onClick={() => onOpen(t.id)}
+                >
+                  <small>TH-{t.id}</small>
+                  <strong>{t.title}</strong>
+                  <span className="meta">
+                    <em className={`priority ${t.priority === 'Alta' ? 'high' : ''}`}>{t.priority}</em>
+                    {t.due && <span>{day(t.due).slice(0, 5)}</span>}
+                    {owner && <span className="avatar" title={owner.name}>{initials(owner.name)}</span>}
+                  </span>
+                </button>
+              )
+            })}
+            {adding === column.id ? (
+              <form onSubmit={(e) => add(e, column.id)}>
+                <input name="title" aria-label="Título da tarefa" placeholder="Título e Enter" maxLength={200} autoFocus
+                  onKeyDown={(e) => e.key === 'Escape' && setAdding(null)} />
+              </form>
+            ) : (
+              <button className="add" onClick={() => setAdding(column.id)}>+ Nova tarefa</button>
+            )}
           </section>
         )
       })}

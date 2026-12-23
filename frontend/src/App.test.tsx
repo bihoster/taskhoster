@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import App from './App.tsx'
 
@@ -8,13 +8,17 @@ afterEach(() => {
 })
 
 const user = { id: 1, email: 'ana@example.com', name: 'Ana Exemplo', is_admin: true, active: true }
+const task = { id: 7, column_id: 1, title: 'Formulário', description: '', assignee_id: 1, due: '2027-01-05', priority: 'Alta' }
 
-// Servidor de mentira: cada caminho tem o seu status e corpo
+// Servidor de mentira: cada caminho tem o seu status e corpo, e os pedidos ficam guardados
 function server(routes: Record<string, [number, unknown]>) {
-  vi.stubGlobal('fetch', async (path: string) => {
+  const calls: { path: string; method: string; body?: string }[] = []
+  vi.stubGlobal('fetch', async (path: string, init?: RequestInit) => {
+    calls.push({ path, method: init?.method ?? 'GET', body: init?.body as string })
     const [status, body] = routes[path]
     return new Response(JSON.stringify(body), { status })
   })
+  return calls
 }
 
 test('sem nenhuma conta, pede para criar o administrador', async () => {
@@ -34,12 +38,19 @@ test('mostra o aviso quando a senha está errada', async () => {
   expect((await screen.findByRole('alert')).textContent).toBe('E-mail ou senha incorretos')
 })
 
-test('mudar a situação move o cartão e grava no histórico', async () => {
-  server({ '/api/auth/me': [200, user], '/api/workspaces': [200, [{ id: 1, name: 'Geral' }]] })
+test('mostra as tarefas do projeto e grava a mudança de situação', async () => {
+  const calls = server({
+    '/api/auth/me': [200, user],
+    '/api/workspaces': [200, [{ id: 3, name: 'Geral' }]],
+    '/api/workspaces/3/members': [200, [user]],
+    '/api/workspaces/3/projects': [200, [{ id: 5, name: 'Site novo' }]],
+    '/api/workspaces/3/projects/5/board': [200, { columns: [{ id: 1, name: 'A fazer' }, { id: 2, name: 'Concluído' }], tasks: [task] }],
+    '/api/workspaces/3/tasks/7': [200, task],
+    '/api/workspaces/3/tasks/7/history': [200, [{ who: 'Ana Exemplo', what: 'criou a tarefa', at: '2026-12-23T12:00:00Z' }]],
+  })
   render(<App />)
-  fireEvent.click(await screen.findByText('Revisar o acesso pelo celular'))
-  fireEvent.change(screen.getByRole('combobox', { name: 'Situação' }), { target: { value: 'Concluído' } })
-  const done = screen.getByRole('region', { name: 'Concluído' })
-  expect(within(done).getByText('Revisar o acesso pelo celular')).toBeDefined()
-  expect(screen.getByText(/moveu de "A fazer" para "Concluído"/)).toBeDefined()
+  fireEvent.click(await screen.findByText('Formulário'))
+  expect(await screen.findByText(/criou a tarefa/)).toBeDefined()
+  fireEvent.change(screen.getByRole('combobox', { name: 'Situação' }), { target: { value: '2' } })
+  await waitFor(() => expect(calls.find((c) => c.method === 'PATCH')?.body).toBe('{"column_id":2}'))
 })

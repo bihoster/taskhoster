@@ -2,7 +2,7 @@
 
 Quadros de tarefas com registro de quem fez o quê e quando. Roda sozinho ou como serviço do [BIHoster](https://github.com/bihoster/bihoster).
 
-Em construção: já há login, pessoas e áreas de trabalho; o quadro ainda é um protótipo com dados fictícios. As etapas estão em [PLANO.md](PLANO.md).
+Em construção: já há login, pessoas e áreas de trabalho; projetos e tarefas com histórico, dentro de cada área. As etapas estão em [PLANO.md](PLANO.md).
 
 ## Desenvolvimento
 

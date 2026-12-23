@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app.db import DATA_DIR, init_db
+from app.projects import router as projects_router
 from app.routes import router
 from app.workspaces import router as workspaces_router
 
@@ -17,6 +18,7 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title="taskhoster", lifespan=lifespan)
 app.include_router(router)
 app.include_router(workspaces_router)
+app.include_router(projects_router)
 
 
 @app.get("/api/health")

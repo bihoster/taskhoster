@@ -1,6 +1,6 @@
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
-from sqlalchemy import ForeignKey, String
+from sqlalchemy import ForeignKey, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base
@@ -39,6 +39,8 @@ class AuditLog(Base):
     at: Mapped[datetime] = mapped_column(default=now)
     actor_id: Mapped[int | None]
     workspace_id: Mapped[int | None]
+    task_id: Mapped[int | None]
+    detail: Mapped[str | None] = mapped_column(Text)
     # Copia do e-mail no momento da acao, para o registro continuar legivel se a conta mudar
     actor_email: Mapped[str] = mapped_column(String(254))
     action: Mapped[str] = mapped_column(String(60))
@@ -60,3 +62,37 @@ class Membership(Base):
 
     workspace_id: Mapped[int] = mapped_column(ForeignKey("workspaces.id"), primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+
+
+class Project(Base):
+    __tablename__ = "projects"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    workspace_id: Mapped[int] = mapped_column(ForeignKey("workspaces.id"))
+    name: Mapped[str] = mapped_column(String(80))
+    created_at: Mapped[datetime] = mapped_column(default=now)
+
+
+class BoardColumn(Base):
+    __tablename__ = "columns"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"))
+    name: Mapped[str] = mapped_column(String(60))
+    position: Mapped[int]
+
+
+class Task(Base):
+    __tablename__ = "tasks"
+    # O numero de uma tarefa nunca e reaproveitado
+    __table_args__ = {"sqlite_autoincrement": True}
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"))
+    column_id: Mapped[int] = mapped_column(ForeignKey("columns.id"))
+    title: Mapped[str] = mapped_column(String(200))
+    description: Mapped[str] = mapped_column(Text, default="")
+    assignee_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    due: Mapped[date | None]
+    priority: Mapped[str] = mapped_column(String(10), default="Média")
+    created_at: Mapped[datetime] = mapped_column(default=now)

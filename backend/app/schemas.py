@@ -1,3 +1,6 @@
+from datetime import date, datetime
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 
@@ -56,3 +59,67 @@ class WorkspaceOut(BaseModel):
 
 class NewMember(BaseModel):
     user_id: int
+
+
+def _trim(value):
+    return value.strip() if isinstance(value, str) else value
+
+
+class Named(BaseModel):
+    name: str = Field(min_length=1, max_length=60)
+
+    trim = field_validator("name", mode="before")(_trim)
+
+
+class ProjectOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+
+
+class ColumnOut(ProjectOut):
+    pass
+
+
+class NewTask(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    column_id: int
+
+    trim = field_validator("title", mode="before")(_trim)
+
+
+class TaskPatch(BaseModel):
+    """So os campos enviados mudam. `assignee_id` e `due` aceitam vazio para limpar."""
+
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    description: str | None = Field(default=None, max_length=10000)
+    column_id: int | None = None
+    assignee_id: int | None = None
+    due: date | None = None
+    priority: Literal["Alta", "Média", "Baixa"] | None = None
+
+    trim = field_validator("title", mode="before")(_trim)
+
+
+class TaskOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    column_id: int
+    title: str
+    description: str
+    assignee_id: int | None
+    due: date | None
+    priority: str
+
+
+class BoardOut(BaseModel):
+    columns: list[ColumnOut]
+    tasks: list[TaskOut]
+
+
+class HistoryOut(BaseModel):
+    who: str
+    what: str
+    at: datetime
