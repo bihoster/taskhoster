@@ -22,6 +22,7 @@ AREA_KEYS = {
     "auditoria.reverter": ("Reverter ações", "Desfazer mudanças pela auditoria"),
 }
 SYSTEM_KEYS = {
+    "sistema.administrar": ("Administrar o sistema", "Mudar o nome, as cores, o logo e o favicon"),
     "usuarios.gerenciar": ("Gerenciar usuários", "Criar, desativar e reativar usuários"),
     "areas.criar": ("Criar áreas de trabalho", "Criar áreas novas"),
     "auditoria.ver-tudo": ("Ver toda a auditoria", "Todos os registros, sem o conteúdo das áreas alheias"),

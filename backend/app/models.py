@@ -187,3 +187,16 @@ class Grant(Base):
     subject_id: Mapped[int]
     workspace_id: Mapped[int | None]
     key: Mapped[str] = mapped_column(String(40))
+
+
+class Appearance(Base):
+    """Marca da instalacao. Uma linha so."""
+
+    __tablename__ = "appearance"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    company_name: Mapped[str] = mapped_column(String(60))
+    primary_color: Mapped[str] = mapped_column(String(7))
+    secondary_color: Mapped[str] = mapped_column(String(7))
+    logo: Mapped[str | None] = mapped_column(String(60))
+    favicon: Mapped[str | None] = mapped_column(String(60))

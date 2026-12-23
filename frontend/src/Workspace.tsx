@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
 import { can, NO_ACCESS } from './access.ts'
 import { api, type Access, type User, type Workspace as Area } from './api.ts'
+import { useAppearance } from './branding.ts'
 import AccountMenu from './components/AccountMenu.tsx'
 import Icon from './components/Icon.tsx'
 import Notices from './components/Notices.tsx'
 import SearchBar from './components/SearchBar.tsx'
 import Sidebar, { type Page } from './components/Sidebar.tsx'
 import Account from './pages/Account.tsx'
+import Administration from './pages/Administration.tsx'
 import AreaBoard, { type Target } from './pages/AreaBoard.tsx'
 import Areas from './pages/Areas.tsx'
 import Audit from './pages/Audit.tsx'
@@ -15,6 +17,7 @@ import People from './pages/People.tsx'
 type Props = { user: User; onUser: (user: User) => void; onLogout: () => void }
 
 export default function Workspace({ user, onUser, onLogout }: Props) {
+  const brand = useAppearance()
   const [areas, setAreas] = useState<Area[]>([])
   const [chosenId, setChosenId] = useState<number>()
   const [access, setAccess] = useState<Access>(NO_ACCESS)
@@ -66,8 +69,8 @@ export default function Workspace({ user, onUser, onLogout }: Props) {
             <span className="hamburger-icon"><span /><span /><span /></span>
           </button>
           <button className="topbar-brand" onClick={() => go('board')}>
-            <img src="/icon.svg" alt="" className="topbar-logo" />
-            <span className="topbar-brand-name">taskhoster</span>
+            <img src={brand.logo_url ?? '/icon.svg'} alt="" className="topbar-logo" />
+            <span className="topbar-brand-name">{brand.company_name}</span>
           </button>
           <SearchBar onOpen={openTask} />
         </div>
@@ -97,6 +100,8 @@ export default function Workspace({ user, onUser, onLogout }: Props) {
                 <Areas access={access} onChange={() => { loadAreas(); loadAccess() }} />
               ) : page === 'audit' ? (
                 <Audit canEditDashboard={can(access, 'auditoria.painel')} />
+              ) : page === 'admin' ? (
+                <Administration />
               ) : !area ? (
                 <p className="empty-state">Você ainda não participa de nenhuma área. Peça a um administrador para incluir você.</p>
               ) : (

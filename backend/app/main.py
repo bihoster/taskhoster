@@ -2,6 +2,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from app.appearance import router as appearance_router
 from app.attachments import router as attachments_router
 from app.audit_log import router as audit_router
 from app.account import router as account_router
@@ -24,6 +25,7 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(title="taskhoster", lifespan=lifespan)
 app.include_router(permissions_router)
+app.include_router(appearance_router)
 app.include_router(router)
 app.include_router(workspaces_router)
 app.include_router(projects_router)

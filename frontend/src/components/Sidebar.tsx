@@ -2,7 +2,7 @@ import { can, canSomewhere } from '../access.ts'
 import type { Access, Workspace } from '../api.ts'
 import Icon from './Icon.tsx'
 
-export type Page = 'board' | 'people' | 'areas' | 'audit' | 'account'
+export type Page = 'board' | 'people' | 'areas' | 'audit' | 'admin' | 'account'
 
 type Props = {
   page: Page
@@ -19,6 +19,7 @@ export default function Sidebar({ page, access, areas, areaId, onArea, onPage }:
     { show: can(access, 'usuarios.gerenciar') || can(access, 'permissoes.editar'), page: 'people', icon: 'group', label: 'Gerenciar usuários' },
     { show: can(access, 'areas.criar') || canSomewhere(access, 'area.participantes'), page: 'areas', icon: 'folder_copy', label: 'Áreas de trabalho' },
     { show: canSomewhere(access, 'auditoria.ver') || can(access, 'auditoria.ver-tudo'), page: 'audit', icon: 'fact_check', label: 'Auditoria' },
+    { show: can(access, 'sistema.administrar'), page: 'admin', icon: 'admin_panel_settings', label: 'Administração' },
   ]
   return (
     <aside className="sidebar">

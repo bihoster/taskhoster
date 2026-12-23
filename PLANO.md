@@ -39,3 +39,4 @@ Chat, sprints, relatórios, automações e integrações.
 - Permissoes por pessoa e por grupo, no sistema ou por area (`backend/app/access.py`), e reversao de acoes pela auditoria. Participar da area libera ver; a permissao libera fazer.
 - Botao "Novo" no quadro (tarefa, projeto, coluna, raia). Raia e uma faixa horizontal por projeto.
 - Renomear e excluir colunas (so vazias) e raias, pelo menu de tres pontos.
+- Administracao: nome, cores, logo e favicon (`backend/app/appearance.py`).

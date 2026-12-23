@@ -1,8 +1,10 @@
 import { useState, type FormEvent } from 'react'
 import { api, type User } from '../api.ts'
+import { useAppearance } from '../branding.ts'
 
 export default function Login({ setup, onEnter }: { setup: boolean; onEnter: (user: User) => void }) {
   const [error, setError] = useState('')
+  const brand = useAppearance()
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -18,8 +20,8 @@ export default function Login({ setup, onEnter }: { setup: boolean; onEnter: (us
   return (
     <div className="auth-screen">
       <div className="auth-card card card-elevated">
-        <img src="/icon.svg" alt="" className="auth-logo" />
-        <h1 className="auth-title">{setup ? 'Criar o administrador' : 'Entrar no taskhoster'}</h1>
+        <img src={brand.logo_url ?? '/icon.svg'} alt="" className="auth-logo" />
+        <h1 className="auth-title">{setup ? 'Criar o administrador' : `Entrar no ${brand.company_name}`}</h1>
         <p className="auth-subtitle">{setup ? 'A primeira conta administra o sistema.' : 'Acesse suas tarefas e projetos'}</p>
         {error && <p className="auth-error" role="alert">{error}</p>}
         <form className="auth-form" onSubmit={submit}>

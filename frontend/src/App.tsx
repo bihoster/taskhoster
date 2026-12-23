@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, ApiError, type User } from './api.ts'
+import { loadAppearance } from './branding.ts'
 import Login from './pages/Login.tsx'
 import Workspace from './Workspace.tsx'
 
@@ -22,6 +23,7 @@ async function start(): Promise<State> {
 export default function App() {
   const [state, setState] = useState<State>({ kind: 'loading' })
   useEffect(() => { start().then(setState) }, [])
+  useEffect(() => { loadAppearance() }, [])
 
   async function logout() {
     await api('/auth/logout', 'POST').catch(() => undefined)

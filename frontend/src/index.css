@@ -75,3 +75,9 @@ fieldset.plain { border: 0; margin: 0; padding: 0; min-width: 0; }
 .lane > summary .item-menu { display: inline-block; margin-left: 6px; vertical-align: middle; }
 .lane > summary .topbar-menu-dropdown { left: 0; right: auto; }
 .item-menu .topbar-menu-item { font-weight: 400; }
+.brand-preview { border: 1px solid var(--color-border); border-radius: var(--radius-md); overflow: hidden; }
+.brand-preview-bar { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--color-border); color: var(--color-primary); }
+.brand-preview-bar img { width: 24px; height: 24px; object-fit: contain; }
+.brand-preview-body { display: flex; align-items: center; gap: 12px; padding: 24px 12px; }
+.brand-preview-body .btn { background: var(--color-primary); border-color: var(--color-primary); }
+.brand-preview-accent { color: var(--color-secondary); font-weight: 700; }

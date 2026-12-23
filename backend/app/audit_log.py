@@ -40,12 +40,13 @@ ACTIONS = {
     "tarefa_criada": ("Criou tarefa", "task"),
     "tarefa_alterada": ("Alterou tarefa", "task"), "comentario": ("Comentou", "comment"),
     "anexo_enviado": ("Enviou anexo", "attachment"), "painel_alterado": ("Alterou o painel", "user"),
+    "configuracao_alterada": ("Alterou a configuração", "settings"),
     "permissoes_alteradas": ("Alterou permissões", "permission"), "grupo_criado": ("Criou grupo", "group"),
     "grupo_excluido": ("Excluiu grupo", "group"), "grupo_membro_incluido": ("Incluiu no grupo", "group"),
     "grupo_membro_removido": ("Removeu do grupo", "group"),
 }
 ENTITIES = {"user": "Usuário", "session": "Acesso", "area": "Área", "project": "Projeto", "column": "Coluna", "lane": "Raia",
-            "task": "Tarefa", "comment": "Comentário", "attachment": "Anexo", "group": "Grupo",
+            "task": "Tarefa", "comment": "Comentário", "attachment": "Anexo", "group": "Grupo", "settings": "Configuração",
             "permission": "Permissão"}
 # Acoes em que o alvo ou o texto revelam o que ha dentro da area
 CONTENT = {"projeto_criado", "coluna_criada", "raia_criada", "coluna_renomeada", "coluna_excluida", "raia_renomeada",
