@@ -131,3 +131,26 @@ class AttachmentOut(BaseModel):
     id: int
     name: str
     size: int
+
+
+class NewComment(BaseModel):
+    body: str = Field(min_length=1, max_length=5000)
+
+    trim = field_validator("body", mode="before")(_trim)
+
+
+class CommentOut(BaseModel):
+    id: int
+    who: str
+    body: str
+    at: datetime
+
+
+class NotificationOut(BaseModel):
+    id: int
+    text: str
+    read: bool
+    at: datetime
+    workspace_id: int
+    project_id: int
+    task_id: int

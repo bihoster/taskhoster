@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app import security
 from app.db import get_db
 from app.models import AuditLog, BoardColumn, Membership, Project, Task, User, Workspace
+from app.notifications import notify
 from app.schemas import BoardOut, ColumnOut, HistoryOut, Named, NewTask, ProjectOut, TaskOut, TaskPatch
 from app.workspaces import member_workspace
 
@@ -124,6 +125,8 @@ def change_task(task_id: int, data: TaskPatch, workspace: Workspace = Depends(me
             continue
         detail = _describe(db, workspace, task, field, value)
         setattr(task, field, value)
+        if field == "assignee_id" and value is not None:
+            notify(db, db.get(User, value), user, task, f'colocou você como responsável por TH-{task.id} "{task.title}"')
         security.audit(db, user, "tarefa_alterada", f"TH-{task.id}", workspace_id=workspace.id, task_id=task.id,
                        detail=detail)
     db.commit()

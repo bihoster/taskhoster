@@ -106,3 +106,13 @@ textarea { font: inherit; color: inherit; background: var(--surface); border: 1p
 .files li { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; }
 .panel input[type="file"] { width: 100%; font-size: 13px; }
 .hint { font-size: 11px; color: var(--muted); }
+.comments { list-style: none; padding: 0; font-size: 13px; display: flex; flex-direction: column; gap: 10px; }
+.comments p { margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.send { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; }
+.notices { position: relative; }
+.notices ul { position: absolute; right: 0; top: calc(100% + 8px); z-index: 2; width: 320px; max-height: 60vh; overflow-y: auto; margin: 0; padding: 6px; list-style: none; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 12px 32px rgba(16, 24, 40, 0.12); }
+.notices li button { width: 100%; text-align: left; background: transparent; border: 0; border-radius: 6px; padding: 8px; font-weight: 400; }
+.notices li button:hover { background: var(--hover); }
+.notices li button.new { font-weight: 700; }
+.notices li small { display: block; color: var(--muted); font-weight: 400; }
+.notices .empty { padding: 8px; color: var(--muted); font-weight: 400; }

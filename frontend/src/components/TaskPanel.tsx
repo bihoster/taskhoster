@@ -1,5 +1,6 @@
-import type { Attachment, Column, Entry, Priority, Task, TaskChange, User } from '../api.ts'
+import type { Attachment, Column, Comment, Entry, Priority, Task, TaskChange, User } from '../api.ts'
 import { moment } from '../format.ts'
+import Comments from './Comments.tsx'
 
 type Props = {
   task: Task
@@ -10,11 +11,13 @@ type Props = {
   // Endereco da lista de anexos, para os links de baixar
   filesUrl: string
   onUpload: (file: File) => void
+  comments: Comment[]
+  onComment: (body: string) => Promise<boolean>
   onClose: () => void
   onChange: (change: TaskChange) => void
 }
 
-export default function TaskPanel({ task, columns, members, history, files, filesUrl, onClose, onChange, onUpload }: Props) {
+export default function TaskPanel({ task, columns, members, history, files, filesUrl, onClose, onChange, onUpload, comments, onComment }: Props) {
   const gone = task.assignee_id !== null && !members.some((m) => m.id === task.assignee_id)
   return (
     <aside className="panel" aria-label={`Tarefa TH-${task.id}`}>
@@ -59,6 +62,7 @@ export default function TaskPanel({ task, columns, members, history, files, file
           </select>
         </dd>
       </dl>
+      <Comments comments={comments} members={members} onSend={onComment} />
       <h3>Anexos</h3>
       <ul className="files">
         {files.map((f) => (

@@ -1,17 +1,20 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { api, type Attachment, type Column, type Entry, type Project, type Task, type TaskChange, type User, type Workspace } from '../api.ts'
+import { api, type Attachment, type Column, type Comment, type Entry, type Project, type Task, type TaskChange, type User, type Workspace } from '../api.ts'
 import Board from '../components/Board.tsx'
 import TaskPanel from '../components/TaskPanel.tsx'
 
 type Data = { columns: Column[]; tasks: Task[] }
 
-export default function AreaBoard({ area }: { area: Workspace }) {
+export type Target = { projectId: number; taskId: number; seq: number }
+
+export default function AreaBoard({ area, target }: { area: Workspace; target?: Target }) {
   const base = `/workspaces/${area.id}`
   const [projects, setProjects] = useState<Project[] | null>(null)
-  const [projectId, setProjectId] = useState<number>()
+  const [projectId, setProjectId] = useState<number | undefined>(target?.projectId)
   const [data, setData] = useState<Data & { projectId: number }>()
   const [members, setMembers] = useState<User[]>([])
-  const [openId, setOpenId] = useState<number | null>(null)
+  const [openId, setOpenId] = useState<number | null>(target?.taskId ?? null)
+  const [comments, setComments] = useState<{ taskId: number; items: Comment[] }>()
   const [history, setHistory] = useState<{ taskId: number; entries: Entry[] }>()
   const [files, setFiles] = useState<{ taskId: number; items: Attachment[] }>()
   const [error, setError] = useState('')
@@ -31,6 +34,9 @@ export default function AreaBoard({ area }: { area: Workspace }) {
   const loadFiles = (id: number) =>
     api<Attachment[]>(`${base}/tasks/${id}/attachments`).then((items) => setFiles({ taskId: id, items })).catch(fail)
 
+  const loadComments = (id: number) =>
+    api<Comment[]>(`${base}/tasks/${id}/comments`).then((items) => setComments({ taskId: id, items })).catch(fail)
+
   useEffect(() => {
     loadProjects()
     api<User[]>(`${base}/members`).then(setMembers).catch(fail)
@@ -40,6 +46,7 @@ export default function AreaBoard({ area }: { area: Workspace }) {
     if (openId === null) return
     loadHistory(openId)
     loadFiles(openId)
+    loadComments(openId)
   }, [openId])
 
   async function save(action: () => Promise<unknown>) {
@@ -52,7 +59,7 @@ export default function AreaBoard({ area }: { area: Workspace }) {
       fail(e as Error)
     }
     if (project) await loadBoard(project.id)
-    if (openId !== null) await Promise.all([loadHistory(openId), loadFiles(openId)])
+    if (openId !== null) await Promise.all([loadHistory(openId), loadFiles(openId), loadComments(openId)])
     return ok
   }
 
@@ -104,6 +111,8 @@ export default function AreaBoard({ area }: { area: Workspace }) {
           files={files?.taskId === open.id ? files.items : []}
           filesUrl={`/api${base}/tasks/${open.id}/attachments`}
           onClose={() => setOpenId(null)} onChange={(patch) => change(open.id, patch)}
+          comments={comments?.taskId === open.id ? comments.items : []}
+          onComment={(body) => save(() => api(`${base}/tasks/${open.id}/comments`, 'POST', { body }))}
           onUpload={(file) => {
             const form = new FormData()
             form.append('file', file)

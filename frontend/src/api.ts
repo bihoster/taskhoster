@@ -41,3 +41,13 @@ export type Task = {
 export type Entry = { who: string; what: string; at: string }
 export type TaskChange = Partial<Omit<Task, 'id'>>
 export type Attachment = { id: number; name: string; size: number }
+export type Comment = { id: number; who: string; body: string; at: string }
+export type Notice = {
+  id: number
+  text: string
+  read: boolean
+  at: string
+  workspace_id: number
+  project_id: number
+  task_id: number
+}
