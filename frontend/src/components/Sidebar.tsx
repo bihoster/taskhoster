@@ -12,14 +12,15 @@ type Props = {
   areaId: number | undefined
   onArea: (id: number) => void
   onNewArea: () => void
+  onAreaSettings: () => void
   onPage: (page: Page) => void
 }
 
-export default function Sidebar({ page, access, areas, areaId, onArea, onNewArea, onPage }: Props) {
+export default function Sidebar({ page, access, areas, areaId, onArea, onNewArea, onAreaSettings, onPage }: Props) {
   const modules: { show: boolean; page: Page; icon: string; label: string }[] = [
     { show: true, page: 'board', icon: 'view_kanban', label: 'Quadro' },
     { show: can(access, 'usuarios.gerenciar') || can(access, 'permissoes.editar'), page: 'people', icon: 'group', label: 'Gerenciar usuários' },
-    { show: can(access, 'areas.criar') || canSomewhere(access, 'area.participantes'), page: 'areas', icon: 'folder_copy', label: 'Áreas de trabalho' },
+    { show: can(access, 'areas.criar') || canSomewhere(access, 'area.participantes') || canSomewhere(access, 'area.configurar'), page: 'areas', icon: 'folder_copy', label: 'Áreas de trabalho' },
     { show: canSomewhere(access, 'auditoria.ver') || can(access, 'auditoria.ver-tudo'), page: 'audit', icon: 'fact_check', label: 'Auditoria' },
     { show: can(access, 'sistema.administrar'), page: 'admin', icon: 'admin_panel_settings', label: 'Administração' },
   ]
@@ -28,7 +29,8 @@ export default function Sidebar({ page, access, areas, areaId, onArea, onNewArea
       <div className="sidebar-scroll">
         {(areas.length > 0 || can(access, 'areas.criar')) && (
           <div className="sidebar-section">
-            <AreaSwitcher areas={areas} areaId={areaId} onArea={onArea} onCreate={can(access, 'areas.criar') ? onNewArea : undefined} />
+            <AreaSwitcher areas={areas} areaId={areaId} onArea={onArea} onCreate={can(access, 'areas.criar') ? onNewArea : undefined}
+              onSettings={areaId !== undefined && (can(access, 'area.configurar', areaId) || can(access, 'area.participantes', areaId)) ? onAreaSettings : undefined} />
           </div>
         )}
         <div className="sidebar-section">

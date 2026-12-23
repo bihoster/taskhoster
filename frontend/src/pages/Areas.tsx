@@ -1,80 +1,68 @@
 import { useEffect, useState } from 'react'
 import { can } from '../access.ts'
-import { api, type Access, type Person, type User, type Workspace } from '../api.ts'
+import { api, type Access, type Workspace } from '../api.ts'
+import AreaIcon from '../components/AreaIcon.tsx'
+import AreaModal from '../components/AreaModal.tsx'
 import Icon from '../components/Icon.tsx'
-import NameModal from '../components/NameModal.tsx'
 import PageTitle from '../components/PageTitle.tsx'
 
-export default function Areas({ access, onChange }: { access: Access; onChange: () => void }) {
+export default function Areas({ access, onChange }: { access: Access; onChange: () => unknown }) {
   const [areas, setAreas] = useState<Workspace[]>([])
-  const [people, setPeople] = useState<Person[]>([])
-  const [selected, setSelected] = useState<number | null>(null)
-  const [members, setMembers] = useState<number[]>([])
-  const [adding, setAdding] = useState(false)
+  // undefined: nenhuma janela; null: criando
+  const [editing, setEditing] = useState<Workspace | null>()
   const [error, setError] = useState('')
 
   const fail = (e: Error) => setError(e.message)
   const loadAreas = () => api<Workspace[]>('/workspaces/all').then(setAreas).catch(fail)
+  useEffect(() => { loadAreas() }, [])
 
-  useEffect(() => {
-    loadAreas()
-    api<Person[]>('/users/names').then(setPeople).catch(fail)
-  }, [])
+  const changed = async () => { await loadAreas(); await onChange() }
 
-  // O administrador so le os participantes de areas de que participa
-  async function choose(id: number) {
-    setError('')
-    setSelected(id)
-    setMembers([])
-    try {
-      setMembers((await api<User[]>(`/workspaces/${id}/members`)).map((u) => u.id))
-    } catch {
-      setError('Você não participa desta área. Marque o seu nome para entrar.')
-    }
-  }
-
-  async function toggle(userId: number, inside: boolean) {
+  async function restore(id: number) {
     setError('')
     try {
-      if (inside) await api(`/workspaces/${selected}/members/${userId}`, 'DELETE')
-      else await api(`/workspaces/${selected}/members`, 'POST', { user_id: userId })
-      await choose(selected!)
-      onChange()
+      await api(`/workspaces/${id}/restore`, 'POST')
+      await changed()
     } catch (e) {
       fail(e as Error)
     }
   }
+
+  const row = (a: Workspace) => (
+    <li key={a.id} className="area-row">
+      <AreaIcon area={a} />
+      <div className="area-row-text">
+        <strong>{a.name}</strong>
+        {a.description && <span className="muted">{a.description}</span>}
+      </div>
+      {a.archived ? (
+        can(access, 'area.configurar', a.id) && <button className="btn btn-secondary btn-sm" onClick={() => restore(a.id)}>Restaurar</button>
+      ) : (
+        (can(access, 'area.configurar', a.id) || can(access, 'area.participantes', a.id)) && (
+          <button className="btn btn-secondary btn-sm" aria-label={`Configurar ${a.name}`} onClick={() => setEditing(a)}>Configurar</button>
+        )
+      )}
+    </li>
+  )
+  const archived = areas.filter((a) => a.archived)
 
   return (
     <>
       <PageTitle icon="folder_copy" subtitle="Cada equipe tem a sua. Quem não participa não vê.">Áreas de trabalho</PageTitle>
       <div className="toolbar end">
         {can(access, 'areas.criar') && (
-          <button className="btn btn-primary" onClick={() => setAdding(true)}><Icon name="add" size={18} />Nova área</button>
+          <button className="btn btn-primary" onClick={() => setEditing(null)}><Icon name="add" size={18} />Nova área</button>
         )}
       </div>
       {error && <p className="auth-error" role="alert">{error}</p>}
-      <div className="settings-tabs">
-        {areas.map((a) => (
-          <button key={a.id} className={a.id === selected ? 'settings-tab settings-tab-active' : 'settings-tab'}
-            onClick={() => choose(a.id)}>{a.name}</button>
-        ))}
-      </div>
-      {selected !== null && (
-        <div className="settings-section">
-          <h2 className="settings-section-title">Quem participa</h2>
-          {people.map((p) => (
-            <label key={p.id} className="check">
-              <input type="checkbox" checked={members.includes(p.id)} disabled={!can(access, 'area.participantes', selected)} onChange={() => toggle(p.id, members.includes(p.id))} />
-              {p.name} ({p.email})
-            </label>
-          ))}
-        </div>
+      <ul className="area-rows">{areas.filter((a) => !a.archived).map(row)}</ul>
+      {archived.length > 0 && (
+        <>
+          <h2 className="settings-section-title field-spaced">Arquivadas</h2>
+          <ul className="area-rows">{archived.map(row)}</ul>
+        </>
       )}
-      {adding && (
-        <NameModal title="Nova área" label="Nome da área" onClose={() => setAdding(false)}
-          onSave={async (name) => { await api('/workspaces', 'POST', { name }); await loadAreas(); onChange() }} />
-      )}
+      {editing !== undefined && <AreaModal area={editing ?? undefined} access={access} onClose={() => setEditing(undefined)} onChange={changed} />}
     </>
   )
 }

@@ -24,7 +24,9 @@ export async function api<T>(path: string, method = 'GET', body?: unknown): Prom
   return (response.status === 204 ? undefined : await response.json()) as T
 }
 
-export type Workspace = { id: number; name: string }
+export type Workspace = {
+  id: number; name: string; description?: string | null; color?: string | null; icon_url?: string | null; archived?: boolean
+}
 
 export type Priority = 'Alta' | 'Média' | 'Baixa'
 export type Project = { id: number; name: string }

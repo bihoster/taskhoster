@@ -45,3 +45,4 @@ Chat, sprints, relatórios, automações e integrações.
 - Administracao > Autenticacao: criacao de conta (desligada por padrao) e login com Google. So o administrador mexe.
 - Administracao > E-mail: servidor SMTP, teste, logo e textos; avisos de tarefa por e-mail e "Esqueci minha senha". So o administrador mexe.
 - Seletor de areas no menu lateral, com "Criar area de trabalho" para quem tem a permissao.
+- Areas de trabalho como no Trello e no Notion: criar com descricao, cor e pessoas; configuracoes com icone, participantes e arquivar/restaurar.

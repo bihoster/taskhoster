@@ -64,7 +64,16 @@ class Workspace(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(80), unique=True)
+    description: Mapped[str | None] = mapped_column(String(300))
+    color: Mapped[str | None] = mapped_column(String(7))
+    icon: Mapped[str | None] = mapped_column(String(60))
+    # Arquivada some para todos, mas nada e apagado
+    archived: Mapped[bool | None] = mapped_column(default=False)
     created_at: Mapped[datetime] = mapped_column(default=now)
+
+    @property
+    def icon_url(self) -> str | None:
+        return f"/api/workspaces/{self.id}/icon?v={self.icon[:8]}" if self.icon else None
 
 
 class Membership(Base):

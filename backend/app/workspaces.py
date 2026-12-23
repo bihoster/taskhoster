@@ -1,25 +1,38 @@
-"""Areas de trabalho. Criar areas e mexer em quem participa pede permissao; cada pessoa enxerga so as suas."""
+"""Areas de trabalho. Criar, configurar e mexer em quem participa pede permissao; cada pessoa enxerga so as suas."""
 
-from fastapi import APIRouter, Depends, HTTPException
+import uuid
+
+from fastapi import APIRouter, Depends, Header, HTTPException, UploadFile
+from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import access, security
+from app import db as database
+from app.appearance import MAX_BYTES, MEDIA, SIGNATURES
 from app.db import get_db
-from app.models import Membership, User, Workspace
-from app.schemas import NewMember, NewWorkspace, UserOut, WorkspaceOut
+from app.models import Grant, Membership, User, Workspace
+from app.schemas import NewMember, NewWorkspace, UserOut, WorkspaceOut, WorkspacePatch
 
 router = APIRouter(prefix="/api/workspaces")
 
 
-def create_workspace(db: Session, name: str, creator: User) -> Workspace:
+def _free_name(db: Session, name: str) -> None:
     if db.scalar(select(Workspace).where(Workspace.name == name)):
         raise HTTPException(409, "Já existe uma área com este nome")
-    workspace = Workspace(name=name)
+
+
+def create_workspace(db: Session, name: str, creator: User, **fields) -> Workspace:
+    _free_name(db, name)
+    workspace = Workspace(name=name, **fields)
     db.add(workspace)
     db.flush()
     db.add(Membership(workspace_id=workspace.id, user_id=creator.id))
     security.audit(db, creator, "area_criada", name, workspace_id=workspace.id)
+    # Como no Trello e no Notion, quem cria cuida da propria area
+    if not creator.is_admin:
+        db.add_all(Grant(subject_type="user", subject_id=creator.id, workspace_id=workspace.id, key=key)
+                   for key in ("area.configurar", "area.participantes"))
     return workspace
 
 
@@ -28,7 +41,7 @@ def member_workspace(workspace_id: int, user: User = Depends(security.current_us
     """Toda rota que mexe no conteudo de uma area passa por aqui. Quem nao participa recebe o mesmo 404 de uma
     area que nao existe, inclusive o administrador, que precisa se incluir (e isso fica registrado)."""
     workspace = db.get(Workspace, workspace_id)
-    if not workspace or not db.get(Membership, (workspace_id, user.id)):
+    if not workspace or workspace.archived or not db.get(Membership, (workspace_id, user.id)):
         raise HTTPException(404, "Área não encontrada")
     return workspace
 
@@ -42,14 +55,15 @@ def _existing(db: Session, workspace_id: int) -> Workspace:
 
 @router.get("", response_model=list[WorkspaceOut])
 def my_workspaces(user: User = Depends(security.current_user), db: Session = Depends(get_db)):
-    query = select(Workspace).join(Membership).where(Membership.user_id == user.id).order_by(Workspace.name)
+    query = select(Workspace).join(Membership).where(Membership.user_id == user.id, Workspace.archived.is_not(True)) \
+        .order_by(Workspace.name)
     return db.scalars(query).all()
 
 
 @router.get("/all", response_model=list[WorkspaceOut])
 def all_workspaces(user: User = Depends(security.current_user), db: Session = Depends(get_db)):
     """A lista da tela de areas: o administrador ve todas; os demais, as suas."""
-    if not any(access.can_somewhere(db, user, key) for key in ("areas.criar", "area.participantes")):
+    if not any(access.can_somewhere(db, user, key) for key in ("areas.criar", "area.participantes", "area.configurar")):
         raise HTTPException(403, "Você não pode cuidar de áreas")
     query = select(Workspace).order_by(Workspace.name)
     if not user.is_admin:
@@ -60,7 +74,9 @@ def all_workspaces(user: User = Depends(security.current_user), db: Session = De
 @router.post("", response_model=WorkspaceOut, status_code=201)
 def new_workspace(data: NewWorkspace, user: User = Depends(security.current_user), db: Session = Depends(get_db)):
     access.require(db, user, "areas.criar")
-    workspace = create_workspace(db, data.name, user)
+    workspace = create_workspace(db, data.name, user, color=data.color, description=data.description or None)
+    for person in db.scalars(select(User).where(User.id.in_(data.member_ids), User.id != user.id, User.active)):
+        _include(db, user, workspace, person)
     db.commit()
     return workspace
 
@@ -71,12 +87,21 @@ def members(workspace: Workspace = Depends(member_workspace), db: Session = Depe
     return db.scalars(query).all()
 
 
-def _manageable(workspace_id: int, user: User, db: Session) -> Workspace:
-    """Fora da area so o administrador mexe em quem participa; os demais nem sabem se ela existe."""
+def _include(db: Session, actor: User, workspace: Workspace, user: User) -> None:
+    db.add(Membership(workspace_id=workspace.id, user_id=user.id))
+    security.audit(db, actor, "pessoa_incluida_na_area", user.email, workspace_id=workspace.id,
+                   undo={"type": "member", "user_id": user.id, "added": True})
+
+
+def _manageable(workspace_id: int, user: User, db: Session, key: str = "area.participantes",
+                archived: bool = False) -> Workspace:
+    """Fora da area so o administrador mexe nela; os demais nem sabem se ela existe."""
     workspace = db.get(Workspace, workspace_id)
     if not workspace or not (user.is_admin or db.get(Membership, (workspace_id, user.id))):
         raise HTTPException(404, "Área não encontrada")
-    access.require(db, user, "area.participantes", workspace.id)
+    access.require(db, user, key, workspace.id)
+    if workspace.archived and not archived:
+        raise HTTPException(409, "A área está arquivada. Restaure antes de mudar.")
     return workspace
 
 
@@ -88,9 +113,7 @@ def add_member(workspace_id: int, data: NewMember, actor: User = Depends(securit
     if not user:
         raise HTTPException(404, "Pessoa não encontrada")
     if not db.get(Membership, (workspace.id, user.id)):
-        db.add(Membership(workspace_id=workspace.id, user_id=user.id))
-        security.audit(db, actor, "pessoa_incluida_na_area", user.email, workspace_id=workspace.id,
-                       undo={"type": "member", "user_id": user.id, "added": True})
+        _include(db, actor, workspace, user)
         db.commit()
 
 
@@ -105,3 +128,90 @@ def remove_member(workspace_id: int, user_id: int, actor: User = Depends(securit
         security.audit(db, actor, "pessoa_removida_da_area", user.email, workspace_id=workspace.id,
                        undo={"type": "member", "user_id": user.id, "added": False})
         db.commit()
+
+
+@router.patch("/{workspace_id}", response_model=WorkspaceOut)
+def change(workspace_id: int, data: WorkspacePatch, actor: User = Depends(security.current_user),
+           db: Session = Depends(get_db)):
+    workspace = _manageable(workspace_id, actor, db, "area.configurar")
+    labels = {"name": "nome", "description": "descrição", "color": "cor"}
+    changed = []
+    for field, value in data.model_dump(exclude_unset=True).items():
+        value = value or None
+        if (field == "name" and not value) or value == getattr(workspace, field):
+            continue
+        if field == "name":
+            _free_name(db, value)
+            changed.append(f'nome: "{workspace.name}" para "{value}"')
+        else:
+            changed.append(labels[field])
+        setattr(workspace, field, value)
+    if changed:
+        security.audit(db, actor, "area_alterada", workspace.name, workspace_id=workspace.id, detail="; ".join(changed))
+        db.commit()
+    return workspace
+
+
+def _set_archived(workspace_id: int, value: bool, actor: User, db: Session) -> None:
+    workspace = _manageable(workspace_id, actor, db, "area.configurar", archived=True)
+    if bool(workspace.archived) != value:
+        workspace.archived = value
+        security.audit(db, actor, "area_arquivada" if value else "area_restaurada", workspace.name,
+                       workspace_id=workspace.id)
+        db.commit()
+
+
+@router.post("/{workspace_id}/archive", status_code=204)
+def archive(workspace_id: int, actor: User = Depends(security.current_user), db: Session = Depends(get_db)):
+    _set_archived(workspace_id, True, actor, db)
+
+
+@router.post("/{workspace_id}/restore", status_code=204)
+def restore(workspace_id: int, actor: User = Depends(security.current_user), db: Session = Depends(get_db)):
+    _set_archived(workspace_id, False, actor, db)
+
+
+def _save_icon(db: Session, actor: User, workspace: Workspace, name: str | None) -> Workspace:
+    old, workspace.icon = workspace.icon, name
+    security.audit(db, actor, "area_alterada", workspace.name, workspace_id=workspace.id,
+                   detail="trocou o ícone" if name else "removeu o ícone")
+    db.commit()
+    if old:
+        (database.DATA_DIR / "areas" / old).unlink(missing_ok=True)
+    return workspace
+
+
+@router.post("/{workspace_id}/icon", response_model=WorkspaceOut)
+def upload_icon(workspace_id: int, file: UploadFile, x_taskhoster: str | None = Header(default=None),
+                actor: User = Depends(security.current_user), db: Session = Depends(get_db)):
+    if x_taskhoster is None:
+        raise HTTPException(400, "Envio recusado")
+    workspace = _manageable(workspace_id, actor, db, "area.configurar")
+    content = file.file.read(MAX_BYTES + 1)
+    if len(content) > MAX_BYTES:
+        raise HTTPException(413, "A imagem passa de 5 MB")
+    extension = next((ext for start, ext in SIGNATURES.items() if content.startswith(start)), None)
+    if extension not in ("png", "jpg"):
+        raise HTTPException(400, "Envie uma imagem PNG ou JPG")
+    folder = database.DATA_DIR / "areas"
+    folder.mkdir(parents=True, exist_ok=True)
+    name = f"{uuid.uuid4().hex}.{extension}"
+    (folder / name).write_bytes(content)
+    return _save_icon(db, actor, workspace, name)
+
+
+@router.delete("/{workspace_id}/icon", response_model=WorkspaceOut)
+def remove_icon(workspace_id: int, actor: User = Depends(security.current_user), db: Session = Depends(get_db)):
+    workspace = _manageable(workspace_id, actor, db, "area.configurar")
+    return _save_icon(db, actor, workspace, None) if workspace.icon else workspace
+
+
+@router.get("/{workspace_id}/icon")
+def icon(workspace_id: int, user: User = Depends(security.current_user), db: Session = Depends(get_db)):
+    workspace = db.get(Workspace, workspace_id)
+    if not workspace or not workspace.icon or not (user.is_admin or db.get(Membership, (workspace_id, user.id))):
+        raise HTTPException(404, "Imagem não encontrada")
+    path = database.DATA_DIR / "areas" / workspace.icon
+    if not path.is_file():
+        raise HTTPException(404, "Imagem não encontrada")
+    return FileResponse(path, media_type=MEDIA[path.suffix[1:]], headers={"X-Content-Type-Options": "nosniff"})

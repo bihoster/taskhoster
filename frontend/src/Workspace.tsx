@@ -6,7 +6,7 @@ import AccountMenu from './components/AccountMenu.tsx'
 import ScreenView from './components/ScreenView.tsx'
 import { screenTexts } from './screens.ts'
 import Icon from './components/Icon.tsx'
-import NameModal from './components/NameModal.tsx'
+import AreaModal from './components/AreaModal.tsx'
 import Notices from './components/Notices.tsx'
 import SearchBar from './components/SearchBar.tsx'
 import Sidebar, { type Page } from './components/Sidebar.tsx'
@@ -27,7 +27,7 @@ export default function Workspace({ user, onUser, onLogout }: Props) {
   const [chosenId, setChosenId] = useState<number>()
   const [access, setAccess] = useState<Access>(NO_ACCESS)
   const [page, setPage] = useState<Page>('board')
-  const [creatingArea, setCreatingArea] = useState(false)
+  const [areaModal, setAreaModal] = useState<'new' | 'settings'>()
   const [dark, setDark] = useState(() => document.documentElement.dataset.theme === 'dark')
   // Em tela estreita o menu comeca fechado e abre por cima do conteudo
   const [collapsed, setCollapsed] = useState(() => window.innerWidth < 768)
@@ -46,11 +46,13 @@ export default function Workspace({ user, onUser, onLogout }: Props) {
     if (window.innerWidth < 768) setCollapsed(true)
   }
 
-  async function createArea(name: string) {
-    const created = await api<Area>('/workspaces', 'POST', { name })
+  async function areaChanged(saved?: Area) {
     await Promise.all([loadAreas(), loadAccess()])
-    setChosenId(created.id)
-    go('board')
+    // Area recem-criada ja abre
+    if (saved && areaModal === 'new') {
+      setChosenId(saved.id)
+      go('board')
+    }
   }
 
   function openTask(found: { workspace_id: number; project_id: number; task_id: number }) {
@@ -100,7 +102,7 @@ export default function Workspace({ user, onUser, onLogout }: Props) {
         {!collapsed && <div className="app-body-overlay" onClick={() => setCollapsed(true)} />}
         {!collapsed && (
           <Sidebar page={page} access={access} areas={areas} areaId={area?.id} onPage={go}
-            onArea={(id) => { setChosenId(id); go('board') }} onNewArea={() => setCreatingArea(true)} />
+            onArea={(id) => { setChosenId(id); go('board') }} onNewArea={() => setAreaModal('new')} onAreaSettings={() => setAreaModal('settings')} />
         )}
         <main className="main">
           <div className="main-content">
@@ -110,7 +112,7 @@ export default function Workspace({ user, onUser, onLogout }: Props) {
               ) : page === 'people' ? (
                 <People me={user} access={access} onSaved={loadAccess} />
               ) : page === 'areas' ? (
-                <Areas access={access} onChange={() => { loadAreas(); loadAccess() }} />
+                <Areas access={access} onChange={() => Promise.all([loadAreas(), loadAccess()])} />
               ) : page === 'audit' ? (
                 <Audit canEditDashboard={can(access, 'auditoria.painel')} />
               ) : page === 'admin' ? (
@@ -124,7 +126,9 @@ export default function Workspace({ user, onUser, onLogout }: Props) {
           </div>
         </main>
       </div>
-      {creatingArea && <NameModal title="Nova área de trabalho" label="Nome da área" onClose={() => setCreatingArea(false)} onSave={createArea} />}
+      {areaModal && (
+        <AreaModal area={areaModal === 'settings' ? area : undefined} access={access} onClose={() => setAreaModal(undefined)} onChange={areaChanged} />
+      )}
     </div>
   )
 }

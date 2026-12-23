@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import access, security
-from app.models import AuditLog, BoardColumn, Lane, LoginSession, Membership, Project, Task, User
+from app.models import AuditLog, BoardColumn, Lane, LoginSession, Membership, Project, Task, User, Workspace
 
 CHANGED = "O item mudou depois desta ação, então ela não pode ser revertida."
 
@@ -25,6 +25,8 @@ def allowed(db: Session, user: User, log: AuditLog) -> bool:
     """Reverter pede a permissao de reverter e tambem a de fazer a mudanca."""
     kind, area = json.loads(log.undo)["type"], log.workspace_id
     if not access.can(db, user, "auditoria.reverter", area):
+        return False
+    if area and db.get(Workspace, area).archived:
         return False
     if kind == "task":
         return bool(db.get(Membership, (area, user.id))) and access.can(db, user, "tarefa.editar", area)

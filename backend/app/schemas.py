@@ -43,13 +43,24 @@ class UserOut(BaseModel):
     google: bool
 
 
-class NewWorkspace(BaseModel):
-    name: str = Field(min_length=2, max_length=80)
+class AreaFields(BaseModel):
+    description: str | None = Field(default=None, max_length=300)
+    color: str | None = Field(default=None, pattern="^#[0-9a-fA-F]{6}$")
 
-    @field_validator("name", mode="before")
+    @field_validator("name", "description", mode="before", check_fields=False)
     @classmethod
     def trim(cls, value):
         return value.strip() if isinstance(value, str) else value
+
+
+class NewWorkspace(AreaFields):
+    name: str = Field(min_length=2, max_length=80)
+    member_ids: list[int] = Field(default_factory=list, max_length=200)
+
+
+class WorkspacePatch(AreaFields):
+    # Ausente mantem; descricao vazia apaga
+    name: str | None = Field(default=None, min_length=2, max_length=80)
 
 
 class WorkspaceOut(BaseModel):
@@ -57,6 +68,10 @@ class WorkspaceOut(BaseModel):
 
     id: int
     name: str
+    description: str | None = None
+    color: str | None = None
+    icon_url: str | None = None
+    archived: bool | None = False
 
 
 class NewMember(BaseModel):

@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app import mailer, security
 from app.db import get_db
-from app.models import Membership, Notification, Project, Task, User
+from app.models import Membership, Notification, Project, Task, User, Workspace
 from app.schemas import NotificationOut
 
 router = APIRouter(prefix="/api/notifications")
@@ -41,7 +41,8 @@ def mine(user: User = Depends(security.current_user), db: Session = Depends(get_
         .join(Task, Task.id == Notification.task_id)
         .join(Project, Project.id == Task.project_id)
         .join(Membership, (Membership.workspace_id == Project.workspace_id) & (Membership.user_id == user.id))
-        .where(Notification.user_id == user.id)
+        .join(Workspace, Workspace.id == Project.workspace_id)
+        .where(Notification.user_id == user.id, Workspace.archived.is_not(True))
         .order_by(Notification.id.desc())
         .limit(30)
     )
