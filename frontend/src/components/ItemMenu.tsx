@@ -1,8 +1,10 @@
 import { useDropdownMenu } from '../hooks/useDropdownMenu.ts'
 import Icon from './Icon.tsx'
 
+type Props = { name: string; onRename: () => void; onDelete: () => void; onLeft?: () => void; onRight?: () => void }
+
 /** Menu de tres pontos de uma coluna ou raia. */
-export default function ItemMenu({ name, onRename, onDelete }: { name: string; onRename: () => void; onDelete: () => void }) {
+export default function ItemMenu({ name, onRename, onDelete, onLeft, onRight }: Props) {
   const { open, setOpen, containerRef, triggerRef } = useDropdownMenu()
   return (
     <div ref={containerRef} className="topbar-menu item-menu">
@@ -15,6 +17,16 @@ export default function ItemMenu({ name, onRename, onDelete }: { name: string; o
           <button type="button" className="topbar-menu-item" onClick={() => { setOpen(false); onRename() }}>
             <Icon name="edit" size={18} />Renomear
           </button>
+          {onLeft && (
+            <button type="button" className="topbar-menu-item" onClick={() => { setOpen(false); onLeft() }}>
+              <Icon name="arrow_back" size={18} />Mover para a esquerda
+            </button>
+          )}
+          {onRight && (
+            <button type="button" className="topbar-menu-item" onClick={() => { setOpen(false); onRight() }}>
+              <Icon name="arrow_forward" size={18} />Mover para a direita
+            </button>
+          )}
           <button type="button" className="topbar-menu-item" onClick={() => { setOpen(false); onDelete() }}>
             <Icon name="delete" size={18} />Excluir
           </button>

@@ -3,14 +3,14 @@
 from datetime import date, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app import access, security
 from app.db import get_db
-from app.models import AuditLog, BoardColumn, Lane, Membership, Project, Task, User, Workspace
+from app.models import Attachment, AuditLog, BoardColumn, Comment, Lane, Membership, Project, Task, User, Workspace
 from app.notifications import notify
-from app.schemas import BoardOut, ColumnOut, HistoryOut, LaneOut, Named, NewTask, ProjectOut, TaskOut, TaskPatch
+from app.schemas import BoardOut, ColumnMove, ColumnOut, HistoryOut, LaneOut, Named, NewTask, ProjectOut, TaskOut, TaskPatch
 from app.workspaces import member_workspace
 
 router = APIRouter(prefix="/api/workspaces/{workspace_id}")
@@ -51,6 +51,33 @@ def _live(db: Session, model, project_id: int) -> list:
     return list(db.scalars(query.order_by(model.position)))
 
 
+def _cell(db: Session, project_id: int, column_id: int, lane_id: int | None) -> list[Task]:
+    """As tarefas de uma coluna (e raia), na ordem do quadro."""
+    query = select(Task).where(Task.project_id == project_id, Task.column_id == column_id, Task.lane_id == lane_id)
+    return list(db.scalars(query.order_by(Task.position, Task.id)))
+
+
+def _next_position(db: Session, project_id: int) -> int:
+    return (db.scalar(select(func.max(Task.position)).where(Task.project_id == project_id)) or 0) + 1
+
+
+def _place(db: Session, task: Task, before_id: int | None) -> bool:
+    """Poe a tarefa antes de `before_id`, ou no fim. Diz se a ordem mudou."""
+    if before_id == task.id:
+        return False
+    cell = _cell(db, task.project_id, task.column_id, task.lane_id)
+    others = [t for t in cell if t.id != task.id]
+    index = next((i for i, t in enumerate(others) if t.id == before_id), None)
+    if before_id is not None and index is None:
+        raise HTTPException(409, "O quadro mudou. Recarregue e tente de novo.")
+    ordered = others + [task] if index is None else others[:index] + [task] + others[index:]
+    if [t.id for t in ordered] == [t.id for t in cell]:
+        return False
+    for position, item in enumerate(ordered, 1):
+        item.position = position
+    return True
+
+
 @router.get("/projects", response_model=list[ProjectOut])
 def list_projects(workspace: Workspace = Depends(member_workspace), db: Session = Depends(get_db)):
     return db.scalars(select(Project).where(Project.workspace_id == workspace.id).order_by(Project.name)).all()
@@ -73,9 +100,15 @@ def new_project(data: Named, workspace: Workspace = Depends(member_workspace),
 def board(project_id: int, workspace: Workspace = Depends(member_workspace), db: Session = Depends(get_db)):
     project = _project(db, workspace, project_id)
     columns = _live(db, BoardColumn, project.id)
-    tasks = db.scalars(select(Task).where(Task.project_id == project.id).order_by(Task.id)).all()
+    tasks = db.scalars(select(Task).where(Task.project_id == project.id).order_by(Task.position, Task.id)).all()
     lanes = _live(db, Lane, project.id)
-    return {"columns": columns, "lanes": lanes, "tasks": tasks}
+    # Quantos comentarios e anexos cada cartao tem
+    counts = {model: dict(db.execute(select(model.task_id, func.count()).join(Task, Task.id == model.task_id)
+                                     .where(Task.project_id == project.id).group_by(model.task_id)).all())
+              for model in (Comment, Attachment)}
+    cards = [TaskOut.model_validate(t).model_copy(update={"comments": counts[Comment].get(t.id, 0),
+                                                          "files": counts[Attachment].get(t.id, 0)}) for t in tasks]
+    return {"columns": columns, "lanes": lanes, "tasks": cards}
 
 
 @router.post("/projects/{project_id}/lanes", response_model=LaneOut, status_code=201)
@@ -117,7 +150,8 @@ def new_task(project_id: int, data: NewTask, workspace: Workspace = Depends(memb
     project = _project(db, workspace, project_id)
     column = _column(db, project.id, data.column_id)
     lane_id = _lane(db, project.id, data.lane_id).id if data.lane_id is not None else None
-    task = Task(project_id=project.id, column_id=column.id, lane_id=lane_id, title=data.title)
+    task = Task(project_id=project.id, column_id=column.id, lane_id=lane_id, title=data.title,
+                position=_next_position(db, project.id))
     db.add(task)
     db.flush()
     security.audit(db, user, "tarefa_criada", f"TH-{task.id}", workspace_id=workspace.id, task_id=task.id,
@@ -156,7 +190,8 @@ def change_task(task_id: int, data: TaskPatch, workspace: Workspace = Depends(me
                 user: User = Depends(security.current_user), db: Session = Depends(get_db)):
     access.require(db, user, "tarefa.editar", workspace.id)
     task = _task(db, workspace, task_id)
-    for field in data.model_fields_set:
+    place = (task.column_id, task.lane_id)
+    for field in data.model_fields_set - {"before_id"}:
         value = getattr(data, field)
         if value is None and field not in ("assignee_id", "due", "lane_id"):
             continue
@@ -170,6 +205,13 @@ def change_task(task_id: int, data: TaskPatch, workspace: Workspace = Depends(me
             notify(db, db.get(User, value), user, task, f'colocou você como responsável por TH-{task.id} "{task.title}"', "assigned")
         security.audit(db, user, "tarefa_alterada", f"TH-{task.id}", workspace_id=workspace.id, task_id=task.id,
                        detail=detail, undo=undo)
+    moved = place != (task.column_id, task.lane_id)
+    if moved or "before_id" in data.model_fields_set:
+        db.flush()
+        # Quem muda de coluna sem dizer onde vai para o fim
+        if _place(db, task, data.before_id) and not moved:
+            security.audit(db, user, "tarefa_alterada", f"TH-{task.id}", workspace_id=workspace.id, task_id=task.id,
+                           detail=f'mudou a ordem na coluna "{db.get(BoardColumn, task.column_id).name}"')
     db.commit()
     return task
 
@@ -210,6 +252,24 @@ def rename_lane(project_id: int, lane_id: int, data: Named, workspace: Workspace
     lane = _lane(db, _project(db, workspace, project_id).id, lane_id)
     _rename(db, user, workspace, lane, data.name, "raia", "raia_renomeada")
     return lane
+
+
+@router.post("/projects/{project_id}/columns/{column_id}/move", status_code=204)
+def move_column(project_id: int, column_id: int, data: ColumnMove, workspace: Workspace = Depends(member_workspace),
+                user: User = Depends(security.current_user), db: Session = Depends(get_db)):
+    access.require(db, user, "projeto.criar", workspace.id)
+    project = _project(db, workspace, project_id)
+    column = _column(db, project.id, column_id)
+    columns = _live(db, BoardColumn, project.id)
+    ordered = [c for c in columns if c.id != column.id]
+    ordered.insert(data.index, column)
+    if ordered == columns:
+        return
+    for position, item in enumerate(ordered):
+        item.position = position
+    security.audit(db, user, "coluna_movida", f"{project.name}: {column.name}", workspace_id=workspace.id,
+                   detail=f"agora é a {ordered.index(column) + 1}ª coluna")
+    db.commit()
 
 
 @router.delete("/projects/{project_id}/columns/{column_id}", status_code=204)

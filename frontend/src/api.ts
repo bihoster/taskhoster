@@ -41,9 +41,11 @@ export type Task = {
   assignee_id: number | null
   due: string | null
   priority: Priority
+  comments?: number
+  files?: number
 }
 export type Entry = { who: string; what: string; at: string }
-export type TaskChange = Partial<Omit<Task, 'id'>>
+export type TaskChange = Partial<Omit<Task, 'id'>> & { before_id?: number | null }
 export type Attachment = { id: number; name: string; size: number }
 export type Comment = { id: number; who: string; body: string; at: string }
 export type Notice = {

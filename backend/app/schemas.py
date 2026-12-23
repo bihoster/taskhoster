@@ -124,6 +124,8 @@ class TaskPatch(BaseModel):
     assignee_id: int | None = None
     due: date | None = None
     priority: Literal["Alta", "Média", "Baixa"] | None = None
+    # Coloca antes desta tarefa; vazio poe no fim da coluna
+    before_id: int | None = None
 
     trim = field_validator("title", mode="before")(_trim)
 
@@ -139,6 +141,12 @@ class TaskOut(BaseModel):
     assignee_id: int | None
     due: date | None
     priority: str
+    comments: int = 0
+    files: int = 0
+
+
+class ColumnMove(BaseModel):
+    index: int = Field(ge=0, le=1000)
 
 
 class BoardOut(BaseModel):

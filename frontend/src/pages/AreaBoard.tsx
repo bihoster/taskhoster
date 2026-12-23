@@ -75,6 +75,30 @@ export default function AreaBoard({ area, target, access }: { area: Workspace; t
 
   const change = (id: number, patch: TaskChange) => save(() => api(`${base}/tasks/${id}`, 'PATCH', patch))
 
+  // A tela muda na hora; a resposta do servidor confirma em seguida
+  function moveTask(id: number, column_id: number, lane_id: number | null, before_id: number | null) {
+    setData((d) => {
+      const task = d?.tasks.find((t) => t.id === id)
+      if (!d || !task) return d
+      const rest = d.tasks.filter((t) => t.id !== id)
+      const index = rest.findIndex((t) => t.id === before_id)
+      rest.splice(index < 0 ? rest.length : index, 0, { ...task, column_id, lane_id })
+      return { ...d, tasks: rest }
+    })
+    void change(id, { column_id, lane_id, before_id })
+  }
+
+  function moveColumn(id: number, index: number) {
+    setData((d) => {
+      const column = d?.columns.find((c) => c.id === id)
+      if (!d || !column) return d
+      const columns = d.columns.filter((c) => c.id !== id)
+      columns.splice(index, 0, column)
+      return { ...d, columns }
+    })
+    void save(() => api(`${base}/projects/${project!.id}/columns/${id}/move`, 'POST', { index }))
+  }
+
   async function createProject(name: string) {
     const created = await api<Project>(`${base}/projects`, 'POST', { name })
     await loadProjects()
@@ -139,7 +163,7 @@ export default function AreaBoard({ area, target, access }: { area: Workspace; t
       {!project && <p className="empty-state">Esta área ainda não tem projeto. Crie o primeiro.</p>}
       {board && (
         <Board canManage={allowed('projeto.criar')} onRename={setRenaming} onDelete={setRemoving} canAdd={allowed('tarefa.criar')} canMove={allowed('tarefa.editar')} columns={board.columns} lanes={board.lanes} tasks={board.tasks} members={members} onOpen={setOpenId}
-          onMove={(id, column_id, lane_id) => change(id, { column_id, lane_id })}
+          onMove={moveTask} onMoveColumn={moveColumn}
           onAdd={(title, column_id, lane_id) => save(() => api(`${base}/projects/${project!.id}/tasks`, 'POST', { title, column_id, lane_id }))} />
       )}
       {naming && (

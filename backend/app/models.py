@@ -128,6 +128,8 @@ class Task(Base):
     column_id: Mapped[int] = mapped_column(ForeignKey("columns.id"))
     lane_id: Mapped[int | None] = mapped_column(ForeignKey("lanes.id"))
     title: Mapped[str] = mapped_column(String(200))
+    # Ordem dentro da coluna e da raia
+    position: Mapped[int | None]
     description: Mapped[str] = mapped_column(Text, default="")
     assignee_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     due: Mapped[date | None]

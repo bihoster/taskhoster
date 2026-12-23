@@ -35,7 +35,7 @@ ACTIONS = {
     "area_arquivada": ("Arquivou a área", "area"), "area_restaurada": ("Restaurou a área", "area"), "pessoa_incluida_na_area": ("Incluiu na área", "area"),
     "pessoa_removida_da_area": ("Removeu da área", "area"), "projeto_criado": ("Criou projeto", "project"),
     "coluna_criada": ("Criou coluna", "column"), "raia_criada": ("Criou raia", "lane"),
-    "coluna_renomeada": ("Renomeou coluna", "column"), "coluna_excluida": ("Excluiu coluna", "column"),
+    "coluna_renomeada": ("Renomeou coluna", "column"), "coluna_movida": ("Moveu coluna", "column"), "coluna_excluida": ("Excluiu coluna", "column"),
     "raia_renomeada": ("Renomeou raia", "lane"), "raia_excluida": ("Excluiu raia", "lane"),
     "tarefa_criada": ("Criou tarefa", "task"),
     "tarefa_alterada": ("Alterou tarefa", "task"), "comentario": ("Comentou", "comment"),
@@ -50,7 +50,7 @@ ENTITIES = {"user": "Usuário", "session": "Acesso", "area": "Área", "project":
             "task": "Tarefa", "comment": "Comentário", "attachment": "Anexo", "group": "Grupo", "settings": "Configuração",
             "permission": "Permissão"}
 # Acoes em que o alvo ou o texto revelam o que ha dentro da area
-CONTENT = {"projeto_criado", "coluna_criada", "raia_criada", "coluna_renomeada", "coluna_excluida", "raia_renomeada",
+CONTENT = {"projeto_criado", "coluna_criada", "raia_criada", "coluna_renomeada", "coluna_movida", "coluna_excluida", "raia_renomeada",
            "raia_excluida", "tarefa_criada", "tarefa_alterada", "comentario", "anexo_enviado"}
 
 
