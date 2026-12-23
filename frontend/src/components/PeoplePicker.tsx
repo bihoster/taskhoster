@@ -3,6 +3,9 @@ import type { Person } from '../api.ts'
 import { plain } from '../format.ts'
 import UserAvatar from './UserAvatar.tsx'
 
+// Participantes por pagina, para a janela nao crescer sem fim
+const PAGE_SIZE = 5
+
 type Props = {
   people: Person[]; chosen: number[]; onAdd: (ids: number[]) => void; onRemove: (id: number) => void
   /** Lista de participantes de uma area que ja existe, em linhas, no lugar das etiquetas */
@@ -15,9 +18,14 @@ export default function PeoplePicker({ people, chosen, onAdd, onRemove, rows }: 
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
   const [notice, setNotice] = useState('')
+  const [page, setPage] = useState(0)
   const inside = chosen.map((id) => people.find((p) => p.id === id)).filter((p) => p !== undefined)
   const found = people.filter((p) => !chosen.includes(p.id) && plain(`${p.name} ${p.email}`).includes(plain(text.trim()))).slice(0, 6)
   const index = Math.min(active, found.length - 1)
+  const pages = Math.max(1, Math.ceil(inside.length / PAGE_SIZE))
+  // Retirar a unica pessoa da ultima pagina volta para a anterior
+  const current = Math.min(page, pages - 1)
+  const first = current * PAGE_SIZE
 
   function add(ids: number[]) {
     onAdd(ids)
@@ -91,7 +99,7 @@ export default function PeoplePicker({ people, chosen, onAdd, onRemove, rows }: 
         <>
           <p className="people-count">{inside.length === 1 ? '1 participante' : `${inside.length} participantes`}</p>
           <ul className="people-rows">
-            {inside.map((p) => (
+            {inside.slice(first, first + PAGE_SIZE).map((p) => (
               <li key={p.id} className="people-row">
                 <UserAvatar name={p.name} />
                 <span className="people-row-text">
@@ -103,6 +111,13 @@ export default function PeoplePicker({ people, chosen, onAdd, onRemove, rows }: 
               </li>
             ))}
           </ul>
+          {pages > 1 && (
+            <nav className="people-pages" aria-label="Páginas de participantes">
+              <span className="muted">{first + 1} a {Math.min(first + PAGE_SIZE, inside.length)} de {inside.length}</span>
+              <button type="button" className="btn btn-secondary btn-sm" disabled={current === 0} onClick={() => setPage(current - 1)}>Anterior</button>
+              <button type="button" className="btn btn-secondary btn-sm" disabled={current === pages - 1} onClick={() => setPage(current + 1)}>Próxima</button>
+            </nav>
+          )}
         </>
       )}
     </div>

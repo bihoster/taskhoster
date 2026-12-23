@@ -124,7 +124,9 @@ img.area-initial { object-fit: cover; }
 .icon-picker-done { margin-left: auto; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .people-count { margin: 14px 0 2px; font-size: 12px; color: var(--color-text-muted); }
-.people-rows { list-style: none; margin: 0; padding: 0; max-height: 260px; overflow-y: auto; }
+.people-rows { list-style: none; margin: 0; padding: 0; }
+.people-pages { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 12px; }
+.people-pages span { margin-right: auto; }
 .people-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--color-border); font-size: 13px; }
 .people-row-text, .area-danger > span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .people-you { margin-left: 8px; padding: 1px 7px; border-radius: 999px; background: var(--color-surface-hover); font-size: 11px; font-weight: 500; color: var(--color-text-muted); }
