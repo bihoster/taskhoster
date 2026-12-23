@@ -1,14 +1,17 @@
 import { useEffect, useState } from 'react'
 import { can } from '../access.ts'
-import { api, type Access, type Attachment, type Column, type Comment, type Entry, type Lane, type Project, type Task, type TaskChange, type User, type Workspace } from '../api.ts'
+import { api, type Access, type Attachment, type CheckItem, type Column, type Comment, type Entry, type Label, type Lane, type Project, type Task, type TaskChange, type User, type Workspace } from '../api.ts'
 import Board, { type BoardItem } from '../components/Board.tsx'
 import ConfirmDialog from '../components/ConfirmDialog.tsx'
+import Icon from '../components/Icon.tsx'
+import Modal from '../components/Modal.tsx'
 import NameModal from '../components/NameModal.tsx'
 import NewMenu from '../components/NewMenu.tsx'
 import PageTitle from '../components/PageTitle.tsx'
 import TaskPanel from '../components/TaskPanel.tsx'
+import { useToast } from '../toast.ts'
 
-type Data = { columns: Column[]; lanes: Lane[]; tasks: Task[] }
+type Data = { columns: Column[]; lanes: Lane[]; labels?: Label[]; tasks: Task[] }
 
 export type Target = { projectId: number; taskId: number; seq: number }
 
@@ -24,6 +27,9 @@ export default function AreaBoard({ area, target, access }: { area: Workspace; t
   const [history, setHistory] = useState<{ taskId: number; entries: Entry[] }>()
   const [files, setFiles] = useState<{ taskId: number; items: Attachment[] }>()
   const [error, setError] = useState('')
+  const [checklist, setChecklist] = useState<{ taskId: number; items: CheckItem[] }>()
+  const [showArchived, setShowArchived] = useState(false)
+  const toast = useToast()
   const [naming, setNaming] = useState<'task' | 'project' | 'column' | 'lane'>()
 
   const [renaming, setRenaming] = useState<BoardItem>()
@@ -33,6 +39,7 @@ export default function AreaBoard({ area, target, access }: { area: Workspace; t
   // So mostra o quadro que pertence ao projeto escolhido, mesmo que uma resposta antiga chegue depois
   const board = data && data.projectId === project?.id ? data : undefined
   const open = board?.tasks.find((t) => t.id === openId)
+  const archived = board?.tasks.filter((t) => t.archived) ?? []
   const fail = (e: Error) => setError(e.message)
 
   const loadProjects = () => api<Project[]>(`${base}/projects`).then(setProjects).catch(fail)
@@ -47,6 +54,9 @@ export default function AreaBoard({ area, target, access }: { area: Workspace; t
   const loadComments = (id: number) =>
     api<Comment[]>(`${base}/tasks/${id}/comments`).then((items) => setComments({ taskId: id, items })).catch(fail)
 
+  const loadChecklist = (id: number) =>
+    api<CheckItem[]>(`${base}/tasks/${id}/checklist`).then((items) => setChecklist({ taskId: id, items })).catch(fail)
+
   useEffect(() => {
     loadProjects()
     api<User[]>(`${base}/members`).then(setMembers).catch(fail)
@@ -57,6 +67,7 @@ export default function AreaBoard({ area, target, access }: { area: Workspace; t
     loadHistory(openId)
     loadFiles(openId)
     loadComments(openId)
+    loadChecklist(openId)
   }, [openId])
 
   async function save(action: () => Promise<unknown>) {
@@ -69,11 +80,34 @@ export default function AreaBoard({ area, target, access }: { area: Workspace; t
       fail(e as Error)
     }
     if (project) await loadBoard(project.id)
-    if (openId !== null) await Promise.all([loadHistory(openId), loadFiles(openId), loadComments(openId)])
+    if (openId !== null) await Promise.all([loadHistory(openId), loadFiles(openId), loadComments(openId), loadChecklist(openId)])
     return ok
   }
 
   const change = (id: number, patch: TaskChange) => save(() => api(`${base}/tasks/${id}`, 'PATCH', patch))
+
+  const act = (path: string, method: string, body?: unknown) => save(() => api(base + path, method, body))
+
+  // Marca na tela antes da resposta, como no arrasto
+  function setDone(id: number, done: boolean) {
+    setData((d) => d && { ...d, tasks: d.tasks.map((t) => (t.id === id ? { ...t, done } : t)) })
+    void change(id, { done })
+  }
+
+  async function update(id: number, patch: TaskChange) {
+    if (await change(id, patch) && patch.archived) {
+      setOpenId(null)
+      toast('Tarefa arquivada.')
+    }
+  }
+
+  async function copy(id: number) {
+    let created: Task | undefined
+    if (await save(async () => { created = await api<Task>(`${base}/tasks/${id}/copy`, 'POST') })) {
+      setOpenId(created!.id)
+      toast('Cópia criada.')
+    }
+  }
 
   // A tela muda na hora; a resposta do servidor confirma em seguida
   function moveTask(id: number, column_id: number, lane_id: number | null, before_id: number | null) {
@@ -160,9 +194,29 @@ export default function AreaBoard({ area, target, access }: { area: Workspace; t
         ]} />
       </div>
       {error && <p className="auth-error" role="alert">{error}</p>}
+      {archived.length > 0 && (
+        <button type="button" className="add archived-link" onClick={() => setShowArchived(true)}>
+          <Icon name="inventory_2" size={16} />Arquivadas ({archived.length})
+        </button>
+      )}
+      {showArchived && (
+        <Modal title="Tarefas arquivadas" onClose={() => setShowArchived(false)}>
+          <ul className="archived-list">
+            {archived.map((t) => (
+              <li key={t.id}>
+                <button type="button" className="link-button" onClick={() => { setShowArchived(false); setOpenId(t.id) }}>TH-{t.id} {t.title}</button>
+                {allowed('tarefa.editar') && (
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => void change(t.id, { archived: false })}>Restaurar</button>
+                )}
+              </li>
+            ))}
+          </ul>
+          {archived.length === 0 && <p className="muted">Nenhuma tarefa arquivada.</p>}
+        </Modal>
+      )}
       {!project && <p className="empty-state">Esta área ainda não tem projeto. Crie o primeiro.</p>}
       {board && (
-        <Board canManage={allowed('projeto.criar')} onRename={setRenaming} onDelete={setRemoving} canAdd={allowed('tarefa.criar')} canMove={allowed('tarefa.editar')} columns={board.columns} lanes={board.lanes} tasks={board.tasks} members={members} onOpen={setOpenId}
+        <Board canManage={allowed('projeto.criar')} onRename={setRenaming} onDelete={setRemoving} canAdd={allowed('tarefa.criar')} canMove={allowed('tarefa.editar')} columns={board.columns} lanes={board.lanes} tasks={board.tasks.filter((t) => !t.archived)} labels={board.labels ?? []} onDone={setDone} members={members} onOpen={setOpenId}
           onMove={moveTask} onMoveColumn={moveColumn}
           onAdd={(title, column_id, lane_id) => save(() => api(`${base}/projects/${project!.id}/tasks`, 'POST', { title, column_id, lane_id }))} />
       )}
@@ -188,7 +242,10 @@ export default function AreaBoard({ area, target, access }: { area: Workspace; t
           history={history?.taskId === open.id ? history.entries : []}
           files={files?.taskId === open.id ? files.items : []}
           filesUrl={`/api${base}/tasks/${open.id}/attachments`}
-          onClose={() => setOpenId(null)} onChange={(patch) => change(open.id, patch)}
+          onClose={() => setOpenId(null)} onChange={(patch) => void update(open.id, patch)}
+          labels={board.labels ?? []} projectId={board.projectId} canManage={allowed('projeto.criar')} act={act}
+          checklist={checklist?.taskId === open.id ? checklist.items : []}
+          onCopy={allowed('tarefa.criar') ? () => void copy(open.id) : undefined}
           comments={comments?.taskId === open.id ? comments.items : []}
           onComment={(body) => save(() => api(`${base}/tasks/${open.id}/comments`, 'POST', { body }))}
           onUpload={(file) => {

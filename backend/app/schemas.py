@@ -124,6 +124,11 @@ class TaskPatch(BaseModel):
     assignee_id: int | None = None
     due: date | None = None
     priority: Literal["Alta", "Média", "Baixa"] | None = None
+    kind: Literal["Tarefa", "Bug", "História"] | None = None
+    # Vazio tira a capa
+    cover: str | None = Field(default=None, pattern="^#[0-9a-f]{6}$")
+    done: bool | None = None
+    archived: bool | None = None
     # Coloca antes desta tarefa; vazio poe no fim da coluna
     before_id: int | None = None
 
@@ -141,17 +146,58 @@ class TaskOut(BaseModel):
     assignee_id: int | None
     due: date | None
     priority: str
+    kind: str = "Tarefa"
+    cover: str | None = None
+    done: bool = False
+    archived: bool = False
     comments: int = 0
     files: int = 0
+    label_ids: list[int] = []
+    check_done: int = 0
+    check_total: int = 0
 
 
 class ColumnMove(BaseModel):
     index: int = Field(ge=0, le=1000)
 
 
+class LabelData(BaseModel):
+    name: str = Field(min_length=1, max_length=40)
+    color: str = Field(pattern="^#[0-9a-f]{6}$")
+
+    trim = field_validator("name", mode="before")(_trim)
+
+
+class LabelOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    color: str
+
+
+class NewItem(BaseModel):
+    text: str = Field(min_length=1, max_length=200)
+
+    trim = field_validator("text", mode="before")(_trim)
+
+
+class ItemPatch(BaseModel):
+    done: bool
+
+
+class ChecklistOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    text: str
+    done: bool
+
+
 class BoardOut(BaseModel):
     columns: list[ColumnOut]
     lanes: list[LaneOut]
+    labels: list[LabelOut] = []
     tasks: list[TaskOut]
 
 

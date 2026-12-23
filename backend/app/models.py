@@ -130,11 +130,44 @@ class Task(Base):
     title: Mapped[str] = mapped_column(String(200))
     # Ordem dentro da coluna e da raia
     position: Mapped[int | None]
+    kind: Mapped[str] = mapped_column(String(10), default="Tarefa")
+    cover: Mapped[str | None] = mapped_column(String(7))
+    done: Mapped[bool] = mapped_column(default=False)
+    archived: Mapped[bool] = mapped_column(default=False)
     description: Mapped[str] = mapped_column(Text, default="")
     assignee_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     due: Mapped[date | None]
     priority: Mapped[str] = mapped_column(String(10), default="Média")
     created_at: Mapped[datetime] = mapped_column(default=now)
+
+
+class Label(Base):
+    """Etiqueta colorida, de um projeto."""
+
+    __tablename__ = "labels"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"))
+    name: Mapped[str] = mapped_column(String(40))
+    color: Mapped[str] = mapped_column(String(7))
+    removed: Mapped[bool] = mapped_column(default=False)
+
+
+class TaskLabel(Base):
+    __tablename__ = "task_labels"
+
+    task_id: Mapped[int] = mapped_column(ForeignKey("tasks.id"), primary_key=True)
+    label_id: Mapped[int] = mapped_column(ForeignKey("labels.id"), primary_key=True)
+
+
+class ChecklistItem(Base):
+    __tablename__ = "checklist_items"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    task_id: Mapped[int] = mapped_column(ForeignKey("tasks.id"))
+    text: Mapped[str] = mapped_column(String(200))
+    done: Mapped[bool] = mapped_column(default=False)
+    removed: Mapped[bool] = mapped_column(default=False)
 
 
 class Attachment(Base):

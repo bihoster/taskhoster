@@ -1,5 +1,5 @@
 import { useState, type DragEvent, type FormEvent } from 'react'
-import type { Column, Lane, Task, User } from '../api.ts'
+import type { Column, Label, Lane, Task, User } from '../api.ts'
 import Card from './Card.tsx'
 import Icon from './Icon.tsx'
 import ItemMenu from './ItemMenu.tsx'
@@ -15,6 +15,8 @@ type Props = {
   columns: Column[]
   lanes: Lane[]
   tasks: Task[]
+  labels: Label[]
+  onDone: (id: number, done: boolean) => void
   members: User[]
   onOpen: (id: number) => void
   onMove: (id: number, columnId: number, laneId: number | null, beforeId: number | null) => void
@@ -26,7 +28,7 @@ type Props = {
 const CARD = 'application/x-th-card'
 const COLUMN = 'application/x-th-column'
 
-export default function Board({ canManage, onRename, onDelete, canAdd, canMove, columns, lanes, tasks, members, onOpen, onMove, onMoveColumn, onAdd }: Props) {
+export default function Board({ canManage, onRename, onDelete, canAdd, canMove, columns, lanes, tasks, labels, onDone, members, onOpen, onMove, onMoveColumn, onAdd }: Props) {
   const [adding, setAdding] = useState<string | null>(null)
   const [dragging, setDragging] = useState<number | null>(null)
   // Onde o cartao vai cair: a celula e o cartao que fica logo depois
@@ -108,12 +110,19 @@ export default function Board({ canManage, onRename, onDelete, canAdd, canMove, 
               {inColumn.map((t, index) => (
                 <div key={t.id} className="card-slot">
                   {marker?.before === t.id && <div className="drop-line" />}
-                  <div className={dragging === t.id ? 'card-dragging' : undefined}>
-                    <Card task={t} owner={members.find((m) => m.id === t.assignee_id)} done={done} draggable={canMove}
+                  <div className={dragging === t.id ? 'card-wrap card-dragging' : 'card-wrap'}>
+                    <Card task={t} owner={members.find((m) => m.id === t.assignee_id)} done={done || !!t.done} labels={labels} draggable={canMove}
                       onOpen={() => onOpen(t.id)}
                       onDragStart={(e) => { e.dataTransfer.setData(CARD, String(t.id)); e.dataTransfer.effectAllowed = 'move'; setDragging(t.id) }}
                       onDragEnd={stop}
                       onDragOver={(e) => overCard(e, cell, inColumn, index)} />
+                    {canMove && (
+                      <button type="button" className={t.done ? 'card-check on' : 'card-check'} aria-pressed={!!t.done}
+                        aria-label={`${t.done ? 'Reabrir' : 'Concluir'} ${t.title}`} title={t.done ? 'Reabrir' : 'Concluir'}
+                        onClick={() => onDone(t.id, !t.done)}>
+                        <Icon name={t.done ? 'check_circle' : 'radio_button_unchecked'} size={18} />
+                      </button>
+                    )}
                   </div>
                 </div>
               ))}

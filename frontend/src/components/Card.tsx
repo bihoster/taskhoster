@@ -1,9 +1,11 @@
 import type { DragEvent } from 'react'
-import type { Task, User } from '../api.ts'
+import type { Label, Task, User } from '../api.ts'
 import { day, initials, isoToday } from '../format.ts'
 import Icon from './Icon.tsx'
 
 const PRIORITY = { Alta: ['keyboard_double_arrow_up', 'high'], Média: ['drag_handle', 'medium'], Baixa: ['keyboard_arrow_down', 'low'] }
+
+const KIND = { Bug: ['bug_report', 'bug'], História: ['auto_stories', 'story'] }
 
 /** Situacao do prazo. Quem esta na ultima coluna ja terminou e nao atrasa. */
 export function dueState(due: string, done: boolean): [string, string] {
@@ -18,6 +20,7 @@ type Props = {
   task: Task
   owner?: User
   done: boolean
+  labels: Label[]
   draggable: boolean
   onOpen: () => void
   onDragStart: (event: DragEvent<HTMLButtonElement>) => void
@@ -25,18 +28,28 @@ type Props = {
   onDragOver: (event: DragEvent<HTMLButtonElement>) => void
 }
 
-export default function Card({ task, owner, done, draggable, onOpen, onDragStart, onDragEnd, onDragOver }: Props) {
+export default function Card({ task, owner, done, labels, draggable, onOpen, onDragStart, onDragEnd, onDragOver }: Props) {
   const [icon, level] = PRIORITY[task.priority]
   const due = task.due ? dueState(task.due, done) : null
+  const tags = labels.filter((l) => task.label_ids?.includes(l.id))
+  const kind = task.kind && task.kind !== 'Tarefa' ? KIND[task.kind] : null
   return (
     <button type="button" className="card" draggable={draggable} onClick={onOpen}
       onDragStart={onDragStart} onDragEnd={onDragEnd} onDragOver={onDragOver}>
+      {task.cover && <span className="card-cover" style={{ background: task.cover }} />}
+      {tags.length > 0 && <span className="label-row">{tags.map((l) => <span key={l.id} className="label" style={{ background: l.color }}>{l.name}</span>)}</span>}
       <strong>{task.title}</strong>
-      {(due || task.description || task.comments || task.files) ? (
+      {(due || task.done || task.description || task.comments || task.files || task.check_total) ? (
         <span className="card-badges">
           {due && (
             <span className={`card-due ${due[0]}`} title={`${due[1]}: ${day(task.due!)}`}>
               <Icon name={due[0] === 'done' ? 'check_circle' : 'schedule'} size={14} />{day(task.due!).slice(0, 5)}
+            </span>
+          )}
+          {task.done && !due && <span className="card-due done" title="Concluída"><Icon name="check_circle" size={14} />Concluída</span>}
+          {!!task.check_total && (
+            <span className={task.check_done === task.check_total ? 'card-due done' : undefined} title="Checklist">
+              <Icon name="checklist" size={14} />{task.check_done}/{task.check_total}
             </span>
           )}
           {task.description && <span title="Tem descrição"><Icon name="notes" size={14} /></span>}
@@ -48,6 +61,7 @@ export default function Card({ task, owner, done, draggable, onOpen, onDragStart
         <span className={`card-priority ${level}`} title={`Prioridade ${task.priority.toLowerCase()}`}>
           <Icon name={icon} size={18} />
         </span>
+        {kind && <span className={`card-kind ${kind[1]}`} title={task.kind}><Icon name={kind[0]} size={16} /></span>}
         <small>TH-{task.id}</small>
         {owner && <span className="avatar" title={owner.name}>{initials(owner.name)}</span>}
       </span>

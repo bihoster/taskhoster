@@ -18,6 +18,7 @@ from app.email_routes import router as email_router
 from app.signup import router as signup_router
 from app.search import router as search_router
 from app.projects import router as projects_router
+from app.cards import router as cards_router
 from app.routes import router
 from app.workspaces import router as workspaces_router
 
@@ -37,6 +38,7 @@ app.include_router(email_router)
 app.include_router(router)
 app.include_router(workspaces_router)
 app.include_router(projects_router)
+app.include_router(cards_router)
 app.include_router(attachments_router)
 app.include_router(comments_router)
 app.include_router(notifications_router)

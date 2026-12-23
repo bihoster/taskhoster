@@ -1,0 +1,173 @@
+"""O que vive dentro do cartao: etiquetas, checklist e copia. Toda rota confere se o item e daquela area."""
+
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app import access, security
+from app.db import get_db
+from app.models import ChecklistItem, Label, Task, TaskLabel, User, Workspace
+from app.projects import _cell, _next_position, _place, _project, _task
+from app.schemas import ChecklistOut, ItemPatch, LabelData, LabelOut, NewItem, TaskOut
+from app.workspaces import member_workspace
+
+router = APIRouter(prefix="/api/workspaces/{workspace_id}")
+
+
+def _label(db: Session, project_id: int, label_id: int) -> Label:
+    label = db.get(Label, label_id)
+    if not label or label.project_id != project_id or label.removed:
+        raise HTTPException(404, "Etiqueta não encontrada")
+    return label
+
+
+def _item(db: Session, task_id: int, item_id: int) -> ChecklistItem:
+    item = db.get(ChecklistItem, item_id)
+    if not item or item.task_id != task_id or item.removed:
+        raise HTTPException(404, "Item não encontrado")
+    return item
+
+
+def _free_name(db: Session, project_id: int, name: str, own: int | None = None) -> None:
+    query = select(Label).where(Label.project_id == project_id, Label.removed.is_(False))
+    if any(o.id != own and o.name.lower() == name.lower() for o in db.scalars(query)):
+        raise HTTPException(409, "Já existe uma etiqueta com este nome")
+
+
+@router.post("/projects/{project_id}/labels", response_model=LabelOut, status_code=201)
+def new_label(project_id: int, data: LabelData, workspace: Workspace = Depends(member_workspace),
+              user: User = Depends(security.current_user), db: Session = Depends(get_db)):
+    access.require(db, user, "tarefa.editar", workspace.id)
+    project = _project(db, workspace, project_id)
+    _free_name(db, project.id, data.name)
+    label = Label(project_id=project.id, name=data.name, color=data.color)
+    db.add(label)
+    security.audit(db, user, "etiqueta_criada", f"{project.name}: {label.name}", workspace_id=workspace.id)
+    db.commit()
+    return label
+
+
+@router.patch("/projects/{project_id}/labels/{label_id}", response_model=LabelOut)
+def change_label(project_id: int, label_id: int, data: LabelData, workspace: Workspace = Depends(member_workspace),
+                 user: User = Depends(security.current_user), db: Session = Depends(get_db)):
+    access.require(db, user, "tarefa.editar", workspace.id)
+    project = _project(db, workspace, project_id)
+    label = _label(db, project.id, label_id)
+    if (label.name, label.color) == (data.name, data.color):
+        return label
+    _free_name(db, project.id, data.name, label.id)
+    security.audit(db, user, "etiqueta_alterada", f"{project.name}: {data.name}", workspace_id=workspace.id,
+                   detail=f'era "{label.name}" ({label.color}), ficou "{data.name}" ({data.color})')
+    label.name, label.color = data.name, data.color
+    db.commit()
+    return label
+
+
+@router.delete("/projects/{project_id}/labels/{label_id}", status_code=204)
+def delete_label(project_id: int, label_id: int, workspace: Workspace = Depends(member_workspace),
+                 user: User = Depends(security.current_user), db: Session = Depends(get_db)):
+    access.require(db, user, "projeto.criar", workspace.id)
+    project = _project(db, workspace, project_id)
+    label = _label(db, project.id, label_id)
+    # A linha fica: o historico continua fazendo sentido
+    label.removed = True
+    security.audit(db, user, "etiqueta_excluida", f"{project.name}: {label.name}", workspace_id=workspace.id)
+    db.commit()
+
+
+def _toggle_label(db: Session, user: User, workspace: Workspace, task_id: int, label_id: int, on: bool) -> None:
+    access.require(db, user, "tarefa.editar", workspace.id)
+    task = _task(db, workspace, task_id)
+    label = _label(db, task.project_id, label_id)
+    row = db.get(TaskLabel, (task.id, label.id))
+    if bool(row) == on:
+        return
+    db.add(TaskLabel(task_id=task.id, label_id=label.id)) if on else db.delete(row)
+    security.audit(db, user, "tarefa_alterada", f"TH-{task.id}", workspace_id=workspace.id, task_id=task.id,
+                   detail=f'{"colocou" if on else "tirou"} a etiqueta "{label.name}"')
+    db.commit()
+
+
+@router.put("/tasks/{task_id}/labels/{label_id}", status_code=204)
+def add_task_label(task_id: int, label_id: int, workspace: Workspace = Depends(member_workspace),
+                   user: User = Depends(security.current_user), db: Session = Depends(get_db)):
+    _toggle_label(db, user, workspace, task_id, label_id, True)
+
+
+@router.delete("/tasks/{task_id}/labels/{label_id}", status_code=204)
+def remove_task_label(task_id: int, label_id: int, workspace: Workspace = Depends(member_workspace),
+                      user: User = Depends(security.current_user), db: Session = Depends(get_db)):
+    _toggle_label(db, user, workspace, task_id, label_id, False)
+
+
+def _items(db: Session, task_id: int) -> list[ChecklistItem]:
+    query = select(ChecklistItem).where(ChecklistItem.task_id == task_id, ChecklistItem.removed.is_(False))
+    return list(db.scalars(query.order_by(ChecklistItem.id)))
+
+
+@router.get("/tasks/{task_id}/checklist", response_model=list[ChecklistOut])
+def checklist(task_id: int, workspace: Workspace = Depends(member_workspace), db: Session = Depends(get_db)):
+    return _items(db, _task(db, workspace, task_id).id)
+
+
+@router.post("/tasks/{task_id}/checklist", response_model=ChecklistOut, status_code=201)
+def new_item(task_id: int, data: NewItem, workspace: Workspace = Depends(member_workspace),
+             user: User = Depends(security.current_user), db: Session = Depends(get_db)):
+    access.require(db, user, "tarefa.editar", workspace.id)
+    task = _task(db, workspace, task_id)
+    item = ChecklistItem(task_id=task.id, text=data.text)
+    db.add(item)
+    security.audit(db, user, "tarefa_alterada", f"TH-{task.id}", workspace_id=workspace.id, task_id=task.id,
+                   detail=f'adicionou o item "{data.text}" ao checklist')
+    db.commit()
+    return item
+
+
+@router.patch("/tasks/{task_id}/checklist/{item_id}", response_model=ChecklistOut)
+def change_item(task_id: int, item_id: int, data: ItemPatch, workspace: Workspace = Depends(member_workspace),
+                user: User = Depends(security.current_user), db: Session = Depends(get_db)):
+    access.require(db, user, "tarefa.editar", workspace.id)
+    task = _task(db, workspace, task_id)
+    item = _item(db, task.id, item_id)
+    if data.done != item.done:
+        item.done = data.done
+        security.audit(db, user, "tarefa_alterada", f"TH-{task.id}", workspace_id=workspace.id, task_id=task.id,
+                       detail=f'{"marcou" if data.done else "desmarcou"} o item "{item.text}" do checklist')
+        db.commit()
+    return item
+
+
+@router.delete("/tasks/{task_id}/checklist/{item_id}", status_code=204)
+def delete_item(task_id: int, item_id: int, workspace: Workspace = Depends(member_workspace),
+                user: User = Depends(security.current_user), db: Session = Depends(get_db)):
+    access.require(db, user, "tarefa.editar", workspace.id)
+    task = _task(db, workspace, task_id)
+    item = _item(db, task.id, item_id)
+    item.removed = True
+    security.audit(db, user, "tarefa_alterada", f"TH-{task.id}", workspace_id=workspace.id, task_id=task.id,
+                   detail=f'tirou o item "{item.text}" do checklist')
+    db.commit()
+
+
+@router.post("/tasks/{task_id}/copy", response_model=TaskOut, status_code=201)
+def copy_task(task_id: int, workspace: Workspace = Depends(member_workspace),
+              user: User = Depends(security.current_user), db: Session = Depends(get_db)):
+    """Copia tudo menos comentarios, anexos e historico. A copia entra logo abaixo do original."""
+    access.require(db, user, "tarefa.criar", workspace.id)
+    task = _task(db, workspace, task_id)
+    cell = _cell(db, task.project_id, task.column_id, task.lane_id)
+    after = cell[cell.index(task) + 1:]
+    fields = ("project_id", "column_id", "lane_id", "description", "assignee_id", "due", "priority", "kind", "cover")
+    copy = Task(title=f"{task.title[:191]} (cópia)", position=_next_position(db, task.project_id),
+                **{name: getattr(task, name) for name in fields})
+    db.add(copy)
+    db.flush()
+    _place(db, copy, after[0].id if after else None)
+    for label_id in db.scalars(select(TaskLabel.label_id).where(TaskLabel.task_id == task.id)):
+        db.add(TaskLabel(task_id=copy.id, label_id=label_id))
+    for item in _items(db, task.id):
+        db.add(ChecklistItem(task_id=copy.id, text=item.text, done=item.done))
+    security.audit(db, user, "tarefa_criada", f"TH-{copy.id}", workspace_id=workspace.id, task_id=copy.id,
+                   detail=f"criou a tarefa como cópia de TH-{task.id}")
+    db.commit()
+    return copy

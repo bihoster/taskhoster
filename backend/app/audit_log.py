@@ -37,6 +37,8 @@ ACTIONS = {
     "coluna_criada": ("Criou coluna", "column"), "raia_criada": ("Criou raia", "lane"),
     "coluna_renomeada": ("Renomeou coluna", "column"), "coluna_movida": ("Moveu coluna", "column"), "coluna_excluida": ("Excluiu coluna", "column"),
     "raia_renomeada": ("Renomeou raia", "lane"), "raia_excluida": ("Excluiu raia", "lane"),
+    "etiqueta_criada": ("Criou etiqueta", "label"), "etiqueta_alterada": ("Alterou etiqueta", "label"),
+    "etiqueta_excluida": ("Excluiu etiqueta", "label"),
     "tarefa_criada": ("Criou tarefa", "task"),
     "tarefa_alterada": ("Alterou tarefa", "task"), "comentario": ("Comentou", "comment"),
     "anexo_enviado": ("Enviou anexo", "attachment"), "painel_alterado": ("Alterou o painel", "user"),
@@ -46,12 +48,12 @@ ACTIONS = {
     "grupo_excluido": ("Excluiu grupo", "group"), "grupo_membro_incluido": ("Incluiu no grupo", "group"),
     "grupo_membro_removido": ("Removeu do grupo", "group"),
 }
-ENTITIES = {"user": "Usuário", "session": "Acesso", "area": "Área", "project": "Projeto", "column": "Coluna", "lane": "Raia",
+ENTITIES = {"user": "Usuário", "session": "Acesso", "area": "Área", "project": "Projeto", "column": "Coluna", "lane": "Raia", "label": "Etiqueta",
             "task": "Tarefa", "comment": "Comentário", "attachment": "Anexo", "group": "Grupo", "settings": "Configuração",
             "permission": "Permissão"}
 # Acoes em que o alvo ou o texto revelam o que ha dentro da area
 CONTENT = {"projeto_criado", "coluna_criada", "raia_criada", "coluna_renomeada", "coluna_movida", "coluna_excluida", "raia_renomeada",
-           "raia_excluida", "tarefa_criada", "tarefa_alterada", "comentario", "anexo_enviado"}
+           "raia_excluida", "tarefa_criada", "etiqueta_criada", "etiqueta_alterada", "etiqueta_excluida", "tarefa_alterada", "comentario", "anexo_enviado"}
 
 
 class Filters:

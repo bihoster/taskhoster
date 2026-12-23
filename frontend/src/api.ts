@@ -43,7 +43,19 @@ export type Task = {
   priority: Priority
   comments?: number
   files?: number
+  kind?: Kind
+  cover?: string | null
+  done?: boolean
+  archived?: boolean
+  label_ids?: number[]
+  check_done?: number
+  check_total?: number
 }
+export type Kind = 'Tarefa' | 'Bug' | 'História'
+export type Label = { id: number; name: string; color: string }
+export type CheckItem = { id: number; text: string; done: boolean }
+/** Grava uma mudanca da tarefa aberta e recarrega o que mudou */
+export type Act = (path: string, method: string, body?: unknown) => Promise<boolean>
 export type Entry = { who: string; what: string; at: string }
 export type TaskChange = Partial<Omit<Task, 'id'>> & { before_id?: number | null }
 export type Attachment = { id: number; name: string; size: number }

@@ -63,6 +63,8 @@ def revert(db: Session, actor: User, log_id: int) -> str:
             area = db.get(Project, task.project_id).workspace_id
             if not db.get(Membership, (area, before)):
                 raise HTTPException(409, "A pessoa que era responsável saiu da área.")
+        if field == "archived" and not before and db.get(BoardColumn, task.column_id).removed:
+            raise HTTPException(409, "A coluna desta tarefa foi excluída. Restaure pelo próprio cartão.")
         setattr(task, field, before)
         security.audit(db, actor, "tarefa_alterada", f"TH-{task.id}", task_id=task.id,
                        detail=f"reverteu: {log.detail}", **extra)

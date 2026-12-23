@@ -3,7 +3,7 @@ import { AREA_ICONS } from '../areaIcons.ts'
 import { plain } from '../format.ts'
 import Icon from './Icon.tsx'
 
-const COLORS: [string, string][] = [
+export const COLORS: [string, string][] = [
   ['#1e3a6b', 'Marinho'], ['#0b6bcb', 'Azul'], ['#0f7b6c', 'Verde-água'], ['#2e7d32', 'Verde'],
   ['#b45309', 'Laranja'], ['#c0392b', 'Vermelho'], ['#ad1457', 'Rosa'], ['#6b3fa0', 'Roxo'],
 ]

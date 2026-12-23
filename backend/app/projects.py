@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app import access, security
 from app.db import get_db
-from app.models import Attachment, AuditLog, BoardColumn, Comment, Lane, Membership, Project, Task, User, Workspace
+from app.models import Attachment, AuditLog, BoardColumn, ChecklistItem, Comment, Label, Lane, Membership, Project, Task, TaskLabel, User, Workspace
 from app.notifications import notify
 from app.schemas import BoardOut, ColumnMove, ColumnOut, HistoryOut, LaneOut, Named, NewTask, ProjectOut, TaskOut, TaskPatch
 from app.workspaces import member_workspace
@@ -106,9 +106,19 @@ def board(project_id: int, workspace: Workspace = Depends(member_workspace), db:
     counts = {model: dict(db.execute(select(model.task_id, func.count()).join(Task, Task.id == model.task_id)
                                      .where(Task.project_id == project.id).group_by(model.task_id)).all())
               for model in (Comment, Attachment)}
-    cards = [TaskOut.model_validate(t).model_copy(update={"comments": counts[Comment].get(t.id, 0),
-                                                          "files": counts[Attachment].get(t.id, 0)}) for t in tasks]
-    return {"columns": columns, "lanes": lanes, "tasks": cards}
+    labels = db.scalars(select(Label).where(Label.project_id == project.id, Label.removed.is_(False))
+                        .order_by(Label.id)).all()
+    tagged: dict[int, list[int]] = {}
+    for row in db.scalars(select(TaskLabel).join(Label, Label.id == TaskLabel.label_id)
+                          .where(Label.project_id == project.id, Label.removed.is_(False)).order_by(TaskLabel.label_id)):
+        tagged.setdefault(row.task_id, []).append(row.label_id)
+    checks = {task_id: (done or 0, total) for task_id, done, total in db.execute(
+        select(ChecklistItem.task_id, func.sum(ChecklistItem.done), func.count()).join(Task, Task.id == ChecklistItem.task_id)
+        .where(Task.project_id == project.id, ChecklistItem.removed.is_(False)).group_by(ChecklistItem.task_id))}
+    cards = [TaskOut.model_validate(t).model_copy(update={
+        "comments": counts[Comment].get(t.id, 0), "files": counts[Attachment].get(t.id, 0), "label_ids": tagged.get(t.id, []),
+        "check_done": checks.get(t.id, (0, 0))[0], "check_total": checks.get(t.id, (0, 0))[1]}) for t in tasks]
+    return {"columns": columns, "lanes": lanes, "labels": labels, "tasks": cards}
 
 
 @router.post("/projects/{project_id}/lanes", response_model=LaneOut, status_code=201)
@@ -182,6 +192,14 @@ def _describe(db: Session, workspace: Workspace, task: Task, field: str, value) 
         return f'mudou a descrição. Antes: "{task.description}"'
     if field == "due":
         return f"mudou o prazo para {value.strftime('%d/%m/%Y')}" if value else "tirou o prazo"
+    if field == "kind":
+        return f"mudou o tipo de {task.kind} para {value}"
+    if field == "cover":
+        return "mudou a capa" if value else "tirou a capa"
+    if field == "done":
+        return "marcou como concluída" if value else "reabriu a tarefa"
+    if field == "archived":
+        return "arquivou a tarefa" if value else "restaurou a tarefa"
     return f"mudou a prioridade de {task.priority} para {value}"
 
 
@@ -193,7 +211,7 @@ def change_task(task_id: int, data: TaskPatch, workspace: Workspace = Depends(me
     place = (task.column_id, task.lane_id)
     for field in data.model_fields_set - {"before_id"}:
         value = getattr(data, field)
-        if value is None and field not in ("assignee_id", "due", "lane_id"):
+        if value is None and field not in ("assignee_id", "due", "lane_id", "cover"):
             continue
         if value == getattr(task, field):
             continue
@@ -205,6 +223,12 @@ def change_task(task_id: int, data: TaskPatch, workspace: Workspace = Depends(me
             notify(db, db.get(User, value), user, task, f'colocou você como responsável por TH-{task.id} "{task.title}"', "assigned")
         security.audit(db, user, "tarefa_alterada", f"TH-{task.id}", workspace_id=workspace.id, task_id=task.id,
                        detail=detail, undo=undo)
+    # A coluna pode ter sido excluida enquanto a tarefa estava arquivada
+    if not task.archived and db.get(BoardColumn, task.column_id).removed:
+        first = _live(db, BoardColumn, task.project_id)[0]
+        task.column_id = first.id
+        security.audit(db, user, "tarefa_alterada", f"TH-{task.id}", workspace_id=workspace.id, task_id=task.id,
+                       detail=f'voltou para "{first.name}", porque a coluna dela foi excluída')
     moved = place != (task.column_id, task.lane_id)
     if moved or "before_id" in data.model_fields_set:
         db.flush()
@@ -278,7 +302,7 @@ def delete_column(project_id: int, column_id: int, workspace: Workspace = Depend
     access.require(db, user, "projeto.criar", workspace.id)
     project = _project(db, workspace, project_id)
     column = _column(db, project.id, column_id)
-    if db.scalar(select(Task.id).where(Task.column_id == column.id).limit(1)):
+    if db.scalar(select(Task.id).where(Task.column_id == column.id, Task.archived.is_(False)).limit(1)):
         raise HTTPException(409, "Mova as tarefas desta coluna antes de excluir")
     if len(_live(db, BoardColumn, project.id)) == 1:
         raise HTTPException(409, "O projeto precisa de pelo menos uma coluna")
