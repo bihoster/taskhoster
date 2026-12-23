@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Act, Attachment, CheckItem, Column, Comment, Entry, Kind, Label, Lane, Priority, Task, TaskChange, User } from '../api.ts'
 import { moment } from '../format.ts'
+import AssigneePicker from './AssigneePicker.tsx'
 import Attachments from './Attachments.tsx'
 import Checklist from './Checklist.tsx'
 import Comments from './Comments.tsx'
@@ -39,7 +40,6 @@ type Tab = 'details' | 'comments' | 'files' | 'history'
 
 export default function TaskPanel({ canEdit, canComment, canAttach, canManage, fresh, task, columns, lanes, members, history, files, filesUrl, onClose, onChange, onUpload, comments, onComment, labels, projectId, checklist, act, onCopy }: Props) {
   const [tab, setTab] = useState<Tab>('details')
-  const gone = task.assignee_id !== null && !members.some((m) => m.id === task.assignee_id)
   const tabs: [Tab, string, string, number?][] = [
     ['details', 'Detalhes', 'subject'],
     ['comments', 'Comentários', 'chat_bubble', comments.length],
@@ -50,7 +50,13 @@ export default function TaskPanel({ canEdit, canComment, canAttach, canManage, f
     <aside className="panel" aria-label={`Tarefa TH-${task.id}`}>
       <header>
         <small>TH-{task.id}</small>
-        <button className="btn btn-ghost" onClick={onClose} title="Fechar" aria-label="Fechar"><Icon name="close" /></button>
+        <div className="panel-tools">
+          {onCopy && <button type="button" className="btn btn-ghost btn-sm" onClick={onCopy}><Icon name="content_copy" size={16} />Copiar</button>}
+          {canEdit && !task.archived && (
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => onChange({ archived: true })}><Icon name="inventory_2" size={16} />Arquivar</button>
+          )}
+          <button type="button" className="btn btn-ghost" onClick={onClose} title="Fechar" aria-label="Fechar"><Icon name="close" /></button>
+        </div>
       </header>
       {task.cover && <div className="panel-cover" style={{ background: task.cover }} />}
       {task.archived && (
@@ -114,12 +120,7 @@ export default function TaskPanel({ canEdit, canComment, canAttach, canManage, f
             </>)}
             <dt>Responsável</dt>
             <dd>
-              <select className="input" aria-label="Responsável" value={task.assignee_id ?? ''}
-                onChange={(e) => onChange({ assignee_id: e.target.value ? Number(e.target.value) : null })}>
-                <option value="">Ninguém</option>
-                {gone && <option value={task.assignee_id!}>Fora da área</option>}
-                {members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-              </select>
+              <AssigneePicker members={members} value={task.assignee_id} onChange={(assignee_id) => onChange({ assignee_id })} />
             </dd>
             <dt>Prazo</dt>
             <dd>
@@ -137,14 +138,6 @@ export default function TaskPanel({ canEdit, canComment, canAttach, canManage, f
           </dl>
         </fieldset>
         <Checklist taskId={task.id} items={checklist} canEdit={canEdit} act={act} />
-        {(onCopy || canEdit) && (
-          <div className="panel-actions">
-            {onCopy && <button type="button" className="btn btn-secondary btn-sm" onClick={onCopy}><Icon name="content_copy" size={16} />Copiar</button>}
-            {canEdit && !task.archived && (
-              <button type="button" className="btn btn-secondary btn-sm" onClick={() => onChange({ archived: true })}><Icon name="inventory_2" size={16} />Arquivar</button>
-            )}
-          </div>
-        )}
       </div>
       <div role="tabpanel" hidden={tab !== 'comments'}>
         {comments.length === 0 && <p className="muted">Nenhum comentário ainda.</p>}
