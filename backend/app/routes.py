@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from app import access, security
+from app import access, proxy, security
 from app.db import get_db
 from app.models import LoginSession, User
 from app.schemas import Credentials, NewUser, UserOut, UserPatch
@@ -49,7 +49,7 @@ def setup(data: NewUser, request: Request, response: Response, db: Session = Dep
 
 @router.post("/auth/login", response_model=UserOut)
 def login(data: Credentials, request: Request, response: Response, db: Session = Depends(get_db)):
-    key = f"{request.client.host if request.client else ''}|{data.email}"
+    key = f"{proxy.client_ip(request)}|{data.email}"
     if security.too_many_failures(key):
         raise HTTPException(429, "Muitas tentativas. Espere alguns minutos.")
     user = db.scalar(select(User).where(User.email == data.email))

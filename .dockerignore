@@ -1,0 +1,11 @@
+# So entra na imagem o que ela usa; dados, segredos e dependencias locais nunca
+**
+!backend/requirements.txt
+!backend/app
+!frontend
+frontend/node_modules
+frontend/dist
+**/__pycache__
+**/.env*
+**/*.db
+**/*.key

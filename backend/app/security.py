@@ -8,6 +8,7 @@ import bcrypt
 from fastapi import Depends, HTTPException, Request, Response
 from sqlalchemy.orm import Session
 
+from app import proxy
 from app.db import get_db
 from app.models import AuditLog, LoginSession, User, now
 
@@ -61,7 +62,7 @@ def start_session(db: Session, user: User, request: Request, response: Response)
     db.add(LoginSession(token_hash=token_hash(token), user_id=user.id,
                         expires_at=now() + timedelta(hours=SESSION_HOURS)))
     response.set_cookie(COOKIE, token, max_age=SESSION_HOURS * 3600, httponly=True, samesite="strict",
-                        secure=request.url.scheme == "https")
+                        secure=proxy.scheme(request) == "https")
 
 
 def current_user(request: Request, db: Session = Depends(get_db)) -> User:

@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from app import mailer, security
+from app import mailer, proxy, security
 from app.appearance import current
 from app.db import get_db
 from app.models import LoginSession, PasswordReset, User, now
@@ -51,7 +51,7 @@ def verify_google_token(token: str, client_id: str) -> dict:
 
 
 def _limit(request: Request, kind: str) -> str:
-    key = f"{kind}|{request.client.host if request.client else ''}"
+    key = f"{kind}|{proxy.client_ip(request)}"
     if security.too_many_failures(key):
         raise HTTPException(429, "Muitas tentativas. Espere alguns minutos.")
     return key

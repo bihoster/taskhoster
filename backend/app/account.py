@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
-from app import security
+from app import proxy, security
 from app.db import get_db
 from app.models import LoginSession, User
 from app.schemas import NewName, NewPassword, UserOut
@@ -25,7 +25,7 @@ def rename(data: NewName, user: User = Depends(security.current_user), db: Sessi
 def change_password(data: NewPassword, request: Request, user: User = Depends(security.current_user),
                     db: Session = Depends(get_db)):
     # Senha atual errada conta como tentativa de entrada, para nao dar para adivinhar por aqui
-    key = f"{request.client.host if request.client else ''}|{user.email}"
+    key = f"{proxy.client_ip(request)}|{user.email}"
     if security.too_many_failures(key):
         raise HTTPException(429, "Muitas tentativas. Espere alguns minutos.")
     if not security.check_password(data.current_password, user.password_hash):

@@ -44,7 +44,7 @@ export default function Sidebar({ page, access, areas, areaId, onArea, onPage }:
           ))}
         </div>
       </div>
-      <p className="sidebar-version">dev</p>
+      <p className="sidebar-version">{import.meta.env.VITE_APP_VERSION || 'dev'}</p>
     </aside>
   )
 }

@@ -1,0 +1,5 @@
+# Monta a imagem a partir do codigo desta pasta: docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
+services:
+  taskhoster:
+    image: taskhoster:dev
+    build: .

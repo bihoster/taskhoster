@@ -1,0 +1,14 @@
+services:
+  taskhoster:
+    image: ghcr.io/bihoster/taskhoster:${APP_VERSION:-latest}
+    ports:
+      - "${PORT:-8090}:8000"
+    environment:
+      # Ligar somente atras de um proxy proprio (HTTPS terminando nele)
+      TRUST_PROXY_HEADERS: ${TRUST_PROXY_HEADERS:-false}
+    volumes:
+      - taskhoster_data:/data
+    restart: unless-stopped
+
+volumes:
+  taskhoster_data:
