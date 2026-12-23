@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
@@ -129,6 +129,13 @@ class TaskPatch(BaseModel):
     cover: str | None = Field(default=None, pattern="^#[0-9a-f]{6}$")
     done: bool | None = None
     archived: bool | None = None
+    # Vazio tira o solicitante
+    requester: str | None = Field(default=None, max_length=80)
+
+    @field_validator("requester")
+    @classmethod
+    def clean_requester(cls, value: str | None) -> str | None:
+        return (value or "").strip() or None
     # Coloca antes desta tarefa; vazio poe no fim da coluna
     before_id: int | None = None
 
@@ -155,6 +162,14 @@ class TaskOut(BaseModel):
     label_ids: list[int] = []
     check_done: int = 0
     check_total: int = 0
+    requester: str | None = None
+    created_at: datetime
+
+    # O banco guarda em UTC sem marcar o fuso
+    @field_validator("created_at")
+    @classmethod
+    def utc(cls, value: datetime) -> datetime:
+        return value.replace(tzinfo=timezone.utc)
 
 
 class ColumnMove(BaseModel):

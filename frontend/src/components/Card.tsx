@@ -36,7 +36,6 @@ export default function Card({ task, owner, done, labels, draggable, onOpen, onD
   return (
     <button type="button" className="card" draggable={draggable} onClick={onOpen}
       onDragStart={onDragStart} onDragEnd={onDragEnd} onDragOver={onDragOver}>
-      {task.cover && <span className="card-cover" style={{ background: task.cover }} />}
       {tags.length > 0 && <span className="label-row">{tags.map((l) => <span key={l.id} className="label" style={{ background: l.color }}>{l.name}</span>)}</span>}
       <strong>{task.title}</strong>
       {(due || task.done || task.description || task.comments || task.files || task.check_total) ? (

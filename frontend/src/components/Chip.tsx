@@ -5,6 +5,8 @@ type Props = {
   // Nome da propriedade, lido por leitor de tela e mostrado na dica
   label: string
   value: string
+  // Texto mostrado, quando e diferente do valor lido pelo leitor de tela
+  text?: string
   icon?: ReactNode
   empty?: boolean
   tone?: string
@@ -12,7 +14,7 @@ type Props = {
 }
 
 /** Propriedade da tarefa em forma de etiqueta: clica e escolhe, sem caixa de formulario. */
-export default function Chip({ label, value, icon, empty, tone, children }: Props) {
+export default function Chip({ label, value, text, icon, empty, tone, children }: Props) {
   const { open, setOpen, containerRef, triggerRef } = useDropdownMenu()
   const close = () => { setOpen(false); triggerRef.current?.focus() }
 
@@ -31,9 +33,10 @@ export default function Chip({ label, value, icon, empty, tone, children }: Prop
     <div ref={containerRef} className="chip-box" onKeyDown={keys}>
       <button ref={triggerRef} type="button" className={`chip ${empty ? 'empty' : ''} ${tone ?? ''}`} title={label}
         aria-label={`${label}: ${value}`} aria-haspopup="true" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-        {icon}<span>{value}</span>
+        {icon}<span>{text ?? value}</span>
       </button>
-      {open && <div className="chip-pop">{children(close)}</div>}
+      {/* Perto do fim da janela, rola ate o menu aparecer inteiro */}
+      {open && <div className="chip-pop" ref={(el) => el?.scrollIntoView?.({ block: 'nearest' })}>{children(close)}</div>}
     </div>
   )
 }

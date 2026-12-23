@@ -4,12 +4,12 @@ import Icon from './Icon.tsx'
 
 export type Option<T> = { value: T; label: string; icon?: ReactNode }
 
-type Props<T> = { label: string; value: T; options: Option<T>[]; onChange: (value: T) => void; tone?: string; empty?: boolean }
+type Props<T> = { label: string; value: T; options: Option<T>[]; onChange: (value: T) => void; tone?: string; empty?: boolean; text?: string; icon?: ReactNode }
 
-export default function ChipMenu<T extends string | number | null>({ label, value, options, onChange, tone, empty }: Props<T>) {
+export default function ChipMenu<T extends string | number | null>({ label, value, options, onChange, tone, empty, text, icon }: Props<T>) {
   const current = options.find((o) => o.value === value)
   return (
-    <Chip label={label} value={current?.label ?? label} icon={current?.icon} tone={tone} empty={empty}>
+    <Chip label={label} value={current?.label ?? label} text={text} icon={icon ?? current?.icon} tone={tone} empty={empty}>
       {(close) => (
         <div role="listbox" aria-label={label}>
           {options.map((o) => (

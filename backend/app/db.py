@@ -31,7 +31,8 @@ def _add_missing_columns(bind) -> None:
             connection.exec_driver_sql("UPDATE tasks SET position = id")
         existing = {row[1] for row in connection.exec_driver_sql("PRAGMA table_info(tasks)")}
         for name, kind in (("kind", "VARCHAR(10) NOT NULL DEFAULT 'Tarefa'"), ("cover", "VARCHAR(7)"),
-                           ("done", "BOOLEAN NOT NULL DEFAULT 0"), ("archived", "BOOLEAN NOT NULL DEFAULT 0")):
+                           ("done", "BOOLEAN NOT NULL DEFAULT 0"), ("archived", "BOOLEAN NOT NULL DEFAULT 0"),
+                           ("requester", "VARCHAR(80)")):
             if name not in existing:
                 connection.exec_driver_sql(f"ALTER TABLE tasks ADD COLUMN {name} {kind}")
         for table in ("columns", "lanes"):

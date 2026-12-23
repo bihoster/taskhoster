@@ -196,6 +196,8 @@ def _describe(db: Session, workspace: Workspace, task: Task, field: str, value) 
         return f"mudou o tipo de {task.kind} para {value}"
     if field == "cover":
         return "mudou a capa" if value else "tirou a capa"
+    if field == "requester":
+        return f"definiu {value} como solicitante" if value else "tirou o solicitante"
     if field == "done":
         return "marcou como concluída" if value else "reabriu a tarefa"
     if field == "archived":
@@ -211,7 +213,7 @@ def change_task(task_id: int, data: TaskPatch, workspace: Workspace = Depends(me
     place = (task.column_id, task.lane_id)
     for field in data.model_fields_set - {"before_id"}:
         value = getattr(data, field)
-        if value is None and field not in ("assignee_id", "due", "lane_id", "cover"):
+        if value is None and field not in ("assignee_id", "due", "lane_id", "cover", "requester"):
             continue
         if value == getattr(task, field):
             continue

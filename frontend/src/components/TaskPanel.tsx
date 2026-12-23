@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Act, Attachment, CheckItem, Column, Comment, Entry, Label, Lane, Task, TaskChange, User } from '../api.ts'
 import Attachments from './Attachments.tsx'
 import Checklist from './Checklist.tsx'
@@ -36,6 +36,7 @@ type Props = {
 
 export default function TaskPanel({ canEdit, canComment, canAttach, canManage, fresh, task, columns, lanes, members, history, files, filesUrl, onClose, onChange, onUpload, comments, onComment, labels, projectId, checklist, act, onCopy }: Props) {
   const pressed = useRef(false)
+  const [labeling, setLabeling] = useState(false)
 
   // Fechar tira o foco antes, para o que estava sendo digitado ser gravado
   function close() {
@@ -56,7 +57,6 @@ export default function TaskPanel({ canEdit, canComment, canAttach, canManage, f
     <div className="task-overlay" onMouseDown={(e) => { pressed.current = e.target === e.currentTarget }}
       onClick={(e) => pressed.current && e.target === e.currentTarget && close()}>
       <div className="task-window panel" role="dialog" aria-modal="true" aria-label={`Tarefa TH-${task.id}`}>
-        {task.cover && <div className="panel-cover" style={{ background: task.cover }} />}
         <header>
           <small>TH-{task.id} em {columns.find((c) => c.id === task.column_id)?.name}</small>
           <div className="panel-tools">
@@ -92,9 +92,9 @@ export default function TaskPanel({ canEdit, canComment, canAttach, canManage, f
                     else e.target.value = task.title
                   }} />
               </div>
-              <TaskProps task={task} columns={columns} lanes={lanes} members={members} onChange={onChange} />
+              <TaskProps task={task} columns={columns} lanes={lanes} members={members} onChange={onChange} canEdit={canEdit} onAddLabel={() => setLabeling(true)} />
             </fieldset>
-            <Labels task={task} labels={labels} projectId={projectId} canEdit={canEdit} canManage={canManage} act={act} />
+            <Labels task={task} labels={labels} projectId={projectId} canEdit={canEdit} canManage={canManage} act={act} picking={labeling} onPicking={setLabeling} />
             <fieldset className="plain" disabled={!canEdit}>
               <h3><Icon name="subject" size={18} />Descrição</h3>
               <textarea className="input" aria-label="Descrição" rows={4} maxLength={10000} placeholder="Adicione uma descrição"

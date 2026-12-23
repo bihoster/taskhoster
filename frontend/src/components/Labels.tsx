@@ -5,10 +5,9 @@ import { COLORS } from './IconPicker.tsx'
 import Icon from './Icon.tsx'
 import Swatches from './Swatches.tsx'
 
-type Props = { task: Task; labels: Label[]; projectId: number; canEdit: boolean; canManage: boolean; act: Act }
+type Props = { task: Task; labels: Label[]; projectId: number; canEdit: boolean; canManage: boolean; act: Act; picking: boolean; onPicking: (open: boolean) => void }
 
-export default function Labels({ task, labels, projectId, canEdit, canManage, act }: Props) {
-  const [picking, setPicking] = useState(false)
+export default function Labels({ task, labels, projectId, canEdit, canManage, act, picking, onPicking }: Props) {
   // Etiqueta em edicao; id zero e uma nova
   const [form, setForm] = useState<Label>()
   const [removing, setRemoving] = useState<Label>()
@@ -22,13 +21,16 @@ export default function Labels({ task, labels, projectId, canEdit, canManage, ac
     if (await act(form!.id ? `${base}/${form!.id}` : base, form!.id ? 'PATCH' : 'POST', body)) setForm(undefined)
   }
 
+  // Sem etiqueta marcada nem escolha aberta, a secao nem aparece
+  if (!picking && !labels.some((l) => chosen.includes(l.id))) return null
+
   return (
-    <section>
+    <section onKeyDown={(e) => { if (e.key === 'Escape' && picking) { e.stopPropagation(); onPicking(false); setForm(undefined) } }}>
       <h3><Icon name="label" size={18} />Etiquetas</h3>
       <div className="label-row">
         {labels.filter((l) => chosen.includes(l.id)).map((l) => <span key={l.id} className="label" style={{ background: l.color }}>{l.name}</span>)}
         {canEdit && (
-          <button type="button" className="btn btn-ghost btn-sm" aria-expanded={picking} onClick={() => { setPicking((v) => !v); setForm(undefined) }}>
+          <button type="button" className="btn btn-ghost btn-sm" aria-expanded={picking} onClick={() => { onPicking(!picking); setForm(undefined) }}>
             <Icon name={picking ? 'expand_less' : 'add'} size={16} />{picking ? 'Fechar' : 'Etiqueta'}
           </button>
         )}

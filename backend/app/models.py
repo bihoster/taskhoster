@@ -138,6 +138,8 @@ class Task(Base):
     assignee_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     due: Mapped[date | None]
     priority: Mapped[str] = mapped_column(String(10), default="Média")
+    # Quem pediu a tarefa; texto livre porque pode ser alguem sem conta
+    requester: Mapped[str | None] = mapped_column(String(80))
     created_at: Mapped[datetime] = mapped_column(default=now)
 
 

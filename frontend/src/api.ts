@@ -44,7 +44,8 @@ export type Task = {
   comments?: number
   files?: number
   kind?: Kind
-  cover?: string | null
+  requester?: string | null
+  created_at?: string
   done?: boolean
   archived?: boolean
   label_ids?: number[]
