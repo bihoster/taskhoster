@@ -83,6 +83,8 @@ class BoardColumn(Base):
     project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"))
     name: Mapped[str] = mapped_column(String(60))
     position: Mapped[int]
+    # Excluida some do quadro, mas a linha fica: o historico aponta para ela e o numero nao e reaproveitado
+    removed: Mapped[bool | None] = mapped_column(default=False)
 
 
 class Lane(Base):
@@ -94,6 +96,8 @@ class Lane(Base):
     project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"))
     name: Mapped[str] = mapped_column(String(60))
     position: Mapped[int]
+    # Excluida some do quadro, mas a linha fica: o historico aponta para ela e o numero nao e reaproveitado
+    removed: Mapped[bool | None] = mapped_column(default=False)
 
 
 class Task(Base):

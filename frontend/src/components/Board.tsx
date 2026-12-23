@@ -2,8 +2,14 @@ import { useState, type FormEvent } from 'react'
 import type { Column, Lane, Task, User } from '../api.ts'
 import { day, initials } from '../format.ts'
 import Icon from './Icon.tsx'
+import ItemMenu from './ItemMenu.tsx'
+
+export type BoardItem = { kind: 'column' | 'lane'; id: number; name: string }
 
 type Props = {
+  canManage: boolean
+  onRename: (item: BoardItem) => void
+  onDelete: (item: BoardItem) => void
   canAdd: boolean
   canMove: boolean
   columns: Column[]
@@ -15,7 +21,7 @@ type Props = {
   onAdd: (title: string, columnId: number, laneId: number | null) => Promise<boolean>
 }
 
-export default function Board({ canAdd, canMove, columns, lanes, tasks, members, onOpen, onMove, onAdd }: Props) {
+export default function Board({ canManage, onRename, onDelete, canAdd, canMove, columns, lanes, tasks, members, onOpen, onMove, onAdd }: Props) {
   const [adding, setAdding] = useState<string | null>(null)
 
   async function add(event: FormEvent<HTMLFormElement>, columnId: number, laneId: number | null) {
@@ -24,6 +30,10 @@ export default function Board({ canAdd, canMove, columns, lanes, tasks, members,
     const title = String(new FormData(form).get('title')).trim()
     if (title && (await onAdd(title, columnId, laneId))) form.reset()
   }
+
+  const menu = (item: BoardItem) => canManage && (
+    <ItemMenu name={item.name} onRename={() => onRename(item)} onDelete={() => onDelete(item)} />
+  )
 
   // Uma linha de colunas; com raias ha uma linha para cada uma
   const row = (laneId: number | null, inLane: Task[]) => (
@@ -44,7 +54,7 @@ export default function Board({ canAdd, canMove, columns, lanes, tasks, members,
               if (task && (task.column_id !== column.id || task.lane_id !== laneId)) onMove(id, column.id, laneId)
             }}
           >
-            <h2>{column.name} <span>{inColumn.length}</span></h2>
+            <h2>{column.name} <span>{inColumn.length}</span>{menu({ kind: 'column', id: column.id, name: column.name })}</h2>
             {inColumn.map((t) => {
               const owner = members.find((m) => m.id === t.assignee_id)
               return (
@@ -87,7 +97,10 @@ export default function Board({ canAdd, canMove, columns, lanes, tasks, members,
         const inLane = tasks.filter((t) => t.lane_id === lane.id)
         return (
           <details key={lane.id ?? 'sem'} className="lane" open>
-            <summary>{lane.name} <span>{inLane.length}</span></summary>
+            <summary>
+              {lane.name} <span>{inLane.length}</span>
+              {lane.id !== null && menu({ kind: 'lane', id: lane.id, name: lane.name })}
+            </summary>
             {row(lane.id, inLane)}
           </details>
         )

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { can } from '../access.ts'
 import { api, type Access, type Attachment, type Column, type Comment, type Entry, type Lane, type Project, type Task, type TaskChange, type User, type Workspace } from '../api.ts'
-import Board from '../components/Board.tsx'
+import Board, { type BoardItem } from '../components/Board.tsx'
+import ConfirmDialog from '../components/ConfirmDialog.tsx'
 import NameModal from '../components/NameModal.tsx'
 import NewMenu from '../components/NewMenu.tsx'
 import PageTitle from '../components/PageTitle.tsx'
@@ -24,6 +25,9 @@ export default function AreaBoard({ area, target, access }: { area: Workspace; t
   const [files, setFiles] = useState<{ taskId: number; items: Attachment[] }>()
   const [error, setError] = useState('')
   const [naming, setNaming] = useState<'task' | 'project' | 'column' | 'lane'>()
+
+  const [renaming, setRenaming] = useState<BoardItem>()
+  const [removing, setRemoving] = useState<BoardItem>()
 
   const project = projects?.find((p) => p.id === projectId) ?? projects?.[0]
   // So mostra o quadro que pertence ao projeto escolhido, mesmo que uma resposta antiga chegue depois
@@ -88,6 +92,13 @@ export default function AreaBoard({ area, target, access }: { area: Workspace; t
     await loadBoard(project!.id)
   }
 
+  const itemPath = (item: BoardItem) => `${base}/projects/${project!.id}/${item.kind}s/${item.id}`
+
+  async function rename(item: BoardItem, name: string) {
+    await api(itemPath(item), 'PATCH', { name })
+    await loadBoard(project!.id)
+  }
+
   // Pelo botao "Novo" a tarefa entra na primeira coluna
   async function createTask(title: string) {
     await api(`${base}/projects/${project!.id}/tasks`, 'POST', { title, column_id: board!.columns[0].id })
@@ -127,13 +138,25 @@ export default function AreaBoard({ area, target, access }: { area: Workspace; t
       {error && <p className="auth-error" role="alert">{error}</p>}
       {!project && <p className="empty-state">Esta área ainda não tem projeto. Crie o primeiro.</p>}
       {board && (
-        <Board canAdd={allowed('tarefa.criar')} canMove={allowed('tarefa.editar')} columns={board.columns} lanes={board.lanes} tasks={board.tasks} members={members} onOpen={setOpenId}
+        <Board canManage={allowed('projeto.criar')} onRename={setRenaming} onDelete={setRemoving} canAdd={allowed('tarefa.criar')} canMove={allowed('tarefa.editar')} columns={board.columns} lanes={board.lanes} tasks={board.tasks} members={members} onOpen={setOpenId}
           onMove={(id, column_id, lane_id) => change(id, { column_id, lane_id })}
           onAdd={(title, column_id, lane_id) => save(() => api(`${base}/projects/${project!.id}/tasks`, 'POST', { title, column_id, lane_id }))} />
       )}
       {naming && (
         <NameModal title={forms[naming].title} label={forms[naming].label} maxLength={naming === 'task' ? 200 : 60} onClose={() => setNaming(undefined)}
           onSave={forms[naming].save} />
+      )}
+      {renaming && (
+        <NameModal title={renaming.kind === 'column' ? 'Renomear coluna' : 'Renomear raia'} label="Nome" initial={renaming.name}
+          onClose={() => setRenaming(undefined)} onSave={(name) => rename(renaming, name)} />
+      )}
+      {removing && (
+        <ConfirmDialog title={removing.kind === 'column' ? 'Excluir coluna' : 'Excluir raia'} confirmLabel="Excluir"
+          message={removing.kind === 'column'
+            ? `Excluir a coluna "${removing.name}"? Ela precisa estar vazia.`
+            : `Excluir a raia "${removing.name}"? As tarefas dela voltam para "Sem raia".`}
+          onCancel={() => setRemoving(undefined)}
+          onConfirm={() => { const item = removing; setRemoving(undefined); save(() => api(itemPath(item), 'DELETE')) }} />
       )}
       {open && board && (
         <TaskPanel canEdit={allowed('tarefa.editar')} canComment={allowed('tarefa.comentar')} canAttach={allowed('tarefa.anexar')}

@@ -108,3 +108,33 @@ def test_raia(admin):
     admin.put(f"/api/permissions/group/{default_group(admin)}", json={"keys": []})
     admin.post("/api/auth/login", json=BRUNO)
     assert admin.post(f"{base}/projects/{project}/lanes", json={"name": "Outra"}).status_code == 403
+
+
+def test_renomear_e_excluir_coluna_e_raia(admin):
+    base, project, columns, _ = setup_bruno(admin)
+    board = f"{base}/projects/{project}/board"
+    lanes = f"{base}/projects/{project}/lanes"
+    cols = f"{base}/projects/{project}/columns"
+    lane = admin.post(lanes, json={"name": "Urgnte"}).json()["id"]
+    assert admin.patch(f"{lanes}/{lane}", json={"name": "Urgente"}).json()["name"] == "Urgente"
+    assert admin.patch(f"{cols}/{columns[0]}", json={"name": "Concluído"}).status_code == 409
+    task = admin.post(f"{base}/projects/{project}/tasks",
+                      json={"title": "A", "column_id": columns[0], "lane_id": lane}).json()["id"]
+    assert admin.delete(f"{cols}/{columns[0]}").status_code == 409
+    assert admin.delete(f"{lanes}/{lane}").status_code == 204
+    data = admin.get(board).json()
+    assert data["lanes"] == [] and data["tasks"][0]["lane_id"] is None
+    assert any("excluída" in h["what"] for h in admin.get(f"{base}/tasks/{task}/history").json())
+    # o numero da raia excluida nao volta a ser usado
+    assert admin.post(lanes, json={"name": "Urgente"}).json()["id"] != lane
+
+    for column in columns[1:]:
+        assert admin.delete(f"{cols}/{column}").status_code == 204
+    assert admin.patch(f"{base}/tasks/{task}", json={"column_id": columns[1]}).status_code == 404
+    admin.delete(f"{base}/projects/{project}/columns/{columns[0]}")
+    assert len(admin.get(board).json()["columns"]) == 1
+
+    admin.put(f"/api/permissions/group/{default_group(admin)}", json={"keys": []})
+    admin.post("/api/auth/login", json=BRUNO)
+    assert admin.patch(f"{cols}/{columns[0]}", json={"name": "X"}).status_code == 403
+    assert admin.delete(f"{cols}/{columns[0]}").status_code == 403

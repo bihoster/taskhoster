@@ -51,11 +51,11 @@ def revert(db: Session, actor: User, log_id: int) -> str:
             before = date.fromisoformat(before)
         if field == "column_id":
             column = db.get(BoardColumn, before)
-            if not column or column.project_id != task.project_id:
+            if not column or column.project_id != task.project_id or column.removed:
                 raise HTTPException(409, CHANGED)
         if field == "lane_id" and before is not None:
             lane = db.get(Lane, before)
-            if not lane or lane.project_id != task.project_id:
+            if not lane or lane.project_id != task.project_id or lane.removed:
                 raise HTTPException(409, CHANGED)
         if field == "assignee_id" and before is not None:
             area = db.get(Project, task.project_id).workspace_id

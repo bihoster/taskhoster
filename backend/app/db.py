@@ -25,6 +25,9 @@ def _add_missing_columns(bind) -> None:
                 connection.exec_driver_sql(f"ALTER TABLE audit_log ADD COLUMN {name} {kind}")
         if "lane_id" not in {row[1] for row in connection.exec_driver_sql("PRAGMA table_info(tasks)")}:
             connection.exec_driver_sql("ALTER TABLE tasks ADD COLUMN lane_id INTEGER REFERENCES lanes(id)")
+        for table in ("columns", "lanes"):
+            if "removed" not in {row[1] for row in connection.exec_driver_sql(f"PRAGMA table_info({table})")}:
+                connection.exec_driver_sql(f"ALTER TABLE {table} ADD COLUMN removed BOOLEAN")
 
 
 def init_db(bind=engine) -> None:

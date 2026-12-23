@@ -33,16 +33,22 @@ def _task(db: Session, workspace: Workspace, task_id: int) -> Task:
 
 def _column(db: Session, project_id: int, column_id: int | None) -> BoardColumn:
     column = db.get(BoardColumn, column_id) if column_id else None
-    if not column or column.project_id != project_id:
+    if not column or column.project_id != project_id or column.removed:
         raise HTTPException(404, "Coluna não encontrada")
     return column
 
 
 def _lane(db: Session, project_id: int, lane_id: int) -> Lane:
     lane = db.get(Lane, lane_id)
-    if not lane or lane.project_id != project_id:
+    if not lane or lane.project_id != project_id or lane.removed:
         raise HTTPException(404, "Raia não encontrada")
     return lane
+
+
+def _live(db: Session, model, project_id: int) -> list:
+    """Colunas ou raias que ainda estao no quadro."""
+    query = select(model).where(model.project_id == project_id, model.removed.is_not(True))
+    return list(db.scalars(query.order_by(model.position)))
 
 
 @router.get("/projects", response_model=list[ProjectOut])
@@ -66,10 +72,9 @@ def new_project(data: Named, workspace: Workspace = Depends(member_workspace),
 @router.get("/projects/{project_id}/board", response_model=BoardOut)
 def board(project_id: int, workspace: Workspace = Depends(member_workspace), db: Session = Depends(get_db)):
     project = _project(db, workspace, project_id)
-    columns = db.scalars(select(BoardColumn).where(BoardColumn.project_id == project.id)
-                         .order_by(BoardColumn.position)).all()
+    columns = _live(db, BoardColumn, project.id)
     tasks = db.scalars(select(Task).where(Task.project_id == project.id).order_by(Task.id)).all()
-    lanes = db.scalars(select(Lane).where(Lane.project_id == project.id).order_by(Lane.position)).all()
+    lanes = _live(db, Lane, project.id)
     return {"columns": columns, "lanes": lanes, "tasks": tasks}
 
 
@@ -78,10 +83,11 @@ def new_lane(project_id: int, data: Named, workspace: Workspace = Depends(member
              user: User = Depends(security.current_user), db: Session = Depends(get_db)):
     access.require(db, user, "projeto.criar", workspace.id)
     project = _project(db, workspace, project_id)
-    existing = db.scalars(select(Lane).where(Lane.project_id == project.id)).all()
+    existing = _live(db, Lane, project.id)
     if any(lane.name.lower() == data.name.lower() for lane in existing):
         raise HTTPException(409, "Já existe uma raia com este nome")
-    lane = Lane(project_id=project.id, name=data.name, position=len(existing))
+    position = max((lane.position for lane in existing), default=-1) + 1
+    lane = Lane(project_id=project.id, name=data.name, position=position)
     db.add(lane)
     security.audit(db, user, "raia_criada", f"{project.name}: {lane.name}", workspace_id=workspace.id)
     db.commit()
@@ -93,10 +99,11 @@ def new_column(project_id: int, data: Named, workspace: Workspace = Depends(memb
                user: User = Depends(security.current_user), db: Session = Depends(get_db)):
     access.require(db, user, "projeto.criar", workspace.id)
     project = _project(db, workspace, project_id)
-    existing = db.scalars(select(BoardColumn).where(BoardColumn.project_id == project.id)).all()
+    existing = _live(db, BoardColumn, project.id)
     if any(c.name.lower() == data.name.lower() for c in existing):
         raise HTTPException(409, "Já existe uma coluna com este nome")
-    column = BoardColumn(project_id=project.id, name=data.name, position=len(existing))
+    position = max((c.position for c in existing), default=-1) + 1
+    column = BoardColumn(project_id=project.id, name=data.name, position=position)
     db.add(column)
     security.audit(db, user, "coluna_criada", f"{project.name}: {column.name}", workspace_id=workspace.id)
     db.commit()
@@ -174,3 +181,63 @@ def history(task_id: int, workspace: Workspace = Depends(member_workspace), db: 
                       .where(AuditLog.task_id == task.id).order_by(AuditLog.id))
     return [{"who": name or log.actor_email, "what": log.detail or log.action,
              "at": log.at.replace(tzinfo=timezone.utc)} for log, name in rows]
+
+
+def _rename(db: Session, user: User, workspace: Workspace, item, name: str, kind: str, action: str) -> None:
+    if name == item.name:
+        return
+    if any(o.id != item.id and o.name.lower() == name.lower() for o in _live(db, type(item), item.project_id)):
+        raise HTTPException(409, f"Já existe uma {kind} com este nome")
+    security.audit(db, user, action, f'{db.get(Project, item.project_id).name}: "{item.name}" para "{name}"',
+                   workspace_id=workspace.id)
+    item.name = name
+    db.commit()
+
+
+@router.patch("/projects/{project_id}/columns/{column_id}", response_model=ColumnOut)
+def rename_column(project_id: int, column_id: int, data: Named, workspace: Workspace = Depends(member_workspace),
+                  user: User = Depends(security.current_user), db: Session = Depends(get_db)):
+    access.require(db, user, "projeto.criar", workspace.id)
+    column = _column(db, _project(db, workspace, project_id).id, column_id)
+    _rename(db, user, workspace, column, data.name, "coluna", "coluna_renomeada")
+    return column
+
+
+@router.patch("/projects/{project_id}/lanes/{lane_id}", response_model=LaneOut)
+def rename_lane(project_id: int, lane_id: int, data: Named, workspace: Workspace = Depends(member_workspace),
+                user: User = Depends(security.current_user), db: Session = Depends(get_db)):
+    access.require(db, user, "projeto.criar", workspace.id)
+    lane = _lane(db, _project(db, workspace, project_id).id, lane_id)
+    _rename(db, user, workspace, lane, data.name, "raia", "raia_renomeada")
+    return lane
+
+
+@router.delete("/projects/{project_id}/columns/{column_id}", status_code=204)
+def delete_column(project_id: int, column_id: int, workspace: Workspace = Depends(member_workspace),
+                  user: User = Depends(security.current_user), db: Session = Depends(get_db)):
+    access.require(db, user, "projeto.criar", workspace.id)
+    project = _project(db, workspace, project_id)
+    column = _column(db, project.id, column_id)
+    if db.scalar(select(Task.id).where(Task.column_id == column.id).limit(1)):
+        raise HTTPException(409, "Mova as tarefas desta coluna antes de excluir")
+    if len(_live(db, BoardColumn, project.id)) == 1:
+        raise HTTPException(409, "O projeto precisa de pelo menos uma coluna")
+    column.removed = True
+    security.audit(db, user, "coluna_excluida", f"{project.name}: {column.name}", workspace_id=workspace.id)
+    db.commit()
+
+
+@router.delete("/projects/{project_id}/lanes/{lane_id}", status_code=204)
+def delete_lane(project_id: int, lane_id: int, workspace: Workspace = Depends(member_workspace),
+                user: User = Depends(security.current_user), db: Session = Depends(get_db)):
+    access.require(db, user, "projeto.criar", workspace.id)
+    project = _project(db, workspace, project_id)
+    lane = _lane(db, project.id, lane_id)
+    # Cada tarefa que sai da raia fica registrada no proprio historico
+    for task in db.scalars(select(Task).where(Task.lane_id == lane.id)):
+        task.lane_id = None
+        security.audit(db, user, "tarefa_alterada", f"TH-{task.id}", workspace_id=workspace.id, task_id=task.id,
+                       detail=f'saiu da raia "{lane.name}", que foi excluída')
+    lane.removed = True
+    security.audit(db, user, "raia_excluida", f"{project.name}: {lane.name}", workspace_id=workspace.id)
+    db.commit()
