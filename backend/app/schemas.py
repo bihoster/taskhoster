@@ -46,6 +46,8 @@ class UserOut(BaseModel):
 class AreaFields(BaseModel):
     description: str | None = Field(default=None, max_length=300)
     color: str | None = Field(default=None, pattern="^#[0-9a-fA-F]{6}$")
+    # Vazio volta para a inicial do nome
+    symbol: str | None = Field(default=None, pattern="^[a-z0-9_]{0,30}$")
 
     @field_validator("name", "description", mode="before", check_fields=False)
     @classmethod
@@ -70,6 +72,7 @@ class WorkspaceOut(BaseModel):
     name: str
     description: str | None = None
     color: str | None = None
+    symbol: str | None = None
     icon_url: str | None = None
     archived: bool | None = False
 

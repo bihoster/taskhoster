@@ -67,6 +67,8 @@ class Workspace(Base):
     description: Mapped[str | None] = mapped_column(String(300))
     color: Mapped[str | None] = mapped_column(String(7))
     icon: Mapped[str | None] = mapped_column(String(60))
+    # Icone pronto, pelo nome; a imagem enviada vale no lugar dele
+    symbol: Mapped[str | None] = mapped_column(String(30))
     # Arquivada some para todos, mas nada e apagado
     archived: Mapped[bool | None] = mapped_column(default=False)
     created_at: Mapped[datetime] = mapped_column(default=now)

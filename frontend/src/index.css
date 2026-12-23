@@ -110,3 +110,9 @@ img.area-initial { object-fit: cover; }
 .people-option { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 6px; font-size: 13px; cursor: pointer; color: var(--color-text); }
 .people-option > span { display: flex; flex-direction: column; min-width: 0; }
 .people-option[aria-selected='true'] { background: var(--color-surface-hover); }
+.area-symbols { display: grid; grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); gap: 4px; max-height: 120px; overflow-y: auto; }
+.area-symbol { display: flex; align-items: center; justify-content: center; height: 34px; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--color-text); font: inherit; font-weight: 700; cursor: pointer; }
+.area-symbol:hover { background: var(--color-surface-hover); }
+.area-symbol[aria-pressed='true'] { border-color: var(--color-primary); background: var(--color-surface-hover); }
+.area-initial .material-symbols-outlined { line-height: 1; }
+.area-heading .area-initial .material-symbols-outlined { font-size: 22px !important; }

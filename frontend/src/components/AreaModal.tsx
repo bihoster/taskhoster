@@ -1,9 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { can } from '../access.ts'
 import { api, type Access, type Person, type User, type Workspace } from '../api.ts'
+import { AREA_ICONS } from '../areaIcons.ts'
 import { useToast } from '../toast.ts'
 import AreaIcon from './AreaIcon.tsx'
 import ConfirmDialog from './ConfirmDialog.tsx'
+import Icon from './Icon.tsx'
 import ImageUploadField from './ImageUploadField.tsx'
 import Modal from './Modal.tsx'
 import PeoplePicker from './PeoplePicker.tsx'
@@ -24,6 +26,7 @@ export default function AreaModal({ area: initial, access, onClose, onChange }: 
   const [name, setName] = useState(initial?.name ?? '')
   const [description, setDescription] = useState(initial?.description ?? '')
   const [color, setColor] = useState(initial?.color ?? COLORS[0])
+  const [symbol, setSymbol] = useState(initial?.symbol ?? '')
   const [people, setPeople] = useState<Person[]>([])
   const [members, setMembers] = useState<number[]>([])
   const [outside, setOutside] = useState(false)
@@ -58,7 +61,7 @@ export default function AreaModal({ area: initial, access, onClose, onChange }: 
     event.preventDefault()
     setError('')
     try {
-      const body = { name, description, color }
+      const body = { name, description, color, symbol }
       const saved = area
         ? await api<Workspace>(`/workspaces/${area.id}`, 'PATCH', body)
         : await api<Workspace>('/workspaces', 'POST', { ...body, member_ids: members })
@@ -99,6 +102,7 @@ export default function AreaModal({ area: initial, access, onClose, onChange }: 
       if (file) body.append('file', file)
       const saved = await api<Workspace>(`/workspaces/${area!.id}/icon`, file ? 'POST' : 'DELETE', file ? body : undefined)
       setArea(saved)
+      if (file) setSymbol('')
       await onChange()
     } catch (e) {
       fail(e)
@@ -132,7 +136,7 @@ export default function AreaModal({ area: initial, access, onClose, onChange }: 
       {configure && (
         <form className="auth-form" onSubmit={save}>
           <div className="area-heading">
-            <AreaIcon area={{ name, color, icon_url: area?.icon_url }} />
+            <AreaIcon area={{ name, color, symbol, icon_url: symbol ? null : area?.icon_url }} />
             <label className="field">Nome
               <input className="input" required minLength={2} maxLength={80} value={name} onChange={(e) => setName(e.target.value)}
                 placeholder="Marketing, Financeiro, Projeto X" autoFocus />
@@ -142,6 +146,18 @@ export default function AreaModal({ area: initial, access, onClose, onChange }: 
             <textarea className="input" rows={2} maxLength={300} value={description} onChange={(e) => setDescription(e.target.value)}
               placeholder="Para que serve esta área" />
           </label>
+          <div className="field">Ícone
+            <div className="area-symbols">
+              <button type="button" className="area-symbol" aria-label="Inicial do nome" title="Inicial do nome" aria-pressed={!symbol} onClick={() => setSymbol('')}>
+                {name.charAt(0).toUpperCase() || 'A'}
+              </button>
+              {AREA_ICONS.map(([id, label]) => (
+                <button key={id} type="button" className="area-symbol" aria-label={label} title={label} aria-pressed={id === symbol} onClick={() => setSymbol(id)}>
+                  <Icon name={id} size={20} />
+                </button>
+              ))}
+            </div>
+          </div>
           <div className="field">Cor
             <div className="area-colors">
               {COLORS.map((c) => (
@@ -151,7 +167,7 @@ export default function AreaModal({ area: initial, access, onClose, onChange }: 
             </div>
           </div>
           {area && (
-            <ImageUploadField label="Ícone" hint="Opcional. PNG ou JPG, até 5 MB. Sem imagem, vale a inicial na cor."
+            <ImageUploadField label="Ou uma imagem sua" hint="Opcional. PNG ou JPG, até 5 MB. A imagem vale no lugar do ícone."
               imageUrl={area.icon_url ?? null} onUpload={(file) => void changeIcon(file)} onRemove={() => void changeIcon()} />
           )}
           {!area && people.length > 0 && <div className="field">Convidar pessoas (opcional){picker}</div>}

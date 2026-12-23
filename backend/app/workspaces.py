@@ -74,7 +74,8 @@ def all_workspaces(user: User = Depends(security.current_user), db: Session = De
 @router.post("", response_model=WorkspaceOut, status_code=201)
 def new_workspace(data: NewWorkspace, user: User = Depends(security.current_user), db: Session = Depends(get_db)):
     access.require(db, user, "areas.criar")
-    workspace = create_workspace(db, data.name, user, color=data.color, description=data.description or None)
+    workspace = create_workspace(db, data.name, user, color=data.color, description=data.description or None,
+                                 symbol=data.symbol or None)
     for person in db.scalars(select(User).where(User.id.in_(data.member_ids), User.id != user.id, User.active)):
         _include(db, user, workspace, person)
     db.commit()
@@ -134,7 +135,7 @@ def remove_member(workspace_id: int, user_id: int, actor: User = Depends(securit
 def change(workspace_id: int, data: WorkspacePatch, actor: User = Depends(security.current_user),
            db: Session = Depends(get_db)):
     workspace = _manageable(workspace_id, actor, db, "area.configurar")
-    labels = {"name": "nome", "description": "descrição", "color": "cor"}
+    labels = {"name": "nome", "description": "descrição", "color": "cor", "symbol": "ícone"}
     changed = []
     for field, value in data.model_dump(exclude_unset=True).items():
         value = value or None
@@ -146,9 +147,15 @@ def change(workspace_id: int, data: WorkspacePatch, actor: User = Depends(securi
         else:
             changed.append(labels[field])
         setattr(workspace, field, value)
+    # Escolher um icone pronto tira a imagem enviada
+    old_image = workspace.icon if "ícone" in changed and workspace.symbol else None
+    if old_image:
+        workspace.icon = None
     if changed:
         security.audit(db, actor, "area_alterada", workspace.name, workspace_id=workspace.id, detail="; ".join(changed))
         db.commit()
+    if old_image:
+        (database.DATA_DIR / "areas" / old_image).unlink(missing_ok=True)
     return workspace
 
 
@@ -197,6 +204,7 @@ def upload_icon(workspace_id: int, file: UploadFile, x_taskhoster: str | None = 
     folder.mkdir(parents=True, exist_ok=True)
     name = f"{uuid.uuid4().hex}.{extension}"
     (folder / name).write_bytes(content)
+    workspace.symbol = None
     return _save_icon(db, actor, workspace, name)
 
 

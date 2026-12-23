@@ -53,3 +53,16 @@ def test_icone(admin, monkeypatch, tmp_path):
     assert admin.get(out["icon_url"]).status_code == 404
     admin.post("/api/auth/login", json=ADMIN)
     assert admin.delete("/api/workspaces/1/icon").json()["icon_url"] is None
+
+
+def test_icone_pronto(admin, monkeypatch, tmp_path):
+    monkeypatch.setattr(workspaces.database, "DATA_DIR", tmp_path)
+    out = admin.post("/api/workspaces", json={"name": "Vendas", "symbol": "shopping_cart"}).json()
+    assert out["symbol"] == "shopping_cart"
+    base = f"/api/workspaces/{out['id']}"
+    assert admin.patch(base, json={"symbol": "<b>"}).status_code == 422
+    with_image = admin.post(f"{base}/icon", files={"file": ("a.png", PNG)}, headers={"X-Taskhoster": "1"}).json()
+    assert with_image["icon_url"]
+    changed = admin.patch(base, json={"symbol": "star"}).json()
+    assert changed["symbol"] == "star" and changed["icon_url"] is None and not list((tmp_path / "areas").iterdir())
+    assert admin.patch(base, json={"symbol": ""}).json()["symbol"] is None
