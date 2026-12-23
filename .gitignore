@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.db
+backend/data/
+.env
+.env.local
+docker-compose.override.yml
+
+node_modules/
+frontend/dist/
+
+# Instrucoes locais para assistentes de IA, fora do repositorio (vai ser publico)
+CLAUDE.md
+AGENTS.md

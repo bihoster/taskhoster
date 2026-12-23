@@ -1,0 +1,32 @@
+# Plano do taskhoster
+
+Cada etapa termina com testes passando e só começa depois de aprovada.
+
+## Primeira versão
+
+| Etapa | Entrega | Pronto quando |
+|---|---|---|
+| 0 | Base: backend, frontend e testes | Os dois sobem e os testes passam |
+| 1 | Login próprio, primeiro administrador e cadastro de usuários. Auditoria desde já | Entrar, sair e criar pessoa ficam registrados |
+| 2 | Projetos, quadros, colunas e tarefas que se arrastam, no visual do BIHoster | Criar um quadro e mover uma tarefa |
+| 3 | Responsável, prazo, prioridade, anexos e histórico da tarefa | O histórico mostra cada mudança, com autor e hora |
+| 4 | Comentários, menção com @ e notificações | A pessoa mencionada é avisada |
+| 5 | Tela de auditoria geral, com filtros | Dá para responder quem fez o quê |
+| 6 | Imagens Docker, CI e instalação sozinho | `docker compose up -d` numa máquina limpa |
+| 7 | Entrar pelo login do BIHoster (portão de serviços) | Sem segunda senha, e cabeçalho forjado é recusado |
+| 8 | Botão Instalar no BIHoster | Com acesso ao Docker, instala; sem ele, mostra o comando |
+
+## Cuidado da etapa 7
+
+O portão informa a pessoa por cabeçalhos (`X-BH-User-Email`). Os serviços dividem uma rede do Docker, então outro serviço
+poderia chamar o taskhoster direto, com o cabeçalho forjado. Antes de confiar no cabeçalho, o desenho precisa provar que o
+pedido veio do portão (rede própria por serviço ou identidade assinada). Isso muda também o BIHoster.
+
+## Depois da primeira versão
+
+Chat, sprints, relatórios, automações e integrações.
+
+## Em aberto
+
+- Licença, a decidir antes de tornar o repositório público.
+- Paleta e logo, a aprovar antes da etapa 2.
