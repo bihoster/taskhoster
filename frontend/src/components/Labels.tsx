@@ -24,7 +24,7 @@ export default function Labels({ task, labels, projectId, canEdit, canManage, ac
 
   return (
     <section>
-      <h3>Etiquetas</h3>
+      <h3><Icon name="label" size={18} />Etiquetas</h3>
       <div className="label-row">
         {labels.filter((l) => chosen.includes(l.id)).map((l) => <span key={l.id} className="label" style={{ background: l.color }}>{l.name}</span>)}
         {canEdit && (

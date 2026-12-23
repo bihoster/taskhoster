@@ -34,7 +34,7 @@ export default function Checklist({ taskId, items, canEdit, act }: Props) {
 
   return (
     <section>
-      <h3>Checklist</h3>
+      <h3><Icon name="checklist" size={18} />Checklist</h3>
       {items.length > 0 && (
         <div className="check-progress">
           <span>{percent}%</span>

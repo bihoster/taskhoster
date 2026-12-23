@@ -1,9 +1,10 @@
 import { useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
-import type { Comment, User } from '../api.ts'
+import type { Comment, Entry, User } from '../api.ts'
 import { moment, plain } from '../format.ts'
+import Icon from './Icon.tsx'
 import UserAvatar from './UserAvatar.tsx'
 
-type Props = { comments: Comment[]; members: User[]; onSend: (body: string) => Promise<boolean>; canSend: boolean }
+type Props = { comments: Comment[]; history: Entry[]; members: User[]; onSend: (body: string) => Promise<boolean>; canSend: boolean }
 
 // Destaca os nomes citados. Os longos vem primeiro, para "@Ana Maria" nao parar em "@Ana"
 function highlight(body: string, members: User[]): ReactNode[] {
@@ -14,7 +15,9 @@ function highlight(body: string, members: User[]): ReactNode[] {
     .map((part, i) => (i % 2 ? <span key={i} className="mention">{part}</span> : part))
 }
 
-export default function Comments({ comments, members, onSend, canSend }: Props) {
+/** Conversa e historico juntos, do mais novo para o mais antigo. */
+export default function Comments({ comments, history, members, onSend, canSend }: Props) {
+  const [showHistory, setShowHistory] = useState(true)
   const [body, setBody] = useState('')
   const [caret, setCaret] = useState(0)
   const [active, setActive] = useState(0)
@@ -61,16 +64,21 @@ export default function Comments({ comments, members, onSend, canSend }: Props) 
     }
   }
 
+  // O registro "comentou" repetiria o proprio comentario
+  const feed = [
+    ...comments.map((c) => ({ key: `c${c.id}`, at: c.at, who: c.who, body: c.body as string | null, what: '' })),
+    ...(showHistory ? history.filter((h) => h.what !== 'comentou') : [])
+      .map((h, i) => ({ key: `h${i}-${h.at}`, at: h.at, who: h.who, body: null, what: h.what })),
+  ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+
   return (
     <>
-      <ul className="comments">
-        {comments.map((c) => (
-          <li key={c.id}>
-            <strong>{c.who}</strong> <small>{moment(c.at)}</small>
-            <p>{highlight(c.body, members)}</p>
-          </li>
-        ))}
-      </ul>
+      <div className="activity-head">
+        <h3><Icon name="forum" size={18} />Atividade</h3>
+        <button type="button" className="add" aria-pressed={showHistory} onClick={() => setShowHistory((v) => !v)}>
+          {showHistory ? 'Ocultar histórico' : 'Mostrar histórico'}
+        </button>
+      </div>
       {canSend && (
         <form onSubmit={send}>
           <div className="mention-field">
@@ -97,6 +105,19 @@ export default function Comments({ comments, members, onSend, canSend }: Props) 
           </div>
         </form>
       )}
+      {feed.length === 0 && <p className="muted">Nada por aqui ainda.</p>}
+      <ul className="feed">
+        {feed.map((item) => (
+          <li key={item.key}>
+            <UserAvatar name={item.who} />
+            {item.body === null ? (
+              <span><strong>{item.who}</strong> {item.what}<small>{moment(item.at)}</small></span>
+            ) : (
+              <span><strong>{item.who}</strong><small>{moment(item.at)}</small><span className="bubble">{highlight(item.body, members)}</span></span>
+            )}
+          </li>
+        ))}
+      </ul>
     </>
   )
 }
