@@ -6,6 +6,7 @@ import AccountMenu from './components/AccountMenu.tsx'
 import ScreenView from './components/ScreenView.tsx'
 import { screenTexts } from './screens.ts'
 import Icon from './components/Icon.tsx'
+import NameModal from './components/NameModal.tsx'
 import Notices from './components/Notices.tsx'
 import SearchBar from './components/SearchBar.tsx'
 import Sidebar, { type Page } from './components/Sidebar.tsx'
@@ -26,6 +27,7 @@ export default function Workspace({ user, onUser, onLogout }: Props) {
   const [chosenId, setChosenId] = useState<number>()
   const [access, setAccess] = useState<Access>(NO_ACCESS)
   const [page, setPage] = useState<Page>('board')
+  const [creatingArea, setCreatingArea] = useState(false)
   const [dark, setDark] = useState(() => document.documentElement.dataset.theme === 'dark')
   // Em tela estreita o menu comeca fechado e abre por cima do conteudo
   const [collapsed, setCollapsed] = useState(() => window.innerWidth < 768)
@@ -42,6 +44,13 @@ export default function Workspace({ user, onUser, onLogout }: Props) {
     setTarget(undefined)
     setPage(next)
     if (window.innerWidth < 768) setCollapsed(true)
+  }
+
+  async function createArea(name: string) {
+    const created = await api<Area>('/workspaces', 'POST', { name })
+    await Promise.all([loadAreas(), loadAccess()])
+    setChosenId(created.id)
+    go('board')
   }
 
   function openTask(found: { workspace_id: number; project_id: number; task_id: number }) {
@@ -91,7 +100,7 @@ export default function Workspace({ user, onUser, onLogout }: Props) {
         {!collapsed && <div className="app-body-overlay" onClick={() => setCollapsed(true)} />}
         {!collapsed && (
           <Sidebar page={page} access={access} areas={areas} areaId={area?.id} onPage={go}
-            onArea={(id) => { setChosenId(id); go('board') }} />
+            onArea={(id) => { setChosenId(id); go('board') }} onNewArea={() => setCreatingArea(true)} />
         )}
         <main className="main">
           <div className="main-content">
@@ -115,6 +124,7 @@ export default function Workspace({ user, onUser, onLogout }: Props) {
           </div>
         </main>
       </div>
+      {creatingArea && <NameModal title="Nova área de trabalho" label="Nome da área" onClose={() => setCreatingArea(false)} onSave={createArea} />}
     </div>
   )
 }

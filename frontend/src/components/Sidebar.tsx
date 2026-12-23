@@ -1,5 +1,6 @@
 import { can, canSomewhere } from '../access.ts'
 import type { Access, Workspace } from '../api.ts'
+import AreaSwitcher from './AreaSwitcher.tsx'
 import Icon from './Icon.tsx'
 
 export type Page = 'board' | 'people' | 'areas' | 'audit' | 'admin' | 'account'
@@ -10,10 +11,11 @@ type Props = {
   areas: Workspace[]
   areaId: number | undefined
   onArea: (id: number) => void
+  onNewArea: () => void
   onPage: (page: Page) => void
 }
 
-export default function Sidebar({ page, access, areas, areaId, onArea, onPage }: Props) {
+export default function Sidebar({ page, access, areas, areaId, onArea, onNewArea, onPage }: Props) {
   const modules: { show: boolean; page: Page; icon: string; label: string }[] = [
     { show: true, page: 'board', icon: 'view_kanban', label: 'Quadro' },
     { show: can(access, 'usuarios.gerenciar') || can(access, 'permissoes.editar'), page: 'people', icon: 'group', label: 'Gerenciar usuários' },
@@ -24,14 +26,9 @@ export default function Sidebar({ page, access, areas, areaId, onArea, onPage }:
   return (
     <aside className="sidebar">
       <div className="sidebar-scroll">
-        {areas.length > 0 && (
+        {(areas.length > 0 || can(access, 'areas.criar')) && (
           <div className="sidebar-section">
-            <label className="field">
-              Área de trabalho
-              <select className="input" value={areaId} onChange={(e) => onArea(Number(e.target.value))}>
-                {areas.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-              </select>
-            </label>
+            <AreaSwitcher areas={areas} areaId={areaId} onArea={onArea} onCreate={can(access, 'areas.criar') ? onNewArea : undefined} />
           </div>
         )}
         <div className="sidebar-section">
