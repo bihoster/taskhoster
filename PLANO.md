@@ -10,8 +10,8 @@ Elas não salvam nada; a etapa 2 as liga ao backend.
 | Etapa | Entrega | Pronto quando |
 |---|---|---|
 | 0 | Base: backend, frontend e testes | Os dois sobem e os testes passam |
-| 1 | Login próprio, primeiro administrador e cadastro de usuários. Auditoria desde já | Entrar, sair e criar pessoa ficam registrados |
-| 2 | Projetos, quadros, colunas e tarefas que se arrastam, no visual do BIHoster | Criar um quadro e mover uma tarefa |
+| 1 (feita) | Login próprio, primeiro administrador, cadastro de pessoas e áreas de trabalho por equipe. Auditoria desde já | Entrar, sair, criar pessoa e mudar quem participa de uma área ficam registrados |
+| 2 | Projetos (sempre dentro de uma área), quadros, colunas e tarefas que se arrastam, no visual do BIHoster | Criar um quadro e mover uma tarefa |
 | 3 | Responsável, prazo, prioridade, anexos e histórico da tarefa | O histórico mostra cada mudança, com autor e hora |
 | 4 | Comentários, menção com @ e notificações | A pessoa mencionada é avisada |
 | 5 | Tela de auditoria geral, com filtros | Dá para responder quem fez o quê |

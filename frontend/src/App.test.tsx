@@ -1,18 +1,43 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 import App from './App.tsx'
 
-afterEach(cleanup)
-
-test('mostra o quadro com as colunas', () => {
-  render(<App />)
-  expect(screen.getByRole('region', { name: 'A fazer' })).toBeDefined()
-  expect(screen.getByRole('region', { name: 'Concluído' })).toBeDefined()
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
 })
 
-test('mudar a situação move o cartão e grava no histórico', () => {
+const user = { id: 1, email: 'ana@example.com', name: 'Ana Exemplo', is_admin: true, active: true }
+
+// Servidor de mentira: cada caminho tem o seu status e corpo
+function server(routes: Record<string, [number, unknown]>) {
+  vi.stubGlobal('fetch', async (path: string) => {
+    const [status, body] = routes[path]
+    return new Response(JSON.stringify(body), { status })
+  })
+}
+
+test('sem nenhuma conta, pede para criar o administrador', async () => {
+  server({ '/api/auth/me': [401, {}], '/api/auth/setup': [200, { needed: true }] })
   render(<App />)
-  fireEvent.click(screen.getByText('Revisar o acesso pelo celular'))
+  expect(await screen.findByRole('heading', { name: 'Criar o administrador' })).toBeDefined()
+})
+
+test('mostra o aviso quando a senha está errada', async () => {
+  server({
+    '/api/auth/me': [401, {}],
+    '/api/auth/setup': [200, { needed: false }],
+    '/api/auth/login': [401, { detail: 'E-mail ou senha incorretos' }],
+  })
+  render(<App />)
+  fireEvent.submit((await screen.findByRole('button', { name: 'Entrar' })).closest('form')!)
+  expect((await screen.findByRole('alert')).textContent).toBe('E-mail ou senha incorretos')
+})
+
+test('mudar a situação move o cartão e grava no histórico', async () => {
+  server({ '/api/auth/me': [200, user], '/api/workspaces': [200, [{ id: 1, name: 'Geral' }]] })
+  render(<App />)
+  fireEvent.click(await screen.findByText('Revisar o acesso pelo celular'))
   fireEvent.change(screen.getByRole('combobox', { name: 'Situação' }), { target: { value: 'Concluído' } })
   const done = screen.getByRole('region', { name: 'Concluído' })
   expect(within(done).getByText('Revisar o acesso pelo celular')).toBeDefined()

@@ -1,0 +1,25 @@
+export type User = { id: number; email: string; name: string; is_admin: boolean; active: boolean }
+
+export class ApiError extends Error {
+  status: number
+  constructor(status: number, message: string) {
+    super(message)
+    this.status = status
+  }
+}
+
+export async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+  const response = await fetch(`/api${path}`, {
+    method,
+    headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  })
+  if (!response.ok) {
+    const detail = (await response.json().catch(() => null))?.detail
+    // Erro de validacao vem como lista; para a pessoa basta um aviso
+    throw new ApiError(response.status, typeof detail === 'string' ? detail : 'Confira os dados e tente de novo')
+  }
+  return (response.status === 204 ? undefined : await response.json()) as T
+}
+
+export type Workspace = { id: number; name: string }

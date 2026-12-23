@@ -1,0 +1,110 @@
+import threading
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from sqlalchemy import delete, func, select
+from sqlalchemy.orm import Session
+
+from app import security
+from app.db import get_db
+from app.models import LoginSession, User
+from app.schemas import Credentials, NewUser, UserOut, UserPatch
+from app.workspaces import create_workspace
+
+router = APIRouter(prefix="/api")
+# Impede que dois pedidos ao mesmo tempo criem dois primeiros administradores
+_setup_lock = threading.Lock()
+
+
+def _has_users(db: Session) -> bool:
+    return db.scalar(select(func.count(User.id))) > 0
+
+
+def _create(db: Session, data: NewUser, is_admin: bool) -> User:
+    if db.scalar(select(User).where(User.email == data.email)):
+        raise HTTPException(409, "Já existe uma pessoa com este e-mail")
+    user = User(email=data.email, name=data.name.strip(), is_admin=is_admin,
+                password_hash=security.hash_password(data.password))
+    db.add(user)
+    db.flush()
+    return user
+
+
+@router.get("/auth/setup")
+def setup_needed(db: Session = Depends(get_db)) -> dict[str, bool]:
+    return {"needed": not _has_users(db)}
+
+
+@router.post("/auth/setup", response_model=UserOut, status_code=201)
+def setup(data: NewUser, request: Request, response: Response, db: Session = Depends(get_db)):
+    with _setup_lock:
+        if _has_users(db):
+            raise HTTPException(409, "O primeiro administrador já existe")
+        user = _create(db, data, is_admin=True)
+        security.audit(db, user, "admin_criado", user.email)
+        create_workspace(db, "Geral", user)
+        security.start_session(db, user, request, response)
+        db.commit()
+    return user
+
+
+@router.post("/auth/login", response_model=UserOut)
+def login(data: Credentials, request: Request, response: Response, db: Session = Depends(get_db)):
+    key = f"{request.client.host if request.client else ''}|{data.email}"
+    if security.too_many_failures(key):
+        raise HTTPException(429, "Muitas tentativas. Espere alguns minutos.")
+    user = db.scalar(select(User).where(User.email == data.email))
+    if not user or not user.active or not security.check_password(data.password, user.password_hash):
+        security.add_failure(key)
+        security.audit(db, None, "entrada_recusada", data.email, email=data.email)
+        db.commit()
+        raise HTTPException(401, "E-mail ou senha incorretos")
+    security.clear_failures(key)
+    security.audit(db, user, "entrou")
+    security.start_session(db, user, request, response)
+    db.commit()
+    return user
+
+
+@router.post("/auth/logout", status_code=204)
+def logout(request: Request, response: Response, user: User = Depends(security.current_user),
+           db: Session = Depends(get_db)):
+    token = request.cookies[security.COOKIE]
+    db.execute(delete(LoginSession).where(LoginSession.token_hash == security.token_hash(token)))
+    security.audit(db, user, "saiu")
+    db.commit()
+    response.delete_cookie(security.COOKIE)
+
+
+@router.get("/auth/me", response_model=UserOut)
+def me(user: User = Depends(security.current_user)):
+    return user
+
+
+@router.get("/users", response_model=list[UserOut])
+def list_users(_: User = Depends(security.admin_user), db: Session = Depends(get_db)):
+    return db.scalars(select(User).order_by(User.name)).all()
+
+
+@router.post("/users", response_model=UserOut, status_code=201)
+def create_user(data: NewUser, admin: User = Depends(security.admin_user), db: Session = Depends(get_db)):
+    user = _create(db, data, is_admin=False)
+    security.audit(db, admin, "pessoa_criada", user.email)
+    db.commit()
+    return user
+
+
+@router.patch("/users/{user_id}", response_model=UserOut)
+def set_active(user_id: int, data: UserPatch, admin: User = Depends(security.admin_user),
+               db: Session = Depends(get_db)):
+    user = db.get(User, user_id)
+    if not user:
+        raise HTTPException(404, "Pessoa não encontrada")
+    if user.id == admin.id:
+        raise HTTPException(400, "Você não pode desativar a própria conta")
+    if user.active != data.active:
+        user.active = data.active
+        if not data.active:
+            db.execute(delete(LoginSession).where(LoginSession.user_id == user.id))
+        security.audit(db, admin, "pessoa_reativada" if data.active else "pessoa_desativada", user.email)
+        db.commit()
+    return user

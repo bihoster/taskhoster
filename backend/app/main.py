@@ -1,6 +1,22 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 
-app = FastAPI(title="taskhoster")
+from app.db import DATA_DIR, init_db
+from app.routes import router
+from app.workspaces import router as workspaces_router
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    init_db()
+    yield
+
+
+app = FastAPI(title="taskhoster", lifespan=lifespan)
+app.include_router(router)
+app.include_router(workspaces_router)
 
 
 @app.get("/api/health")

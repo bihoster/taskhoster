@@ -2,7 +2,7 @@
 
 Quadros de tarefas com registro de quem fez o quê e quando. Roda sozinho ou como serviço do [BIHoster](https://github.com/bihoster/bihoster).
 
-Em construção: por enquanto só existe a base do projeto. As etapas estão em [PLANO.md](PLANO.md).
+Em construção: já há login, pessoas e áreas de trabalho; o quadro ainda é um protótipo com dados fictícios. As etapas estão em [PLANO.md](PLANO.md).
 
 ## Desenvolvimento
 
@@ -10,7 +10,7 @@ Em construção: por enquanto só existe a base do projeto. As etapas estão em 
 cd backend
 python -m venv .venv
 .venv/Scripts/python -m pip install -r requirements-dev.txt
-.venv/Scripts/python -m uvicorn app.main:app --reload
+.venv/Scripts/python -m uvicorn app.main:app --reload --port 8010
 ```
 
 ```bash

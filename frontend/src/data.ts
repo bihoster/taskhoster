@@ -12,7 +12,7 @@ export type Task = {
   history: Entry[]
 }
 
-export const ME = 'Pessoa Demonstração'
+const ME = 'Pessoa Demonstração'
 export const COLUMNS = ['A fazer', 'Em andamento', 'Em revisão', 'Concluído']
 export const PROJECTS = ['Site novo', 'Implantação interna', 'Suporte']
 
@@ -33,4 +33,11 @@ export const TASKS: Task[] = [
   task(3, 'Montar o formulário de contato', 'Em andamento', ME, '28/12', 'Alta'),
   task(4, 'Publicar em um endereço de teste', 'A fazer', 'Bruno Teste', '08/01', 'Baixa'),
   task(5, 'Revisar o acesso pelo celular', 'A fazer', ME, '10/01', 'Alta'),
+]
+
+// Segundo conjunto de exemplo, para as areas nao parecerem iguais
+export const OTHER_TASKS: Task[] = [
+  task(11, 'Conferir as notas do mês', 'A fazer', 'Ana Exemplo', '05/01', 'Alta'),
+  task(12, 'Atualizar a planilha de custos', 'Em andamento', 'Bruno Teste', '29/12', 'Média'),
+  task(13, 'Arquivar contratos antigos', 'Concluído', ME, '15/12', 'Baixa'),
 ]

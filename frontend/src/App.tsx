@@ -1,47 +1,35 @@
 import { useEffect, useState } from 'react'
-import Board from './components/Board.tsx'
-import Sidebar from './components/Sidebar.tsx'
-import TaskPanel from './components/TaskPanel.tsx'
-import { ME, TASKS } from './data.ts'
+import { api, ApiError, type User } from './api.ts'
+import Login from './pages/Login.tsx'
+import Workspace from './Workspace.tsx'
 
-const now = () =>
-  new Date().toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+type State = { kind: 'loading' } | { kind: 'offline' } | { kind: 'out'; setup: boolean } | { kind: 'in'; user: User }
+
+async function start(): Promise<State> {
+  try {
+    return { kind: 'in', user: await api<User>('/auth/me') }
+  } catch (e) {
+    if (!(e instanceof ApiError) || e.status !== 401) return { kind: 'offline' }
+  }
+  try {
+    const { needed } = await api<{ needed: boolean }>('/auth/setup')
+    return { kind: 'out', setup: needed }
+  } catch {
+    return { kind: 'offline' }
+  }
+}
 
 export default function App() {
-  const [tasks, setTasks] = useState(TASKS)
-  const [openId, setOpenId] = useState<string | null>(null)
-  const [dark, setDark] = useState(false)
-  const open = tasks.find((t) => t.id === openId)
+  const [state, setState] = useState<State>({ kind: 'loading' })
+  useEffect(() => { start().then(setState) }, [])
 
-  useEffect(() => {
-    document.documentElement.dataset.theme = dark ? 'dark' : 'light'
-  }, [dark])
-
-  function move(id: string, status: string) {
-    setTasks((current) =>
-      current.map((t) =>
-        t.id === id && t.status !== status
-          ? { ...t, status, history: [...t.history, { who: ME, what: `moveu de "${t.status}" para "${status}"`, when: now() }] }
-          : t,
-      ),
-    )
+  async function logout() {
+    await api('/auth/logout', 'POST').catch(() => undefined)
+    setState(await start())
   }
 
-  return (
-    <div className="layout">
-      <Sidebar />
-      <div className="content">
-        <header className="topbar">
-          <span>{ME}</span>
-          <button className="ghost" onClick={() => setDark(!dark)}>{dark ? 'Tema claro' : 'Tema escuro'}</button>
-        </header>
-        <main>
-          <h1>Site novo</h1>
-          <p className="subtitle">Arraste um cartão entre as colunas, ou clique para ver os detalhes.</p>
-          <Board tasks={tasks} onOpen={setOpenId} onMove={move} />
-        </main>
-      </div>
-      {open && <TaskPanel task={open} onClose={() => setOpenId(null)} onMove={move} />}
-    </div>
-  )
+  if (state.kind === 'loading') return <p className="status">Carregando...</p>
+  if (state.kind === 'offline') return <p className="status">O servidor não respondeu. Recarregue a página.</p>
+  if (state.kind === 'out') return <Login setup={state.setup} onEnter={(user) => setState({ kind: 'in', user })} />
+  return <Workspace user={state.user} onLogout={logout} />
 }

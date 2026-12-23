@@ -1,0 +1,58 @@
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+
+
+class Credentials(BaseModel):
+    email: EmailStr
+    password: str = Field(max_length=72)
+
+    @field_validator("email")
+    @classmethod
+    def lower_email(cls, value: str) -> str:
+        return value.lower()
+
+    @field_validator("password")
+    @classmethod
+    def fits_bcrypt(cls, value: str) -> str:
+        # O bcrypt so aceita 72 bytes, e letra acentuada conta como dois
+        if len(value.encode()) > 72:
+            raise ValueError("senha longa demais")
+        return value
+
+
+class NewUser(Credentials):
+    name: str = Field(min_length=2, max_length=120)
+    password: str = Field(min_length=10, max_length=72)
+
+
+class UserPatch(BaseModel):
+    active: bool
+
+
+class UserOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    email: str
+    name: str
+    is_admin: bool
+    active: bool
+
+
+class NewWorkspace(BaseModel):
+    name: str = Field(min_length=2, max_length=80)
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def trim(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
+
+class WorkspaceOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+
+
+class NewMember(BaseModel):
+    user_id: int
