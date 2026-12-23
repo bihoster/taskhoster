@@ -90,3 +90,21 @@ def test_reverter(admin):
     added = next(r for r in rows() if r["action"] == "pessoa_incluida_na_area")
     assert admin.post(f"/api/audit/{added['id']}/revert").status_code == 200
     assert [p["id"] for p in admin.get("/api/workspaces/1/members").json()] == [1]
+
+
+def test_raia(admin):
+    base, project, columns, _ = setup_bruno(admin)
+    board = f"{base}/projects/{project}/board"
+    lane = admin.post(f"{base}/projects/{project}/lanes", json={"name": "Urgente"}).json()["id"]
+    assert admin.post(f"{base}/projects/{project}/lanes", json={"name": "urgente"}).status_code == 409
+    task = admin.post(f"{base}/projects/{project}/tasks", json={"title": "A", "column_id": columns[0]}).json()["id"]
+    assert admin.patch(f"{base}/tasks/{task}", json={"lane_id": 999}).status_code == 404
+    assert admin.patch(f"{base}/tasks/{task}", json={"lane_id": lane}).status_code == 200
+    assert admin.get(board).json()["tasks"][0]["lane_id"] == lane
+    moved = next(r for r in admin.get("/api/audit/search").json()["items"] if "raia" in (r["details"] or "") and r["revertible"])
+    assert admin.post(f"/api/audit/{moved['id']}/revert").status_code == 200
+    assert admin.get(board).json()["tasks"][0]["lane_id"] is None
+
+    admin.put(f"/api/permissions/group/{default_group(admin)}", json={"keys": []})
+    admin.post("/api/auth/login", json=BRUNO)
+    assert admin.post(f"{base}/projects/{project}/lanes", json={"name": "Outra"}).status_code == 403

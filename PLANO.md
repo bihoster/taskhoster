@@ -37,3 +37,4 @@ Chat, sprints, relatórios, automações e integrações.
 - Icone do taskhoster em `frontend/public/icon.svg` e provisorio.
 - Auditoria igual a do BIHoster: abas Registros e Analiticos (painel editavel, componentes copiados em `frontend/src/components/audit`). O botao Reverter entrou junto com as permissoes.
 - Permissoes por pessoa e por grupo, no sistema ou por area (`backend/app/access.py`), e reversao de acoes pela auditoria. Participar da area libera ver; a permissao libera fazer.
+- Botao "Novo" no quadro (tarefa, projeto, coluna, raia). Raia e uma faixa horizontal por projeto.

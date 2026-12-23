@@ -34,18 +34,19 @@ ACTIONS = {
     "nome_alterado": ("Alterou o nome", "user"), "senha_alterada": ("Trocou a senha", "user"),
     "area_criada": ("Criou área", "area"), "pessoa_incluida_na_area": ("Incluiu na área", "area"),
     "pessoa_removida_da_area": ("Removeu da área", "area"), "projeto_criado": ("Criou projeto", "project"),
-    "coluna_criada": ("Criou coluna", "column"), "tarefa_criada": ("Criou tarefa", "task"),
+    "coluna_criada": ("Criou coluna", "column"), "raia_criada": ("Criou raia", "lane"),
+    "tarefa_criada": ("Criou tarefa", "task"),
     "tarefa_alterada": ("Alterou tarefa", "task"), "comentario": ("Comentou", "comment"),
     "anexo_enviado": ("Enviou anexo", "attachment"), "painel_alterado": ("Alterou o painel", "user"),
     "permissoes_alteradas": ("Alterou permissões", "permission"), "grupo_criado": ("Criou grupo", "group"),
     "grupo_excluido": ("Excluiu grupo", "group"), "grupo_membro_incluido": ("Incluiu no grupo", "group"),
     "grupo_membro_removido": ("Removeu do grupo", "group"),
 }
-ENTITIES = {"user": "Usuário", "session": "Acesso", "area": "Área", "project": "Projeto", "column": "Coluna",
+ENTITIES = {"user": "Usuário", "session": "Acesso", "area": "Área", "project": "Projeto", "column": "Coluna", "lane": "Raia",
             "task": "Tarefa", "comment": "Comentário", "attachment": "Anexo", "group": "Grupo",
             "permission": "Permissão"}
 # Acoes em que o alvo ou o texto revelam o que ha dentro da area
-CONTENT = {"projeto_criado", "coluna_criada", "tarefa_criada", "tarefa_alterada", "comentario", "anexo_enviado"}
+CONTENT = {"projeto_criado", "coluna_criada", "raia_criada", "tarefa_criada", "tarefa_alterada", "comentario", "anexo_enviado"}
 
 
 class Filters:

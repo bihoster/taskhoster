@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react'
 import { can } from '../access.ts'
-import { api, type Access, type Attachment, type Column, type Comment, type Entry, type Project, type Task, type TaskChange, type User, type Workspace } from '../api.ts'
+import { api, type Access, type Attachment, type Column, type Comment, type Entry, type Lane, type Project, type Task, type TaskChange, type User, type Workspace } from '../api.ts'
 import Board from '../components/Board.tsx'
 import NameModal from '../components/NameModal.tsx'
 import NewMenu from '../components/NewMenu.tsx'
 import PageTitle from '../components/PageTitle.tsx'
 import TaskPanel from '../components/TaskPanel.tsx'
 
-type Data = { columns: Column[]; tasks: Task[] }
+type Data = { columns: Column[]; lanes: Lane[]; tasks: Task[] }
 
 export type Target = { projectId: number; taskId: number; seq: number }
 
@@ -23,7 +23,7 @@ export default function AreaBoard({ area, target, access }: { area: Workspace; t
   const [history, setHistory] = useState<{ taskId: number; entries: Entry[] }>()
   const [files, setFiles] = useState<{ taskId: number; items: Attachment[] }>()
   const [error, setError] = useState('')
-  const [naming, setNaming] = useState<'task' | 'project' | 'column'>()
+  const [naming, setNaming] = useState<'task' | 'project' | 'column' | 'lane'>()
 
   const project = projects?.find((p) => p.id === projectId) ?? projects?.[0]
   // So mostra o quadro que pertence ao projeto escolhido, mesmo que uma resposta antiga chegue depois
@@ -83,6 +83,11 @@ export default function AreaBoard({ area, target, access }: { area: Workspace; t
     await loadBoard(project!.id)
   }
 
+  async function createLane(name: string) {
+    await api(`${base}/projects/${project!.id}/lanes`, 'POST', { name })
+    await loadBoard(project!.id)
+  }
+
   // Pelo botao "Novo" a tarefa entra na primeira coluna
   async function createTask(title: string) {
     await api(`${base}/projects/${project!.id}/tasks`, 'POST', { title, column_id: board!.columns[0].id })
@@ -93,6 +98,7 @@ export default function AreaBoard({ area, target, access }: { area: Workspace; t
     task: { title: 'Nova tarefa', label: 'Título', save: createTask },
     project: { title: 'Novo projeto', label: 'Nome', save: createProject },
     column: { title: 'Nova coluna', label: 'Nome', save: createColumn },
+    lane: { title: 'Nova raia', label: 'Nome', save: createLane },
   }
 
   if (!projects) return error ? <p className="auth-error" role="alert">{error}</p> : <div className="page-loading"><div className="page-loading-spinner" /></div>
@@ -114,14 +120,16 @@ export default function AreaBoard({ area, target, access }: { area: Workspace; t
             ? [{ key: 'project', label: 'Projeto', icon: 'create_new_folder', onSelect: () => setNaming('project') }] : []),
           ...(project && allowed('projeto.criar')
             ? [{ key: 'column', label: 'Coluna', icon: 'view_column', onSelect: () => setNaming('column') }] : []),
+          ...(project && allowed('projeto.criar')
+            ? [{ key: 'lane', label: 'Raia', icon: 'table_rows', onSelect: () => setNaming('lane') }] : []),
         ]} />
       </div>
       {error && <p className="auth-error" role="alert">{error}</p>}
       {!project && <p className="empty-state">Esta área ainda não tem projeto. Crie o primeiro.</p>}
       {board && (
-        <Board canAdd={allowed('tarefa.criar')} canMove={allowed('tarefa.editar')} columns={board.columns} tasks={board.tasks} members={members} onOpen={setOpenId}
-          onMove={(id, column_id) => change(id, { column_id })}
-          onAdd={(title, column_id) => save(() => api(`${base}/projects/${project!.id}/tasks`, 'POST', { title, column_id }))} />
+        <Board canAdd={allowed('tarefa.criar')} canMove={allowed('tarefa.editar')} columns={board.columns} lanes={board.lanes} tasks={board.tasks} members={members} onOpen={setOpenId}
+          onMove={(id, column_id, lane_id) => change(id, { column_id, lane_id })}
+          onAdd={(title, column_id, lane_id) => save(() => api(`${base}/projects/${project!.id}/tasks`, 'POST', { title, column_id, lane_id }))} />
       )}
       {naming && (
         <NameModal title={forms[naming].title} label={forms[naming].label} maxLength={naming === 'task' ? 200 : 60} onClose={() => setNaming(undefined)}
@@ -129,7 +137,7 @@ export default function AreaBoard({ area, target, access }: { area: Workspace; t
       )}
       {open && board && (
         <TaskPanel canEdit={allowed('tarefa.editar')} canComment={allowed('tarefa.comentar')} canAttach={allowed('tarefa.anexar')}
-          task={open} columns={board.columns} members={members}
+          task={open} columns={board.columns} lanes={board.lanes} members={members}
           history={history?.taskId === open.id ? history.entries : []}
           files={files?.taskId === open.id ? files.items : []}
           filesUrl={`/api${base}/tasks/${open.id}/attachments`}

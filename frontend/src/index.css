@@ -66,3 +66,7 @@ td.row-actions { text-align: right; white-space: nowrap; }
 .check.permission { align-items: flex-start; }
 .permission small { display: block; color: var(--color-text-muted); }
 fieldset.plain { border: 0; margin: 0; padding: 0; min-width: 0; }
+.lanes { display: flex; flex-direction: column; gap: 18px; }
+.lane > summary { cursor: pointer; font-weight: 700; margin-bottom: 8px; }
+.lane > summary span { color: var(--color-text-muted); font-weight: 500; }
+.lane .column { min-height: 120px; }

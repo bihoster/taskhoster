@@ -16,7 +16,7 @@ AREA_KEYS = {
     "tarefa.editar": ("Editar tarefas", "Mudar título, situação, responsável, prazo e prioridade"),
     "tarefa.comentar": ("Comentar", "Escrever comentários e mencionar pessoas"),
     "tarefa.anexar": ("Anexar arquivos", "Enviar anexos para as tarefas"),
-    "projeto.criar": ("Criar projetos e colunas", "Criar projetos e novas colunas"),
+    "projeto.criar": ("Criar projetos, colunas e raias", "Criar projetos, colunas e raias novas"),
     "area.participantes": ("Gerenciar participantes", "Incluir e remover pessoas da área"),
     "auditoria.ver": ("Ver a auditoria da área", "Consultar quem fez o quê nesta área"),
     "auditoria.reverter": ("Reverter ações", "Desfazer mudanças pela auditoria"),

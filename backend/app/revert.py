@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import access, security
-from app.models import AuditLog, BoardColumn, LoginSession, Membership, Project, Task, User
+from app.models import AuditLog, BoardColumn, Lane, LoginSession, Membership, Project, Task, User
 
 CHANGED = "O item mudou depois desta ação, então ela não pode ser revertida."
 
@@ -52,6 +52,10 @@ def revert(db: Session, actor: User, log_id: int) -> str:
         if field == "column_id":
             column = db.get(BoardColumn, before)
             if not column or column.project_id != task.project_id:
+                raise HTTPException(409, CHANGED)
+        if field == "lane_id" and before is not None:
+            lane = db.get(Lane, before)
+            if not lane or lane.project_id != task.project_id:
                 raise HTTPException(409, CHANGED)
         if field == "assignee_id" and before is not None:
             area = db.get(Project, task.project_id).workspace_id

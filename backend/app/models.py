@@ -85,6 +85,17 @@ class BoardColumn(Base):
     position: Mapped[int]
 
 
+class Lane(Base):
+    """Raia: faixa horizontal do quadro, que atravessa todas as colunas."""
+
+    __tablename__ = "lanes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"))
+    name: Mapped[str] = mapped_column(String(60))
+    position: Mapped[int]
+
+
 class Task(Base):
     __tablename__ = "tasks"
     # O numero de uma tarefa nunca e reaproveitado
@@ -93,6 +104,7 @@ class Task(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"))
     column_id: Mapped[int] = mapped_column(ForeignKey("columns.id"))
+    lane_id: Mapped[int | None] = mapped_column(ForeignKey("lanes.id"))
     title: Mapped[str] = mapped_column(String(200))
     description: Mapped[str] = mapped_column(Text, default="")
     assignee_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))

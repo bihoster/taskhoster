@@ -8,7 +8,7 @@ afterEach(() => {
 })
 
 const user = { id: 1, email: 'ana@example.com', name: 'Ana Exemplo', is_admin: true, active: true }
-const task = { id: 7, column_id: 1, title: 'Formulário', description: '', assignee_id: 1, due: '2027-01-05', priority: 'Alta' }
+const task = { id: 7, column_id: 1, lane_id: null, title: 'Formulário', description: '', assignee_id: 1, due: '2027-01-05', priority: 'Alta' }
 
 // Servidor de mentira: cada caminho tem o seu status e corpo, e os pedidos ficam guardados
 function server(routes: Record<string, [number, unknown]>) {
@@ -44,7 +44,7 @@ test('mostra as tarefas do projeto e grava a mudança de situação', async () =
     '/api/workspaces': [200, [{ id: 3, name: 'Geral' }]],
     '/api/workspaces/3/members': [200, [user]],
     '/api/workspaces/3/projects': [200, [{ id: 5, name: 'Site novo' }]],
-    '/api/workspaces/3/projects/5/board': [200, { columns: [{ id: 1, name: 'A fazer' }, { id: 2, name: 'Concluído' }], tasks: [task] }],
+    '/api/workspaces/3/projects/5/board': [200, { columns: [{ id: 1, name: 'A fazer' }, { id: 2, name: 'Concluído' }], lanes: [], tasks: [task] }],
     '/api/workspaces/3/tasks/7': [200, task],
     '/api/workspaces/3/tasks/7/attachments': [200, []],
     '/api/workspaces/3/tasks/7/comments': [200, []],

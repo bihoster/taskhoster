@@ -1,4 +1,4 @@
-import type { Attachment, Column, Comment, Entry, Priority, Task, TaskChange, User } from '../api.ts'
+import type { Attachment, Column, Comment, Entry, Lane, Priority, Task, TaskChange, User } from '../api.ts'
 import { moment } from '../format.ts'
 import Comments from './Comments.tsx'
 import Icon from './Icon.tsx'
@@ -9,6 +9,7 @@ type Props = {
   canAttach: boolean
   task: Task
   columns: Column[]
+  lanes: Lane[]
   members: User[]
   history: Entry[]
   files: Attachment[]
@@ -21,7 +22,7 @@ type Props = {
   onChange: (change: TaskChange) => void
 }
 
-export default function TaskPanel({ canEdit, canComment, canAttach, task, columns, members, history, files, filesUrl, onClose, onChange, onUpload, comments, onComment }: Props) {
+export default function TaskPanel({ canEdit, canComment, canAttach, task, columns, lanes, members, history, files, filesUrl, onClose, onChange, onUpload, comments, onComment }: Props) {
   const gone = task.assignee_id !== null && !members.some((m) => m.id === task.assignee_id)
   return (
     <aside className="panel" aria-label={`Tarefa TH-${task.id}`}>
@@ -46,6 +47,16 @@ export default function TaskPanel({ canEdit, canComment, canAttach, task, column
             {columns.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
         </dd>
+        {lanes.length > 0 && (<>
+        <dt>Raia</dt>
+        <dd>
+          <select className="input" aria-label="Raia" value={task.lane_id ?? ''}
+            onChange={(e) => onChange({ lane_id: e.target.value ? Number(e.target.value) : null })}>
+            <option value="">Sem raia</option>
+            {lanes.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+          </select>
+        </dd>
+        </>)}
         <dt>Responsável</dt>
         <dd>
           <select className="input" aria-label="Responsável" value={task.assignee_id ?? ''}

@@ -83,9 +83,14 @@ class ColumnOut(ProjectOut):
     pass
 
 
+class LaneOut(ProjectOut):
+    pass
+
+
 class NewTask(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     column_id: int
+    lane_id: int | None = None
 
     trim = field_validator("title", mode="before")(_trim)
 
@@ -96,6 +101,7 @@ class TaskPatch(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=200)
     description: str | None = Field(default=None, max_length=10000)
     column_id: int | None = None
+    lane_id: int | None = None
     assignee_id: int | None = None
     due: date | None = None
     priority: Literal["Alta", "Média", "Baixa"] | None = None
@@ -108,6 +114,7 @@ class TaskOut(BaseModel):
 
     id: int
     column_id: int
+    lane_id: int | None
     title: str
     description: str
     assignee_id: int | None
@@ -117,6 +124,7 @@ class TaskOut(BaseModel):
 
 class BoardOut(BaseModel):
     columns: list[ColumnOut]
+    lanes: list[LaneOut]
     tasks: list[TaskOut]
 
 

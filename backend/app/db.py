@@ -23,6 +23,8 @@ def _add_missing_columns(bind) -> None:
                            ("undo", "TEXT"), ("reverts_id", "INTEGER")):
             if name not in existing:
                 connection.exec_driver_sql(f"ALTER TABLE audit_log ADD COLUMN {name} {kind}")
+        if "lane_id" not in {row[1] for row in connection.exec_driver_sql("PRAGMA table_info(tasks)")}:
+            connection.exec_driver_sql("ALTER TABLE tasks ADD COLUMN lane_id INTEGER REFERENCES lanes(id)")
 
 
 def init_db(bind=engine) -> None:
