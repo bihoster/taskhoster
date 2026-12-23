@@ -43,6 +43,6 @@ def new_comment(task_id: int, data: NewComment, workspace: Workspace = Depends(m
     members = db.scalars(select(User).join(Membership)
                          .where(Membership.workspace_id == workspace.id, User.active)).all()
     for person in mentioned(data.body, list(members)):
-        notify(db, person, user, task, f'mencionou você em TH-{task.id} "{task.title}"')
+        notify(db, person, user, task, f'mencionou você em TH-{task.id} "{task.title}"', "mentioned")
     db.commit()
     return _out(comment, user.name)

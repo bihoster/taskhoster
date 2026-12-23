@@ -43,3 +43,4 @@ Chat, sprints, relatórios, automações e integrações.
 - Administracao > Geral igual a do BIHoster: URL do site, e-mail de suporte, fuso horario e HTTPS.
 - Administracao > Marca igual a do BIHoster: tela de login (centralizada ou dividida) e textos das telas de aviso.
 - Administracao > Autenticacao: criacao de conta (desligada por padrao) e login com Google. So o administrador mexe.
+- Administracao > E-mail: servidor SMTP, teste, logo e textos; avisos de tarefa por e-mail e "Esqueci minha senha". So o administrador mexe.

@@ -167,7 +167,7 @@ def change_task(task_id: int, data: TaskPatch, workspace: Workspace = Depends(me
         undo = {"type": "task", "task_id": task.id, "field": field, "before": plain(getattr(task, field)), "after": plain(value)}
         setattr(task, field, value)
         if field == "assignee_id" and value is not None:
-            notify(db, db.get(User, value), user, task, f'colocou você como responsável por TH-{task.id} "{task.title}"')
+            notify(db, db.get(User, value), user, task, f'colocou você como responsável por TH-{task.id} "{task.title}"', "assigned")
         security.audit(db, user, "tarefa_alterada", f"TH-{task.id}", workspace_id=workspace.id, task_id=task.id,
                        detail=detail, undo=undo)
     db.commit()

@@ -4,25 +4,43 @@ Conta nova nunca e de administrador e nao participa de nenhuma area: nao ve nada
 """
 
 import secrets
+from datetime import timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from app import security
+from app import mailer, security
 from app.appearance import current
 from app.db import get_db
-from app.models import LoginSession, User
-from app.schemas import NewUser, UserOut
+from app.models import LoginSession, PasswordReset, User, now
+from app.schemas import Credentials, NewUser, UserOut
 
 router = APIRouter(prefix="/api/auth")
-# Tentativas por endereco no mesmo periodo do bloqueio de login
-MAX_ATTEMPTS = 5
+RESET_MINUTES = 60
 
 
 class GoogleIn(BaseModel):
     id_token: str = Field(max_length=4096)
+
+
+class ForgotIn(BaseModel):
+    email: str = Field(max_length=254)
+
+
+class ResetIn(BaseModel):
+    token: str = Field(max_length=100)
+    password: str = Field(min_length=10, max_length=72)
+
+    @field_validator("password")
+    @classmethod
+    def fits_bcrypt(cls, value: str) -> str:
+        return Credentials.fits_bcrypt(value)
+
+
+def reset_available(db: Session) -> bool:
+    return mailer.configured(mailer.settings(db)) and bool(current(db)["site_url"])
 
 
 def verify_google_token(token: str, client_id: str) -> dict:
@@ -100,3 +118,42 @@ def google_login(data: GoogleIn, request: Request, response: Response, db: Sessi
     security.start_session(db, user, request, response)
     db.commit()
     return user
+
+
+@router.post("/forgot", status_code=204)
+def forgot(data: ForgotIn, request: Request, db: Session = Depends(get_db)):
+    """Responde igual exista ou nao a conta, para ninguem descobrir quem tem cadastro."""
+    if not reset_available(db):
+        raise HTTPException(403, "A redefinição por e-mail não está disponível")
+    email = data.email.strip().lower()
+    security.add_failure(_limit(request, "esqueci"))
+    target = f"esqueci|{email}"
+    if security.too_many_failures(target):
+        return
+    security.add_failure(target)
+    user = db.scalar(select(User).where(User.email == email))
+    if not user or not user.active:
+        return
+    token = secrets.token_urlsafe(32)
+    db.execute(delete(PasswordReset).where(PasswordReset.user_id == user.id))
+    db.add(PasswordReset(token_hash=security.token_hash(token), user_id=user.id,
+                         expires_at=now() + timedelta(minutes=RESET_MINUTES)))
+    security.audit(db, user, "senha_pedida", user.email)
+    mailer.queue(db, user.email, "reset", {"saudacao": f"Olá, {user.name}.", "minutos": str(RESET_MINUTES)},
+                 f"/#redefinir={token}", restricted=False)
+    db.commit()
+
+
+@router.post("/reset", status_code=204)
+def reset(data: ResetIn, request: Request, db: Session = Depends(get_db)):
+    key = _limit(request, "redefinir")
+    saved = db.get(PasswordReset, security.token_hash(data.token))
+    user = db.get(User, saved.user_id) if saved and saved.expires_at > now() else None
+    if not user or not user.active:
+        security.add_failure(key)
+        raise HTTPException(400, "Link inválido ou expirado. Peça outro.")
+    user.password_hash = security.hash_password(data.password)
+    db.execute(delete(PasswordReset).where(PasswordReset.user_id == user.id))
+    db.execute(delete(LoginSession).where(LoginSession.user_id == user.id))
+    security.audit(db, user, "senha_redefinida", user.email)
+    db.commit()

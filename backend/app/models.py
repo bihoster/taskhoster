@@ -219,3 +219,40 @@ class Appearance(Base):
     google_domains: Mapped[str | None] = mapped_column(String(500))
     # Textos das telas de aviso, em JSON; so o que foi personalizado
     texts: Mapped[str | None] = mapped_column(Text)
+
+
+class EmailSettings(Base):
+    __tablename__ = "email_settings"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    host: Mapped[str | None] = mapped_column(String(200))
+    port: Mapped[int | None]
+    security: Mapped[str | None] = mapped_column(String(10))
+    username: Mapped[str | None] = mapped_column(String(200))
+    # Cifrada com a chave que fica na pasta de dados
+    password: Mapped[str | None] = mapped_column(String(1000))
+    from_email: Mapped[str | None] = mapped_column(String(254))
+    from_name: Mapped[str | None] = mapped_column(String(100))
+    allowed_domains: Mapped[str | None] = mapped_column(String(500))
+    logo: Mapped[str | None] = mapped_column(String(60))
+
+
+class EmailTemplate(Base):
+    """So o que o administrador reescreveu; sem linha, vale o texto padrao."""
+
+    __tablename__ = "email_templates"
+
+    key: Mapped[str] = mapped_column(String(30), primary_key=True)
+    subject: Mapped[str | None] = mapped_column(String(150))
+    body: Mapped[str | None] = mapped_column(String(3000))
+    button: Mapped[str | None] = mapped_column(String(40))
+
+
+class PasswordReset(Base):
+    """Do link de redefinicao fica aqui so o hash."""
+
+    __tablename__ = "password_resets"
+
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    expires_at: Mapped[datetime]

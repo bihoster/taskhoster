@@ -18,6 +18,7 @@ export type Appearance = {
   google_enabled: boolean
   google_client_id: string | null
   google_domains: string | null
+  password_reset?: boolean
 }
 
 export const DEFAULT: Appearance = {

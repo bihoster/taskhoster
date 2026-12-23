@@ -5,6 +5,7 @@ import ErrorBoundary from './components/ErrorBoundary.tsx'
 import ScreenView from './components/ScreenView.tsx'
 import { screenTexts } from './screens.ts'
 import Login from './pages/Login.tsx'
+import ResetPassword from './pages/ResetPassword.tsx'
 import Workspace from './Workspace.tsx'
 
 type State = { kind: 'loading' } | { kind: 'offline' } | { kind: 'out'; setup: boolean } | { kind: 'in'; user: User }
@@ -28,6 +29,14 @@ export default function App() {
   const [state, setState] = useState<State>({ kind: 'loading' })
   useEffect(() => { start().then(setState) }, [])
   useEffect(() => { loadAppearance() }, [])
+  // O link do e-mail traz o codigo depois do #, que o navegador nao manda para o servidor
+  const [resetToken, setResetToken] = useState(() => window.location.hash.match(/^#redefinir=([\w-]+)$/)?.[1])
+
+  function finishReset() {
+    window.history.replaceState(null, '', '/')
+    setResetToken(undefined)
+    start().then(setState)
+  }
 
   async function logout() {
     await api('/auth/logout', 'POST').catch(() => undefined)
@@ -38,6 +47,7 @@ export default function App() {
   if (window.location.pathname !== '/') {
     return <ScreenView logo={brand.logo_url} code="404" texts={screenTexts('not_found', brand)} onAction={() => { window.location.href = '/' }} />
   }
+  if (resetToken) return <ResetPassword token={resetToken} onDone={finishReset} />
   if (state.kind === 'loading') return <p className="status">Carregando...</p>
   if (state.kind === 'offline') return <p className="status">O servidor não respondeu. Recarregue a página.</p>
   if (state.kind === 'out') return <Login setup={state.setup} onEnter={(user) => setState({ kind: 'in', user })} />

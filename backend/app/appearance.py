@@ -35,8 +35,9 @@ LABELS = {"company_name": "nome", "primary_color": "cor primária", "secondary_c
           "force_https": "redirecionar para HTTPS", "login_layout": "layout da tela de login",
           "allow_registration": "criação de conta", "google_enabled": "login com Google",
           "google_client_id": "Client ID do Google", "google_domains": "domínios do Google"}
-# Decidem quem consegue entrar. So o administrador mexe: quem trocasse o Client ID poderia entrar como outra pessoa.
-AUTH_FIELDS = {"allow_registration", "google_enabled", "google_client_id", "google_domains"}
+# Decidem quem consegue entrar. So o administrador mexe: quem trocasse o Client ID poderia entrar como outra pessoa,
+# e quem trocasse o endereco do site receberia os links de redefinicao de senha.
+AUTH_FIELDS = {"site_url", "allow_registration", "google_enabled", "google_client_id", "google_domains"}
 
 
 class AppearanceIn(BaseModel):
@@ -137,14 +138,17 @@ def _folder():
 
 @router.get("")
 def read(db: Session = Depends(get_db)):
-    return _out(_row(db))
+    from app.signup import reset_available  # importa aqui para nao fechar um ciclo
+
+    return _out(_row(db)) | {"password_reset": reset_available(db)}
 
 
 @router.put("")
 def change(data: AppearanceIn, user: User = Depends(manager), db: Session = Depends(get_db)):
     row = _row(db)
     changes = []
-    if not user.is_admin and data.model_dump(exclude_none=True).keys() & AUTH_FIELDS:
+    sent = data.model_dump(exclude_none=True, include=AUTH_FIELDS)
+    if not user.is_admin and any((None if v == "" else v) != _out(row)[k] for k, v in sent.items()):
         raise HTTPException(403, "Só um administrador muda a autenticação")
     if data.texts is not None:
         texts = _out(row)["texts"]

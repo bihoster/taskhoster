@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from app import security
+from app import mailer, security
 from app.db import get_db
 from app.models import Membership, Notification, Project, Task, User
 from app.schemas import NotificationOut
@@ -25,8 +25,12 @@ def mentioned(body: str, people: list[User]) -> list[User]:
     return found
 
 
-def notify(db: Session, person: User, actor: User, task: Task, text: str) -> None:
+def notify(db: Session, person: User, actor: User, task: Task, text: str, email: str) -> None:
+    """`email` diz qual modelo de e-mail acompanha o aviso."""
     if person.id != actor.id:
+        if person.active:
+            mailer.queue(db, person.email, email, {"saudacao": f"Olá, {person.name}.", "autor": actor.name,
+                                                   "tarefa": f"TH-{task.id} {task.title}"})
         db.add(Notification(user_id=person.id, task_id=task.id, text=f"{actor.name} {text}"[:300]))
 
 

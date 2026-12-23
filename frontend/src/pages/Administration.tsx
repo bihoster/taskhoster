@@ -3,6 +3,7 @@ import { api } from '../api.ts'
 import { DEFAULT, loadAppearance, useAppearance, type Appearance } from '../branding.ts'
 import { ColorField, HEX_COLOR_PATTERN, normalizeHex, PRESET_PALETTES } from '../components/brand.tsx'
 import { GoogleModal, RegistrationModal } from '../components/AuthModals.tsx'
+import EmailTab from './EmailTab.tsx'
 import { LoginScreenModal, TextScreenModal } from '../components/BrandScreens.tsx'
 import ConfirmDialog from '../components/ConfirmDialog.tsx'
 import Icon from '../components/Icon.tsx'
@@ -217,7 +218,7 @@ function IdentityForm({ brand, onClose }: { brand: Appearance; onClose: () => vo
 
 export default function Administration({ isAdmin }: { isAdmin: boolean }) {
   const brand = useAppearance()
-  const [tab, setTab] = useState<'general' | 'brand' | 'auth'>('general')
+  const [tab, setTab] = useState<'general' | 'brand' | 'auth' | 'email'>('general')
   const [editing, setEditing] = useState<'app' | 'https' | 'identity' | 'login' | 'registration' | 'google' | ScreenId>()
   const custom = Boolean(brand.logo_url || brand.favicon_url || brand.primary_color !== DEFAULT.primary_color
     || brand.secondary_color !== DEFAULT.secondary_color)
@@ -232,7 +233,7 @@ export default function Administration({ isAdmin }: { isAdmin: boolean }) {
         <p>Gerencie a marca, o login e as demais configurações do sistema.</p>
       </div>
       <div className="settings-tabs" role="tablist">
-        {([['general', 'Geral', 'settings'], ['brand', 'Marca', 'palette'], ...(isAdmin ? [['auth', 'Autenticação', 'lock'] as const] : [])] as const).map(([key, label, icon]) => (
+        {([['general', 'Geral', 'settings'], ['brand', 'Marca', 'palette'], ...(isAdmin ? [['auth', 'Autenticação', 'lock'], ['email', 'E-mail', 'mail']] as const : [])] as const).map(([key, label, icon]) => (
           <button key={key} role="tab" aria-selected={tab === key} className={`settings-tab ${tab === key ? 'settings-tab-active' : ''}`}
             onClick={() => setTab(key)}><Icon name={icon} size={18} />{label}</button>
         ))}
@@ -250,6 +251,8 @@ export default function Administration({ isAdmin }: { isAdmin: boolean }) {
                 status: brand.force_https ? 'Ligado' : 'Desligado', highlight: brand.force_https, onEdit: () => setEditing('https') },
             ]} />
           </>
+        ) : tab === 'email' ? (
+          <EmailTab />
         ) : tab === 'auth' ? (
           <>
             <h2 className="settings-section-title">Autenticação</h2>
