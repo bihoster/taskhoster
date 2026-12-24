@@ -1,14 +1,14 @@
 import { useState } from 'react'
-import type { Column, Task, TaskChange, User } from '../api.ts'
+import type { Column, Label, Task, TaskChange, User } from '../api.ts'
 import { day, plain } from '../format.ts'
 import AssigneePicker from './AssigneePicker.tsx'
 import Calendar from './Calendar.tsx'
-import { dueState } from './Card.tsx'
+import { dueState, KIND, PRIORITY } from './Card.tsx'
 import Chip from './Chip.tsx'
 import Icon from './Icon.tsx'
 import UserAvatar from './UserAvatar.tsx'
 
-type Props = { tasks: Task[]; columns: Column[]; members: User[]; onOpen: (id: number) => void; all?: Task[]
+type Props = { tasks: Task[]; columns: Column[]; members: User[]; onOpen: (id: number) => void; all?: Task[]; labels?: Label[]
   // So quem pode editar recebe: aparecem as caixas de marcar
   onBulk?: (ids: number[], change: TaskChange) => Promise<void> }
 
@@ -16,7 +16,7 @@ const ORDER = { Alta: 0, Média: 1, Baixa: 2 }
 const HEADS = ['Número', 'Título', 'Situação', 'Responsável', 'Prazo', 'Prioridade'] as const
 
 /** As mesmas tarefas do quadro em linhas, ordenaveis por qualquer coluna. */
-export default function ListView({ tasks, columns, members, onOpen, all = tasks, onBulk }: Props) {
+export default function ListView({ tasks, columns, members, onOpen, all = tasks, labels = [], onBulk }: Props) {
   const [marked, setMarked] = useState<number[]>([])
   const [busy, setBusy] = useState(false)
   const [sort, setSort] = useState<{ by: (typeof HEADS)[number]; up: boolean }>({ by: 'Número', up: true })
@@ -92,7 +92,13 @@ export default function ListView({ tasks, columns, members, onOpen, all = tasks,
         <tbody>
           {rows.map((t) => {
             const done = !!t.done || position(t) === columns.length - 1
+            // A cor mostra em que ponto do caminho a tarefa esta
+            const stage = done ? 'done' : position(t) === 0 ? 'todo' : 'doing'
             const name = owner(t)
+            const [priorityIcon, level] = PRIORITY[t.priority]
+            const kind = t.kind && t.kind !== 'Tarefa' ? KIND[t.kind] : null
+            const due = t.due ? dueState(t.due, done) : null
+            const tags = labels.filter((l) => t.label_ids?.includes(l.id))
             return (
               <tr key={t.id} onClick={() => onOpen(t.id)} className={chosen.includes(t.id) ? 'marked' : undefined}>
                 {onBulk && (
@@ -100,15 +106,28 @@ export default function ListView({ tasks, columns, members, onOpen, all = tasks,
                     <input type="checkbox" aria-label={`Marcar TH-${t.id}`} checked={marked.includes(t.id)} onChange={() => mark(t.id)} />
                   </td>
                 )}
-                <td>TH-{t.id}</td>
-                <td>
-                  <button type="button" className="link-button">{t.title}</button>
-                  {t.parent_id && <small className="list-parent">Subtarefa de {all.find((p) => p.id === t.parent_id)?.title}</small>}
+                <td className="list-number">TH-{t.id}</td>
+                <td className="list-title">
+                  <span className="list-name">
+                    {kind && <span className={`card-kind ${kind[1]}`} title={t.kind}><Icon name={kind[0]} size={16} /></span>}
+                    <button type="button" className={done ? 'link-button finished' : 'link-button'}>{t.title}</button>
+                    {tags.map((l) => <span key={l.id} className="label" style={{ background: l.color }}>{l.name}</span>)}
+                  </span>
+                  {t.parent_id && <small className="list-parent"><Icon name="subdirectory_arrow_right" size={13} />{all.find((p) => p.id === t.parent_id)?.title}</small>}
                 </td>
-                <td>{columns[position(t)]?.name}</td>
-                <td>{name && <span className="list-person"><UserAvatar name={name} />{name}</span>}</td>
-                <td>{t.due && <span className={`card-due ${dueState(t.due, done)[0]}`}>{day(t.due)}</span>}</td>
-                <td>{t.priority}</td>
+                <td><span className={`list-status ${stage}`}>{columns[position(t)]?.name}</span></td>
+                <td className="list-owner">
+                  {name ? <span className="list-person"><UserAvatar name={name} />{name}</span>
+                    : <span className="list-person none"><span className="list-nobody"><Icon name="person" size={15} /></span>Sem responsável</span>}
+                </td>
+                <td className="list-due">
+                  {due ? (
+                    <span className={`card-due ${due[0]}`} title={due[1]}>
+                      <Icon name={due[0] === 'done' ? 'check_circle' : 'schedule'} size={14} />{day(t.due!)}
+                    </span>
+                  ) : <span className="list-empty">-</span>}
+                </td>
+                <td className="list-priority"><span className={`card-priority ${level}`}><Icon name={priorityIcon} size={18} /></span>{t.priority}</td>
               </tr>
             )
           })}

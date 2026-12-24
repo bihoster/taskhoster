@@ -3,9 +3,9 @@ import type { Label, Task, User } from '../api.ts'
 import { day, initials, isoToday } from '../format.ts'
 import Icon from './Icon.tsx'
 
-const PRIORITY = { Alta: ['keyboard_double_arrow_up', 'high'], Média: ['drag_handle', 'medium'], Baixa: ['keyboard_arrow_down', 'low'] }
+export const PRIORITY = { Alta: ['keyboard_double_arrow_up', 'high'], Média: ['drag_handle', 'medium'], Baixa: ['keyboard_arrow_down', 'low'] }
 
-const KIND = { Bug: ['bug_report', 'bug'], História: ['auto_stories', 'story'] }
+export const KIND = { Bug: ['bug_report', 'bug'], História: ['auto_stories', 'story'] }
 
 /** Situacao do prazo. Quem esta na ultima coluna ja terminou e nao atrasa. */
 export function dueState(due: string, done: boolean): [string, string] {

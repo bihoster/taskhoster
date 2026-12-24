@@ -9,8 +9,16 @@ export default function ViewTabs({ view, onChange }: { view: string; onChange: (
   const [line, setLine] = useState({ left: 0, width: 0 })
 
   useLayoutEffect(() => {
-    const active = tabs.current?.querySelector<HTMLElement>('[aria-pressed="true"]')
-    if (active) setLine({ left: active.offsetLeft, width: active.offsetWidth })
+    const measure = () => {
+      const active = tabs.current?.querySelector<HTMLElement>('[aria-pressed="true"]')
+      if (active) setLine({ left: active.offsetLeft, width: active.offsetWidth })
+    }
+    measure()
+    // A aba muda de lugar quando a janela ou a fonte muda de tamanho
+    if (typeof ResizeObserver === 'undefined' || !tabs.current) return
+    const watcher = new ResizeObserver(measure)
+    watcher.observe(tabs.current)
+    return () => watcher.disconnect()
   }, [view])
 
   useEffect(() => {
