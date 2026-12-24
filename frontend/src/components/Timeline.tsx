@@ -75,11 +75,18 @@ export default function Timeline({ tasks, lanes, canEdit, onOpen, onChange }: Pr
     ? [...lanes.map((l) => ({ id: l.id as number | null, name: l.name })), { id: null, name: 'Sem raia' }]
     : [{ id: undefined as number | null | undefined, name: '' }]
 
+  // Cada subtarefa vem logo depois da principal, quando as duas estao no mesmo grupo
+  const nested = (list: Task[]) => {
+    const ids = new Set(list.map((t) => t.id))
+    return list.filter((t) => !t.parent_id || !ids.has(t.parent_id))
+      .flatMap((t) => [t, ...list.filter((child) => child.parent_id === t.id)])
+  }
+
   const row = (task: Task) => {
     const s = shown(task)
     return (
       <div key={task.id} className="time-row">
-        <button type="button" className="time-name" title={task.title} onClick={() => onOpen(task.id)}>
+        <button type="button" className={task.parent_id ? 'time-name child' : 'time-name'} title={task.title} onClick={() => onOpen(task.id)}>
           <small>TH-{task.id}</small><span>{task.title}</span>
         </button>
         <div className="time-track" style={{ width: total * width }}
@@ -132,7 +139,7 @@ export default function Timeline({ tasks, lanes, canEdit, onOpen, onChange }: Pr
             return (
               <div key={group.id ?? 'sem'}>
                 {group.name && <div className="time-group"><strong>{group.name} <span>{inGroup.length}</span></strong></div>}
-                {inGroup.map(row)}
+                {nested(inGroup).map(row)}
               </div>
             )
           })}

@@ -245,8 +245,8 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
         <div className="board-canvas">
           {error && <p className="auth-error" role="alert">{error}</p>}
           {!project && <p className="empty-state">Esta área ainda não tem projeto. Crie o primeiro.</p>}
-          {board && view === 'list' && <ListView tasks={visible} columns={board.columns} members={members} onOpen={setOpenId} />}
-          {board && view === 'month' && <MonthView tasks={visible} onOpen={setOpenId} />}
+          {board && view === 'list' && <ListView tasks={visible} all={board.tasks} columns={board.columns} members={members} onOpen={setOpenId} />}
+          {board && view === 'month' && <MonthView tasks={visible} doneColumn={board.columns.at(-1)?.id} onOpen={setOpenId} />}
           {board && view === 'timeline' && <Timeline tasks={visible} lanes={board.lanes} canEdit={allowed('tarefa.editar')} onOpen={setOpenId}
             onChange={(id, dates) => void change(id, dates)} />}
           {board && view === 'board' && (

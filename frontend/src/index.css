@@ -289,11 +289,11 @@ img.area-initial { object-fit: cover; }
 .lanes { overflow-x: auto; padding-bottom: 8px; }
 .lanes .board { overflow: visible; width: max-content; min-width: 100%; }
 .lane > summary { position: sticky; left: 0; width: max-content; }
-.lanes .lane .column { position: relative; min-height: 76px; }
-.cell-menu { position: absolute; top: 2px; right: 4px; z-index: 2; opacity: 0; }
+.lanes .lane .column { position: relative; min-height: 48px; }
+.cell-menu { position: absolute; bottom: -10px; right: 10px; z-index: 2; opacity: 0; }
+.cell-menu:focus-within { z-index: 5; }
+.cell-menu .item-menu > .add { padding: 0 6px; border-radius: var(--radius-sm); background: var(--color-surface); box-shadow: var(--shadow-md); }
 .column:hover .cell-menu, .cell-menu:focus-within { opacity: 1; }
-.lanes .lane .column:not(:has(.card)) .cell-menu { top: 8px; }
-.lanes .lane .column:has(.card) { padding-top: 30px; }
 @media (hover: none) { .cell-menu { opacity: 1; } }
 .filter-box { position: relative; }
 .filter-box > .btn { display: inline-flex; align-items: center; gap: 6px; height: 30px; }
@@ -429,3 +429,15 @@ button.time-name:hover { background: var(--color-surface-hover); }
 .card-labels:has(.card-parent) { padding-right: 28px; }
 .card-labels:has(.card-parent) .label { flex: 0 0 auto; max-width: 80px; }
 .board .card:has(.card-parent) strong { padding-right: 0; }
+.board-canvas .lanes .lane .column:not(:has(.card)) { background: rgb(255 255 255 / 10%); box-shadow: none; }
+.board-canvas .lanes { padding-bottom: 16px; }
+.card-parent > span:last-child { overflow: hidden; text-overflow: ellipsis; }
+.month-task.late { background: var(--color-danger); color: #fff; }
+.month-more { align-self: flex-start; padding: 0 4px; border: 0; background: transparent; color: var(--color-text-muted); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.month-more:hover { text-decoration: underline; }
+.view-panel:has(.list-view) { overflow: visible; }
+.list-view thead th { position: sticky; top: -14px; z-index: 2; background: var(--color-surface); }
+.list-parent { display: block; color: var(--color-text-muted); font-size: 11px; }
+.time-name.child { padding-left: 28px; }
+.search-bar-item .badge { flex: none; white-space: nowrap; }
+.board-canvas .lanes .column-cards { max-height: none; }

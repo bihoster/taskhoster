@@ -167,7 +167,7 @@ def fill_task(db, area, task, created, creator, team, column_index, columns):
     if random.random() < 0.6:
         task.description = (f"Objetivo: **{task.title.lower()}**.\n\n- levantar o que já existe\n- combinar o prazo com quem pediu\n"
                             "- registrar o resultado aqui")
-        log(later(created), creator, "tarefa_alterada", f"TH-{task.id}", area, task, 'mudou a descrição. Antes: ""')
+        log(later(created), creator, "tarefa_alterada", f"TH-{task.id}", area, task, 'adicionou a descrição')
     if random.random() < 0.45:
         for i, text in enumerate(random.sample(CHECKS, random.randint(2, 5))):
             done = task.done or i < random.randint(0, 3)

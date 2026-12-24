@@ -5,13 +5,13 @@ import { dueState } from './Card.tsx'
 import Icon from './Icon.tsx'
 import UserAvatar from './UserAvatar.tsx'
 
-type Props = { tasks: Task[]; columns: Column[]; members: User[]; onOpen: (id: number) => void }
+type Props = { tasks: Task[]; columns: Column[]; members: User[]; onOpen: (id: number) => void; all?: Task[] }
 
 const ORDER = { Alta: 0, Média: 1, Baixa: 2 }
 const HEADS = ['Número', 'Título', 'Situação', 'Responsável', 'Prazo', 'Prioridade'] as const
 
 /** As mesmas tarefas do quadro em linhas, ordenaveis por qualquer coluna. */
-export default function ListView({ tasks, columns, members, onOpen }: Props) {
+export default function ListView({ tasks, columns, members, onOpen, all = tasks }: Props) {
   const [sort, setSort] = useState<{ by: (typeof HEADS)[number]; up: boolean }>({ by: 'Número', up: true })
   const owner = (t: Task) => members.find((m) => m.id === t.assignee_id)?.name ?? ''
   const position = (t: Task) => columns.findIndex((c) => c.id === t.column_id)
@@ -51,7 +51,10 @@ export default function ListView({ tasks, columns, members, onOpen }: Props) {
             return (
               <tr key={t.id} onClick={() => onOpen(t.id)}>
                 <td>TH-{t.id}</td>
-                <td><button type="button" className="link-button">{t.title}</button></td>
+                <td>
+                  <button type="button" className="link-button">{t.title}</button>
+                  {t.parent_id && <small className="list-parent">Subtarefa de {all.find((p) => p.id === t.parent_id)?.title}</small>}
+                </td>
                 <td>{columns[position(t)]?.name}</td>
                 <td>{name && <span className="list-person"><UserAvatar name={name} />{name}</span>}</td>
                 <td>{t.due && <span className={`card-due ${dueState(t.due, done)[0]}`}>{day(t.due)}</span>}</td>

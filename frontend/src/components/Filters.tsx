@@ -34,11 +34,11 @@ export default function Filters({ filter, onChange, userId, members, labels }: P
   // O texto fica a vista; a conta e so do que esta escondido no painel
   const count = [filter.assignee, filter.due, filter.priority, filter.label].filter((v) => v !== null).length
 
-  const field = (name: string, value: string | number | null, pick: (value: string) => void, options: [string | number, string][]) => (
+  const field = (name: string, value: string | number | null, pick: (value: string) => void, options: [string | number, string][], all = 'Todos') => (
     <label className="filter-field">
       <span>{name}</span>
       <select className="input" value={value ?? ''} onChange={(e) => pick(e.target.value)}>
-        <option value="">Todos</option>
+        <option value="">{all}</option>
         {options.map(([id, text]) => <option key={id} value={id}>{text}</option>)}
       </select>
     </label>
@@ -60,8 +60,8 @@ export default function Filters({ filter, onChange, userId, members, labels }: P
             </label>
             {field('Responsável', filter.assignee, (v) => set({ assignee: v ? Number(v) : null }), members.map((m) => [m.id, m.name]))}
             {field('Prazo', filter.due, (v) => set({ due: v || null }), DUE.map(([value, text]) => [value, text]))}
-            {field('Prioridade', filter.priority, (v) => set({ priority: v || null }), ['Alta', 'Média', 'Baixa'].map((v) => [v, v]))}
-            {labels.length > 0 && field('Etiqueta', filter.label, (v) => set({ label: v ? Number(v) : null }), labels.map((l) => [l.id, l.name]))}
+            {field('Prioridade', filter.priority, (v) => set({ priority: v || null }), ['Alta', 'Média', 'Baixa'].map((v) => [v, v]), 'Todas')}
+            {labels.length > 0 && field('Etiqueta', filter.label, (v) => set({ label: v ? Number(v) : null }), labels.map((l) => [l.id, l.name]), 'Todas')}
           </div>
         )}
       </div>

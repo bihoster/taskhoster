@@ -44,7 +44,7 @@ export default function Card({ task, owner, done, labels, subtasks, blocked, par
       {/* Na subtarefa a faixa sobe e leva o nome da principal, sem mudar a altura do cartao */}
       {parent && (
         <span className="card-labels">
-          <span className="card-parent" title={`Subtarefa de TH-${task.parent_id} ${parent}`}><Icon name="subdirectory_arrow_right" size={14} />{parent}</span>
+          <span className="card-parent" title={`Subtarefa de TH-${task.parent_id} ${parent}`}><Icon name="subdirectory_arrow_right" size={14} /><span>{parent}</span></span>
           {chips}
         </span>
       )}

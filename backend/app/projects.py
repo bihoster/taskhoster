@@ -197,7 +197,7 @@ def _describe(db: Session, workspace: Workspace, task: Task, field: str, value) 
         return f'mudou o título de "{task.title}" para "{value}"'
     if field == "description":
         # O texto antigo fica no registro, para nada se perder
-        return f'mudou a descrição. Antes: "{task.description}"'
+        return f'mudou a descrição. Antes: "{task.description}"' if task.description else "adicionou a descrição"
     if field == "due":
         return f"mudou o prazo para {value.strftime('%d/%m/%Y')}" if value else "tirou o prazo"
     if field == "start":

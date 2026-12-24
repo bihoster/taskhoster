@@ -6,7 +6,9 @@ import Icon from './Icon.tsx'
 const WEEK = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
 
 /** As tarefas com prazo espalhadas pelo mes. */
-export default function MonthView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: number) => void }) {
+export default function MonthView({ tasks, doneColumn, onOpen }: { tasks: Task[]; doneColumn?: number; onOpen: (id: number) => void }) {
+  // Dia aberto para mostrar tudo
+  const [expanded, setExpanded] = useState('')
   const today = isoToday()
   const [shown, setShown] = useState(() => ({ year: Number(today.slice(0, 4)), month: Number(today.slice(5, 7)) - 1 }))
   // Contas em UTC para o dia nao mudar por causa do fuso da maquina
@@ -31,15 +33,24 @@ export default function MonthView({ tasks, onOpen }: { tasks: Task[]; onOpen: (i
         {WEEK.map((w) => <span key={w} className="month-week">{w}</span>)}
         {Array.from({ length }, (_, i) => {
           const date = new Date(Date.UTC(shown.year, shown.month, i + 1)).toISOString().slice(0, 10)
+          const all = tasks.filter((t) => t.due === date)
+          const list = expanded === date || all.length <= 4 ? all : all.slice(0, 3)
           return (
             <div key={date} className={date === today ? 'month-day today' : 'month-day'}
               style={i === 0 ? { gridColumnStart: first.getUTCDay() + 1 } : undefined} aria-label={day(date)} role="group">
               <small>{i + 1}</small>
-              {tasks.filter((t) => t.due === date).map((t) => (
-                <button key={t.id} type="button" className={t.done ? 'month-task done' : 'month-task'} title={t.title} onClick={() => onOpen(t.id)}>
-                  {t.title}
-                </button>
-              ))}
+              {list.map((t) => {
+                const done = !!t.done || t.column_id === doneColumn
+                return (
+                  <button key={t.id} type="button" className={done ? 'month-task done' : date < today ? 'month-task late' : 'month-task'}
+                    title={t.title} onClick={() => onOpen(t.id)}>
+                    {t.title}
+                  </button>
+                )
+              })}
+              {all.length > list.length && (
+                <button type="button" className="month-more" onClick={() => setExpanded(date)}>mais {all.length - list.length}</button>
+              )}
             </div>
           )
         })}

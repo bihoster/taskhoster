@@ -6,6 +6,8 @@ import PermissionsModal from '../components/PermissionsModal.tsx'
 import Icon from '../components/Icon.tsx'
 import Modal from '../components/Modal.tsx'
 import PageTitle from '../components/PageTitle.tsx'
+import TablePagination from '../components/TablePagination.tsx'
+import { clampPage, readStoredPageSize, storePageSize } from '../utils/pagination.ts'
 import UserAvatar from '../components/UserAvatar.tsx'
 import { useToast } from '../toast.ts'
 
@@ -17,6 +19,8 @@ export default function People({ me, access, onSaved }: { me: User; access: Acce
   const toast = useToast()
   const [people, setPeople] = useState<User[]>([])
   const [filter, setFilter] = useState('')
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(() => readStoredPageSize(10))
   const [adding, setAdding] = useState(false)
   const [error, setError] = useState('')
 
@@ -45,6 +49,8 @@ export default function People({ me, access, onSaved }: { me: User; access: Acce
   const term = filter.trim().toLowerCase()
   const shown = people.filter((p) => `${p.name} ${p.email}`.toLowerCase().includes(term))
 
+  const current = clampPage(page, shown.length, pageSize)
+
   return (
     <>
       <PageTitle icon="group" subtitle="Quem pode entrar no sistema e o que cada um pode fazer.">Gerenciar usuários</PageTitle>
@@ -59,7 +65,7 @@ export default function People({ me, access, onSaved }: { me: User; access: Acce
       <div className="settings-section">
         <div className="toolbar">
           <input className="input" placeholder="Filtrar por nome ou e-mail..." aria-label="Filtrar usuários"
-            value={filter} onChange={(e) => setFilter(e.target.value)} />
+            value={filter} onChange={(e) => { setFilter(e.target.value); setPage(1) }} />
           {manage && (
             <button className="btn btn-primary" onClick={() => { setError(''); setAdding(true) }}>
               <Icon name="person_add" size={18} />Novo usuário
@@ -70,7 +76,7 @@ export default function People({ me, access, onSaved }: { me: User; access: Acce
         <table className="table">
           <thead><tr><th>Nome</th><th>E-mail</th><th>Tipo</th><th>Situação</th><th /></tr></thead>
           <tbody>
-            {shown.map((p) => (
+            {shown.slice((current - 1) * pageSize, current * pageSize).map((p) => (
               <tr key={p.id}>
                 <td><div className="flex-row gap-sm"><UserAvatar name={p.name} />{p.name}</div></td>
                 <td>{p.email}</td>
@@ -91,6 +97,10 @@ export default function People({ me, access, onSaved }: { me: User; access: Acce
             ))}
           </tbody>
         </table>
+        {shown.length > 10 && (
+          <TablePagination total={shown.length} page={current} pageSize={pageSize} onPageChange={setPage}
+            onPageSizeChange={(size) => { setPageSize(size); storePageSize(size); setPage(1) }} />
+        )}
       </div>
       )}
       {permissionsOf && (
