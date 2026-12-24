@@ -98,6 +98,11 @@ class ProjectOut(BaseModel):
     name: str
 
 
+class ProjectListOut(ProjectOut):
+    # Sem contar as arquivadas
+    tasks: int = 0
+
+
 class ColumnOut(ProjectOut):
     pass
 

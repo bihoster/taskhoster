@@ -10,7 +10,7 @@ from app import access, security
 from app.db import get_db
 from app.models import Attachment, AuditLog, BoardColumn, ChecklistItem, Comment, Label, Lane, Membership, Project, Task, TaskLink, TaskLabel, User, Workspace
 from app.notifications import notify
-from app.schemas import BoardOut, ColumnMove, ColumnOut, HistoryOut, LaneOut, Named, NewTask, ProjectOut, TaskOut, TaskPatch
+from app.schemas import BoardOut, ColumnMove, ColumnOut, HistoryOut, LaneOut, Named, NewTask, ProjectListOut, ProjectOut, TaskOut, TaskPatch
 from app.workspaces import member_workspace
 
 router = APIRouter(prefix="/api/workspaces/{workspace_id}")
@@ -78,9 +78,13 @@ def _place(db: Session, task: Task, before_id: int | None) -> bool:
     return True
 
 
-@router.get("/projects", response_model=list[ProjectOut])
+@router.get("/projects", response_model=list[ProjectListOut])
 def list_projects(workspace: Workspace = Depends(member_workspace), db: Session = Depends(get_db)):
-    return db.scalars(select(Project).where(Project.workspace_id == workspace.id).order_by(Project.name)).all()
+    counts = dict(db.execute(select(Task.project_id, func.count()).join(Project, Project.id == Task.project_id)
+                             .where(Project.workspace_id == workspace.id, Task.archived.is_not(True))
+                             .group_by(Task.project_id)).all())
+    projects = db.scalars(select(Project).where(Project.workspace_id == workspace.id).order_by(Project.name))
+    return [ProjectListOut(id=p.id, name=p.name, tasks=counts.get(p.id, 0)) for p in projects]
 
 
 @router.post("/projects", response_model=ProjectOut, status_code=201)

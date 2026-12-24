@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { can } from '../access.ts'
 import { api, type Access, type Attachment, type CheckItem, type Column, type Comment, type Entry, type Label, type Lane, type Project, type Task, type TaskChange, type User, type Workspace } from '../api.ts'
 import Board, { type BoardItem } from '../components/Board.tsx'
@@ -11,10 +11,10 @@ import Timeline from '../components/Timeline.tsx'
 import Modal from '../components/Modal.tsx'
 import NameModal from '../components/NameModal.tsx'
 import NewMenu from '../components/NewMenu.tsx'
+import ProjectPicker from '../components/ProjectPicker.tsx'
+import ViewTabs from '../components/ViewTabs.tsx'
 import TaskPanel from '../components/TaskPanel.tsx'
 import { useToast } from '../toast.ts'
-
-const VIEWS = [['board', 'view_kanban', 'Quadro'], ['list', 'view_list', 'Lista'], ['month', 'calendar_month', 'Calendário'], ['timeline', 'view_timeline', 'Timeline']] as const
 
 type Data = { columns: Column[]; lanes: Lane[]; labels?: Label[]; tasks: Task[] }
 
@@ -75,6 +75,8 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
     api<User[]>(`${base}/members`).then(setMembers).catch(fail)
   }, [])
   useEffect(() => { if (project) loadBoard(project.id) }, [project?.id])
+  const live = board?.tasks.filter((t) => !t.archived).length
+  useEffect(() => { if (live !== undefined) loadProjects() }, [live])
   useEffect(() => {
     if (openId === null) return
     loadHistory(openId)
@@ -200,10 +202,10 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
 
   const visible = board ? filterTasks(board.tasks.filter((t) => !t.archived), filter, board.columns.at(-1)?.id) : []
 
-  function chooseView(value: string) {
+  const chooseView = useCallback((value: string) => {
     setView(value)
     localStorage.setItem('th_view', value)
-  }
+  }, [])
 
   if (!projects) return error ? <p className="auth-error" role="alert">{error}</p> : <div className="page-loading"><div className="page-loading-spinner" /></div>
 
@@ -212,19 +214,14 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
       <div className="board-screen">
         <div className="board-bar">
           <h1>{area.name}</h1>
-          <div className="board-projects">
-            {projects.map((p) => (
-              <button key={p.id} type="button" className={p.id === project?.id ? 'board-project active' : 'board-project'}
-                aria-current={p.id === project?.id ? 'page' : undefined}
-                onClick={() => { setProjectId(p.id); setOpenId(null); setFilter(NO_FILTER) }}>{p.name}</button>
-            ))}
-          </div>
-          <div className="board-projects board-views" role="group" aria-label="Visão">
-            {VIEWS.map(([key, icon, label]) => (
-              <button key={key} type="button" className={view === key ? 'board-project active' : 'board-project'} aria-pressed={view === key}
-                onClick={() => chooseView(key)}><Icon name={icon} size={16} />{label}</button>
-            ))}
-          </div>
+          {project && (
+            <>
+              <span className="board-slash" aria-hidden="true">/</span>
+              <ProjectPicker projects={projects} current={project}
+                onPick={(id) => { setProjectId(id); setOpenId(null); setFilter(NO_FILTER) }}
+                onNew={allowed('projeto.criar') ? () => setNaming('project') : undefined} />
+            </>
+          )}
           <div className="board-bar-end">
             {archived.length > 0 && (
               <button type="button" className="board-project" onClick={() => setShowArchived(true)}>
@@ -243,6 +240,7 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
                 ? [{ key: 'lane', label: 'Raia', icon: 'table_rows', onSelect: () => setNaming('lane') }] : []),
             ]} />
           </div>
+          {project && <ViewTabs view={view} onChange={chooseView} />}
         </div>
         <div className="board-canvas">
           {error && <p className="auth-error" role="alert">{error}</p>}

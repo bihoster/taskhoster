@@ -406,3 +406,21 @@ button.time-name:hover { background: var(--color-surface-hover); }
 .said .bubble { white-space: normal; }
 .said textarea { width: 100%; margin: 4px 0; }
 .edit-comment { font-size: 11px; }
+.board-bar { padding-bottom: 0; row-gap: 6px; }
+.board-slash { margin: 0 -8px; opacity: .5; }
+.project-picker { position: relative; }
+.project-trigger { display: inline-flex; align-items: center; gap: 4px; max-width: 320px; padding: 4px 6px 4px 8px; border: 0; border-radius: var(--radius-sm); background: transparent; color: #fff; font: inherit; font-size: 18px; font-weight: 700; cursor: pointer; }
+.project-trigger > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.project-trigger:hover, .project-trigger[aria-expanded="true"] { background: rgb(255 255 255 / 16%); }
+.project-panel { position: absolute; top: calc(100% + 4px); left: 0; z-index: 30; width: 300px; padding: 8px; background: var(--color-surface); color: var(--color-text); border: 1px solid var(--color-border); border-radius: var(--radius-md); box-shadow: var(--shadow-lg); }
+.project-panel .input { width: 100%; margin: 0 0 6px; font-size: 13px; }
+.project-panel ul { max-height: 320px; overflow-y: auto; list-style: none; margin: 0; padding: 0; }
+.project-panel li button { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; width: 100%; padding: 7px 8px; border: 0; border-radius: var(--radius-sm); background: transparent; color: inherit; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.project-panel li button:hover { background: var(--color-surface-hover); }
+.project-panel li button[aria-current] { background: var(--color-surface-hover); font-weight: 700; }
+.project-panel small { flex: none; color: var(--color-text-muted); font-weight: 400; }
+.view-tabs { position: relative; display: flex; flex-basis: 100%; gap: 4px; overflow-x: auto; }
+.view-tabs button { display: inline-flex; flex: none; align-items: center; gap: 6px; padding: 8px 10px 10px; border: 0; background: transparent; color: rgb(255 255 255 / 72%); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; transition: color .15s; }
+.view-tabs button:hover, .view-tabs button[aria-pressed="true"] { color: #fff; }
+.view-line { position: absolute; bottom: 0; height: 3px; border-radius: 3px 3px 0 0; background: #fff; transition: left .2s ease, width .2s ease; }
+@media (prefers-reduced-motion: reduce) { .view-line { transition: none; } }
