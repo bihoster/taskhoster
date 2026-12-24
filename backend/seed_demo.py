@@ -79,6 +79,23 @@ AREAS = [
     }.items()}),
 ]
 
+# Um projeto so, com uma raia por frente: as mesmas pessoas trabalham em todas
+FRONTS = {
+    "BI": ["Criar o painel de Vendas", "Painel Financeiro não atualiza", "Meta por região no painel de Vendas",
+           "Página de detalhe do Atendimento", "Revisar acessos do painel de Pessoas", "Mapa por cidade em Operações"],
+    "Engenharia de dados": ["Carga diária das vendas", "Preparar a base para o modelo", "Aviso quando a carga falhar",
+                            "Nova fonte do sistema de chamados", "Reduzir o tempo da carga", "Limpar tabelas antigas"],
+    "Analytics": ["Entender a queda nas vendas", "Comparativo com o ano passado", "Lista de clientes inativos",
+                  "Conferir número da apresentação", "Análise de cancelamentos", "Base para a pesquisa"],
+    "IA": ["Definir o que o modelo vai prever", "Testar o primeiro modelo", "Assistente para dúvidas internas",
+           "Classificar chamados automaticamente", "Medir a qualidade das respostas", "Documentar os riscos"],
+}
+PANELS = [("Vendas", "#0b6bcb"), ("Financeiro", "#2e7d32"), ("Atendimento", "#0f7b6c"), ("Operações", "#b45309"),
+          ("Pessoas", "#ad1457"), ("Urgente", "#c0392b")]
+AREAS.append(("Dados", "Um projeto só, com uma raia por frente", "database", "#0f7b6c", 6, {
+    # raias, tarefas, etiquetas próprias e dependências extras (quem espera, quem vem antes)
+    "Dados": (list(FRONTS), [title for row in zip(*FRONTS.values()) for title in row], PANELS, [(0, 1)])}))
+
 SUBTASKS = ["Levantar informações", "Fazer a primeira versão", "Revisar com a equipe", "Ajustar o que voltar", "Aprovar e publicar"]
 CHECKS = ["Alinhar o objetivo", "Separar os materiais", "Pedir aprovação", "Testar antes de entregar", "Avisar quem pediu"]
 COMMENTS = ["@{} consegue olhar isso hoje?", "Fiz a primeira parte, falta revisar.", "Ficou **ótimo**, pode seguir.",
@@ -193,19 +210,19 @@ def seed(db, areas) -> str | None:
             log(moment(random.randint(60, 89)), lead, "pessoa_incluida_na_area", person.email, area)
         db.add_all(Grant(subject_type="user", subject_id=lead.id, workspace_id=area.id, key=key)
                    for key in ("area.configurar", "area.participantes", "auditoria.reverter"))
-        for project_name, (lane_names, titles) in projects.items():
-            make_project(db, area, project_name, lane_names, titles, team, lead, admins)
+        for project_name, (lane_names, titles, *extra) in projects.items():
+            make_project(db, area, project_name, lane_names, titles, team, lead, admins, *extra)
     return password
 
 
-def make_project(db, area, name, lane_names, titles, team, lead, admins):
+def make_project(db, area, name, lane_names, titles, team, lead, admins, own_labels=None, links=()):
     project = Project(workspace_id=area.id, name=name, created_at=moment(random.randint(50, 58)))
     db.add(project)
     db.flush()
     log(project.created_at, lead, "projeto_criado", name, area)
     columns = [BoardColumn(project_id=project.id, name=c, position=i) for i, c in enumerate(DEFAULT_COLUMNS)]
     lanes = [Lane(project_id=project.id, name=n, position=i) for i, n in enumerate(lane_names)]
-    labels = [Label(project_id=project.id, name=n, color=c) for n, c in LABELS]
+    labels = [Label(project_id=project.id, name=n, color=c) for n, c in own_labels or LABELS]
     db.add_all(columns + lanes + labels)
     db.flush()
     position = db.scalar(select(Task.position).order_by(Task.position.desc()).limit(1)) or 0
@@ -225,7 +242,10 @@ def make_project(db, area, name, lane_names, titles, team, lead, admins):
         if admins and number == 4:
             task.due, task.start = TODAY - timedelta(days=2), TODAY - timedelta(days=9)
         task.kind = "Bug" if any(w in title for w in ("não", "fecha", "duas vezes")) else "História" if number % 5 == 0 else "Tarefa"
-        for label in random.sample(labels, random.choice([0, 0, 1, 1, 2])):
+        # Com etiquetas próprias, a etiqueta é a que aparece no título
+        chosen = ([x for x in labels if x.name in title] if own_labels
+                  else random.sample(labels, random.choice([0, 0, 1, 1, 2])))
+        for label in chosen:
             db.add(TaskLabel(task_id=task.id, label_id=label.id))
         tasks.append(task)
 
@@ -242,8 +262,8 @@ def make_project(db, area, name, lane_names, titles, team, lead, admins):
                 f'adicionou a subtarefa TH-{child.id} "{title}"')
 
     # Uma tarefa depende da anterior
-    for i in (2, 5):
-        task, other = tasks[i], tasks[i - 2]
+    for i, j in [(2, 0), (5, 3), *links]:
+        task, other = tasks[i], tasks[j]
         db.add(TaskLink(task_id=task.id, other_id=other.id))
         log(later(task.created_at), lead, "tarefa_alterada", f"TH-{task.id}", area, task,
             f'adicionou a dependência de TH-{other.id} "{other.title}"')
