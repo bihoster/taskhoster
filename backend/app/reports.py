@@ -9,12 +9,12 @@ import json
 from datetime import date, datetime, timedelta, timezone
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import access, security
+from app import access, security, xlsx
 from app.appearance import zone_of
 from app.db import get_db
 from app.models import BoardColumn, Membership, Project, SavedFilter, Task, User, Workspace
@@ -242,3 +242,51 @@ def delete_filter(filter_id: int, user: User = Depends(security.current_user), d
     security.audit(db, user, "filtro_excluido", saved.name)
     db.delete(saved)
     db.commit()
+
+
+STATUS = {"done": "Entregue", "done_late": "Entregue com atraso", "late": "Atrasada", "soon": "Vence em 7 dias",
+          "later": "No prazo", "no_due": "Sem prazo"}
+
+
+@router.get("/export")
+def export(date_from: date | None = None, date_to: date | None = None,
+           workspace_id: list[int] = Query(default=[]), project_id: list[int] = Query(default=[]),
+           person_id: list[int] = Query(default=[]),
+           user: User = Depends(security.current_user), db: Session = Depends(get_db)):
+    """A mesma consulta da tela em planilha; so sai o que a pessoa ja pode ver."""
+    found = report(date_from=date_from, date_to=date_to, workspace_id=workspace_id, project_id=project_id,
+                   person_id=person_id, user=user, db=db)
+    totals, options = found["summary"], found["options"]
+
+    def chosen(kind: str, ids: list[int]) -> str:
+        return ", ".join(o["name"] for o in options[kind] if o["id"] in ids) if ids else ("Todos" if kind == "projects" else "Todas")
+
+    def percent(on_time: int, late: int) -> str:
+        return f"{round(on_time / (on_time + late) * 100)}%" if on_time + late else "-"
+
+    period = f"{date_from:%d/%m/%Y}" if date_from else "in\u00edcio"
+    period += f" a {date_to or found['today']:%d/%m/%Y}"
+    content = xlsx.workbook([
+        ("Resumo", [
+            ["Item", "Valor"],
+            ["Gerado em", found["today"]], ["Gerado por", user.name], ["Per\u00edodo", period],
+            ["\u00c1reas", chosen("areas", workspace_id)], ["Projetos", chosen("projects", project_id)],
+            ["Pessoas", chosen("people", person_id)],
+            ["Entregues", totals["delivered"]], ["Entregues com atraso", totals["delivered_late"]],
+            ["Entregues no prazo", percent(totals["on_time"], totals["delivered_late"])],
+            ["Criadas", totals["created"]], ["Abertas hoje", totals["open"]], ["Atrasadas hoje", totals["late"]],
+        ]),
+        ("Projetos", [["Projeto", "\u00c1rea", "Tarefas", "Conclu\u00eddas", "Abertas", "Atrasadas", "Entregues no per\u00edodo"]]
+            + [[p["name"], p["area"], p["total"], p["done"], p["open"], p["late"], p["delivered"]] for p in found["projects"]]),
+        ("Pessoas", [["Pessoa", "Abertas", "Atrasadas", "Entregues", "Com atraso", "No prazo"]]
+            + [[p["name"], p["open"], p["late"], p["delivered"], p["delivered_late"], percent(p["on_time"], p["delivered_late"])]
+               for p in found["people"]]),
+        ("Tarefas", [["N\u00famero", "Tarefa", "\u00c1rea", "Projeto", "Coluna", "Respons\u00e1vel", "Prioridade", "Situa\u00e7\u00e3o",
+                      "Prazo", "Entregue em"]]
+            + [[f"TH-{t['task_id']}", t["title"], t["area"], t["project"], t["column"], t["assignee"], t["priority"],
+                STATUS[t["status"]], t["due"], t["done_day"]] for t in found["tasks"]]),
+    ])
+    security.audit(db, user, "relatorio_exportado", f"{period}, {len(found['tasks'])} tarefas")
+    db.commit()
+    return Response(content, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f'attachment; filename="relatorio-{found["today"]}.xlsx"'})

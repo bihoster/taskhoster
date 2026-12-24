@@ -33,6 +33,16 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 const percent = (part: number, whole: number) => (whole ? `${Math.round((part / whole) * 100)}%` : '-')
 const short = (iso: string) => day(iso).slice(0, 5)
 
+// Os filtros escolhidos, do jeito que o servidor espera
+function search(filters: Filters) {
+  const query = new URLSearchParams()
+  for (const [key, value] of Object.entries(periodRange(filters.period, undefined, filters))) if (value) query.set(key, value)
+  filters.areas.forEach((id) => query.append('workspace_id', id))
+  filters.projects.forEach((id) => query.append('project_id', id))
+  filters.people.forEach((id) => query.append('person_id', id))
+  return query.toString()
+}
+
 // Os filtros sobrevivem a ida ate o quadro para ver uma tarefa
 function saved(): Filters {
   try {
@@ -93,14 +103,9 @@ export default function Reports({ onOpen }: { onOpen: (task: ReportTask) => void
 
   useEffect(() => {
     sessionStorage.setItem(KEY, JSON.stringify(filters))
-    const query = new URLSearchParams(periodRange(filters.period, undefined, filters) as Record<string, string>)
-    for (const [key, value] of Array.from(query)) if (!value) query.delete(key)
-    filters.areas.forEach((id) => query.append('workspace_id', id))
-    filters.projects.forEach((id) => query.append('project_id', id))
-    filters.people.forEach((id) => query.append('person_id', id))
     // A resposta de um filtro que ja mudou e descartada
     let current = true
-    api<Report>(`/reports?${query}`)
+    api<Report>(`/reports?${search(filters)}`)
       .then((found) => { if (current) { setReport(found); setError('') } })
       .catch((e: Error) => { if (current) setError(e.message) })
     return () => { current = false }
@@ -161,7 +166,10 @@ export default function Reports({ onOpen }: { onOpen: (task: ReportTask) => void
           <MultiSelect label="Pessoas" selected={filters.people} onChange={(people) => set({ people })}
             options={report?.options.people.map((p) => ({ value: String(p.id), label: p.name })) ?? []} />
         </div>
-        {dirty && <button type="button" className="btn btn-ghost" onClick={() => { set(START); setFocus('') }}>Limpar filtros</button>}
+        <div className="report-actions">
+          {dirty && <button type="button" className="btn btn-ghost" onClick={() => { set(START); setFocus('') }}>Limpar filtros</button>}
+          <a className="btn btn-ghost" href={`/api/reports/export?${search(filters)}`} download><Icon name="download" size={16} />Exportar para Excel</a>
+        </div>
       </div>
 
       {error && <p className="auth-error" role="alert">{error}</p>}

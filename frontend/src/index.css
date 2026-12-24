@@ -582,3 +582,5 @@ fieldset.plain:disabled textarea.title:hover { border-color: transparent; }
 .saved-item { padding: 7px 12px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
 .saved-item:hover { border-color: var(--color-primary-text); }
 .saved-item[aria-pressed="true"] { border-color: var(--color-primary-text); color: var(--color-primary-text); font-weight: 700; box-shadow: 0 0 0 1px var(--color-primary-text); }
+.report-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+.report-actions .btn { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }

@@ -1,4 +1,7 @@
+import io
+import zipfile
 from datetime import date, timedelta
+from xml.etree import ElementTree
 
 from tests.conftest import ADMIN
 from tests.test_auth import BRUNO
@@ -121,3 +124,27 @@ def test_filtro_salvo_e_so_de_quem_salvou(admin):
     assert admin.get("/api/reports/filters").json() == []
     actions = [row["action"] for row in admin.get("/api/audit/search").json()["items"]]
     assert actions.count("filtro_salvo") == 2 and "filtro_excluido" in actions
+
+
+def test_exporta_planilha_so_com_o_que_a_pessoa_ve(admin):
+    base, project, columns = make_project(admin)
+    title = '=HYPERLINK("x") <b> & fim'
+    task = admin.post(f"{base}/projects/{project}/tasks", json={"title": title, "column_id": columns[0]}).json()["id"]
+    admin.patch(f"{base}/tasks/{task}", json={"due": "2020-03-01"})
+
+    def sheets():
+        response = admin.get("/api/reports/export?date_from=2020-01-01")
+        assert response.status_code == 200 and ".xlsx" in response.headers["content-disposition"]
+        book = zipfile.ZipFile(io.BytesIO(response.content))
+        for name in book.namelist():
+            ElementTree.fromstring(book.read(name))  # todo arquivo de dentro e XML valido
+        return [book.read(f"xl/worksheets/sheet{n}.xml").decode() for n in range(1, 5)]
+
+    tasks = sheets()[3]
+    assert "&lt;b&gt; &amp; fim" in tasks and "<f>" not in tasks
+    assert f'<v>{(date(2020, 3, 1) - date(1899, 12, 30)).days}</v>' in tasks
+
+    admin.post("/api/users", json=BRUNO)
+    admin.post("/api/auth/logout")
+    admin.post("/api/auth/login", json={"email": BRUNO["email"], "password": BRUNO["password"]})
+    assert "HYPERLINK" not in "".join(sheets())
