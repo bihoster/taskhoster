@@ -250,7 +250,7 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
           {board && view === 'timeline' && <Timeline tasks={visible} lanes={board.lanes} canEdit={allowed('tarefa.editar')} onOpen={setOpenId}
             onChange={(id, dates) => void change(id, dates)} />}
           {board && view === 'board' && (
-            <Board canManage={allowed('projeto.criar')} onRename={setRenaming} onDelete={setRemoving} canAdd={allowed('tarefa.criar')} canMove={allowed('tarefa.editar')} columns={board.columns} lanes={board.lanes} tasks={visible} labels={board.labels ?? []} onDone={setDone} onChange={(id, patch) => void change(id, patch)} members={members} onOpen={setOpenId}
+            <Board canManage={allowed('projeto.criar')} onRename={setRenaming} onDelete={setRemoving} canAdd={allowed('tarefa.criar')} canMove={allowed('tarefa.editar')} columns={board.columns} lanes={board.lanes} tasks={visible} all={board.tasks} labels={board.labels ?? []} onDone={setDone} onChange={(id, patch) => void change(id, patch)} members={members} onOpen={setOpenId}
               onMove={moveTask} onMoveColumn={moveColumn}
               onAdd={startTask} />
           )}

@@ -23,6 +23,8 @@ type Props = {
   labels: Label[]
   subtasks?: [number, number]
   blocked?: boolean
+  /** Nome da tarefa principal, so nas subtarefas */
+  parent?: string
   draggable: boolean
   onOpen: () => void
   onDragStart: (event: DragEvent<HTMLButtonElement>) => void
@@ -30,16 +32,24 @@ type Props = {
   onDragOver: (event: DragEvent<HTMLButtonElement>) => void
 }
 
-export default function Card({ task, owner, done, labels, subtasks, blocked, draggable, onOpen, onDragStart, onDragEnd, onDragOver }: Props) {
+export default function Card({ task, owner, done, labels, subtasks, blocked, parent, draggable, onOpen, onDragStart, onDragEnd, onDragOver }: Props) {
   const [icon, level] = PRIORITY[task.priority]
   const due = task.due ? dueState(task.due, done) : null
   const tags = labels.filter((l) => task.label_ids?.includes(l.id))
   const kind = task.kind && task.kind !== 'Tarefa' ? KIND[task.kind] : null
+  const chips = tags.map((l) => <span key={l.id} className="label" title={l.name} style={{ background: l.color }}>{l.name}</span>)
   return (
     <button type="button" className="card" draggable={draggable} onClick={onOpen}
       onDragStart={onDragStart} onDragEnd={onDragEnd} onDragOver={onDragOver}>
+      {/* Na subtarefa a faixa sobe e leva o nome da principal, sem mudar a altura do cartao */}
+      {parent && (
+        <span className="card-labels">
+          <span className="card-parent" title={`Subtarefa de TH-${task.parent_id} ${parent}`}><Icon name="subdirectory_arrow_right" size={14} />{parent}</span>
+          {chips}
+        </span>
+      )}
       <strong title={task.title}>{task.title}</strong>
-      <span className="card-labels">{tags.map((l) => <span key={l.id} className="label" title={l.name} style={{ background: l.color }}>{l.name}</span>)}</span>
+      {!parent && <span className="card-labels">{chips}</span>}
       <span className="card-badges">
         {blocked && <span className="card-due late" title="Esperando outra tarefa"><Icon name="block" size={14} />Bloqueada</span>}
         {!!subtasks?.[1] && <span title="Subtarefas"><Icon name="account_tree" size={14} />{subtasks[0]}/{subtasks[1]}</span>}

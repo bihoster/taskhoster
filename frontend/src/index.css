@@ -424,3 +424,8 @@ button.time-name:hover { background: var(--color-surface-hover); }
 .view-tabs button:hover, .view-tabs button[aria-pressed="true"] { color: #fff; }
 .view-line { position: absolute; bottom: 0; height: 3px; border-radius: 3px 3px 0 0; background: #fff; transition: left .2s ease, width .2s ease; }
 @media (prefers-reduced-motion: reduce) { .view-line { transition: none; } }
+.card-parent { display: flex; flex: 1; align-items: center; gap: 3px; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--color-text-muted); font-size: 11px; font-weight: 600; }
+.card-parent .material-symbols-outlined { flex: none; }
+.card-labels:has(.card-parent) { padding-right: 28px; }
+.card-labels:has(.card-parent) .label { flex: 0 0 auto; max-width: 80px; }
+.board .card:has(.card-parent) strong { padding-right: 0; }

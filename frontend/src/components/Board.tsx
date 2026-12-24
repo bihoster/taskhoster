@@ -19,6 +19,8 @@ type Props = {
   labels: Label[]
   onDone: (id: number, done: boolean) => void
   onChange: (id: number, change: TaskChange) => void
+  /** Todas as tarefas do projeto, sem o filtro */
+  all: Task[]
   members: User[]
   onOpen: (id: number) => void
   onMove: (id: number, columnId: number, laneId: number | null, beforeId: number | null) => void
@@ -30,7 +32,7 @@ type Props = {
 const CARD = 'application/x-th-card'
 const COLUMN = 'application/x-th-column'
 
-export default function Board({ canManage, onRename, onDelete, canAdd, canMove, columns, lanes, tasks, labels, onDone, onChange, members, onOpen, onMove, onMoveColumn, onAdd }: Props) {
+export default function Board({ canManage, onRename, onDelete, canAdd, canMove, columns, lanes, tasks, labels, onDone, onChange, all, members, onOpen, onMove, onMoveColumn, onAdd }: Props) {
   const [dragging, setDragging] = useState<number | null>(null)
   // Onde o cartao vai cair: a celula e o cartao que fica logo depois
   const [drop, setDrop] = useState<{ cell: string; before: number | null } | null>(null)
@@ -39,10 +41,10 @@ export default function Board({ canManage, onRename, onDelete, canAdd, canMove, 
   const finished = (t: Task) => !!t.done || t.column_id === lastColumn
   // Feitas e total de subtarefas
   const subtasks = (id: number): [number, number] => {
-    const children = tasks.filter((t) => t.parent_id === id)
+    const children = all.filter((t) => t.parent_id === id && !t.archived)
     return [children.filter(finished).length, children.length]
   }
-  const blocked = (task: Task) => !finished(task) && tasks.some((t) => task.depends?.includes(t.id) && !finished(t))
+  const blocked = (task: Task) => !finished(task) && all.some((t) => task.depends?.includes(t.id) && !finished(t))
 
   const stop = () => { setDragging(null); setDrop(null) }
 
@@ -123,6 +125,7 @@ export default function Board({ canManage, onRename, onDelete, canAdd, canMove, 
                   <div className={dragging === t.id ? 'card-wrap card-dragging' : 'card-wrap'}>
                     <Card task={t} owner={members.find((m) => m.id === t.assignee_id)} done={done || !!t.done} labels={labels} draggable={canMove}
                       onOpen={() => onOpen(t.id)} subtasks={subtasks(t.id)} blocked={blocked(t)}
+                      parent={t.parent_id ? all.find((p) => p.id === t.parent_id)?.title : undefined}
                       onDragStart={(e) => { e.dataTransfer.setData(CARD, String(t.id)); e.dataTransfer.effectAllowed = 'move'; setDragging(t.id) }}
                       onDragEnd={stop}
                       onDragOver={(e) => overCard(e, cell, inColumn, index)} />
