@@ -5,11 +5,16 @@ import Board, { type BoardItem } from '../components/Board.tsx'
 import ConfirmDialog from '../components/ConfirmDialog.tsx'
 import Filters, { filterTasks, NO_FILTER } from '../components/Filters.tsx'
 import Icon from '../components/Icon.tsx'
+import ListView from '../components/ListView.tsx'
+import MonthView from '../components/MonthView.tsx'
+import Timeline from '../components/Timeline.tsx'
 import Modal from '../components/Modal.tsx'
 import NameModal from '../components/NameModal.tsx'
 import NewMenu from '../components/NewMenu.tsx'
 import TaskPanel from '../components/TaskPanel.tsx'
 import { useToast } from '../toast.ts'
+
+const VIEWS = [['board', 'view_kanban', 'Quadro'], ['list', 'view_list', 'Lista'], ['month', 'calendar_month', 'Calendário'], ['timeline', 'view_timeline', 'Timeline']] as const
 
 type Data = { columns: Column[]; lanes: Lane[]; labels?: Label[]; tasks: Task[] }
 
@@ -30,6 +35,8 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
   const [checklist, setChecklist] = useState<{ taskId: number; items: CheckItem[] }>()
   const [showArchived, setShowArchived] = useState(false)
   const [filter, setFilter] = useState(NO_FILTER)
+  // A visao escolhida fica guardada neste navegador
+  const [view, setView] = useState(() => localStorage.getItem('th_view') ?? 'board')
   const toast = useToast()
   const [naming, setNaming] = useState<'task' | 'project' | 'column' | 'lane'>()
   const [cell, setCell] = useState<{ columnId: number; laneId: number | null }>()
@@ -191,6 +198,13 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
     lane: { title: 'Nova raia', label: 'Nome', save: createLane },
   }
 
+  const visible = board ? filterTasks(board.tasks.filter((t) => !t.archived), filter, board.columns.at(-1)?.id) : []
+
+  function chooseView(value: string) {
+    setView(value)
+    localStorage.setItem('th_view', value)
+  }
+
   if (!projects) return error ? <p className="auth-error" role="alert">{error}</p> : <div className="page-loading"><div className="page-loading-spinner" /></div>
 
   return (
@@ -203,6 +217,12 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
               <button key={p.id} type="button" className={p.id === project?.id ? 'board-project active' : 'board-project'}
                 aria-current={p.id === project?.id ? 'page' : undefined}
                 onClick={() => { setProjectId(p.id); setOpenId(null); setFilter(NO_FILTER) }}>{p.name}</button>
+            ))}
+          </div>
+          <div className="board-projects board-views" role="group" aria-label="Visão">
+            {VIEWS.map(([key, icon, label]) => (
+              <button key={key} type="button" className={view === key ? 'board-project active' : 'board-project'} aria-pressed={view === key}
+                onClick={() => chooseView(key)}><Icon name={icon} size={16} />{label}</button>
             ))}
           </div>
           <div className="board-bar-end">
@@ -227,8 +247,12 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
         <div className="board-canvas">
           {error && <p className="auth-error" role="alert">{error}</p>}
           {!project && <p className="empty-state">Esta área ainda não tem projeto. Crie o primeiro.</p>}
-          {board && (
-            <Board canManage={allowed('projeto.criar')} onRename={setRenaming} onDelete={setRemoving} canAdd={allowed('tarefa.criar')} canMove={allowed('tarefa.editar')} columns={board.columns} lanes={board.lanes} tasks={filterTasks(board.tasks.filter((t) => !t.archived), filter, board.columns.at(-1)?.id)} labels={board.labels ?? []} onDone={setDone} members={members} onOpen={setOpenId}
+          {board && view === 'list' && <ListView tasks={visible} columns={board.columns} members={members} onOpen={setOpenId} />}
+          {board && view === 'month' && <MonthView tasks={visible} onOpen={setOpenId} />}
+          {board && view === 'timeline' && <Timeline tasks={visible} lanes={board.lanes} canEdit={allowed('tarefa.editar')} onOpen={setOpenId}
+            onChange={(id, dates) => void change(id, dates)} />}
+          {board && view === 'board' && (
+            <Board canManage={allowed('projeto.criar')} onRename={setRenaming} onDelete={setRemoving} canAdd={allowed('tarefa.criar')} canMove={allowed('tarefa.editar')} columns={board.columns} lanes={board.lanes} tasks={visible} labels={board.labels ?? []} onDone={setDone} members={members} onOpen={setOpenId}
               onMove={moveTask} onMoveColumn={moveColumn}
               onAdd={startTask} />
           )}

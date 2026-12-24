@@ -157,7 +157,7 @@ def copy_task(task_id: int, workspace: Workspace = Depends(member_workspace),
     task = _task(db, workspace, task_id)
     cell = _cell(db, task.project_id, task.column_id, task.lane_id)
     after = cell[cell.index(task) + 1:]
-    fields = ("project_id", "column_id", "lane_id", "description", "assignee_id", "due", "priority", "kind", "cover", "requester")
+    fields = ("project_id", "column_id", "lane_id", "description", "assignee_id", "due", "priority", "kind", "cover", "requester", "start")
     copy = Task(title=f"{task.title[:191]} (cópia)", position=_next_position(db, task.project_id),
                 **{name: getattr(task, name) for name in fields})
     db.add(copy)

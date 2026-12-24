@@ -52,6 +52,12 @@ export default function TaskProps({ task, columns, lanes, members, onChange, can
       {(close) => <Calendar value={task.due} onPick={(date) => { close(); if (date !== task.due) onChange({ due: date }) }} />}
     </Chip>
   )
+  const start = (
+    <Chip label="Início" value={task.start ? day(task.start) : 'Vazio'} text={task.start ? undefined : invite('Definir')} empty={!task.start}
+      icon={task.start ? <Icon name="event" size={16} /> : plus}>
+      {(close) => <Calendar value={task.start ?? null} clearText="Tirar início" onPick={(date) => { close(); if (date !== (task.start ?? null)) onChange({ start: date }) }} />}
+    </Chip>
+  )
   const lane = (
     <ChipMenu label="Raia" value={task.lane_id} onChange={(lane_id) => onChange({ lane_id })} empty={!hasLane} text={hasLane ? undefined : invite('Definir')}
       icon={hasLane ? undefined : plus}
@@ -83,6 +89,7 @@ export default function TaskProps({ task, columns, lanes, members, onChange, can
         <div>
           {row('Responsável', assignee)}
           {row('Solicitante', requester)}
+          {row('Início', start)}
           {row('Prazo', due)}
           {row('Etiquetas', (
             <button type="button" className={chosen.length ? 'chip labels' : 'chip empty'} aria-expanded={labeling}

@@ -7,7 +7,7 @@ const iso = (year: number, month: number, date: number) => new Date(Date.UTC(yea
 const SHORTCUTS: [string, number][] = [['Hoje', 0], ['Amanhã', 1], ['Em uma semana', 7]]
 
 /** Atalhos e o mes a vista para escolher o prazo. */
-export default function Calendar({ value, onPick }: { value: string | null; onPick: (date: string | null) => void }) {
+export default function Calendar({ value, onPick, clearText = 'Tirar prazo' }: { value: string | null; onPick: (date: string | null) => void; clearText?: string }) {
   const today = isoToday()
   const [year, month] = (value ?? today).split('-').map(Number)
   const [shown, setShown] = useState({ year, month: month - 1 })
@@ -45,7 +45,7 @@ export default function Calendar({ value, onPick }: { value: string | null; onPi
       </div>
       {value && (
         <button type="button" className="chip-option" onClick={() => onPick(null)}>
-          <Icon name="event_busy" size={16} /><span>Tirar prazo</span>
+          <Icon name="event_busy" size={16} /><span>{clearText}</span>
         </button>
       )}
     </div>

@@ -58,3 +58,15 @@ def test_solicitante_e_data_de_criacao(admin):
     assert admin.patch(url, json={"requester": ""}).json()["requester"] is None
     history = [entry["what"] for entry in admin.get(f"{url}/history").json()]
     assert history[-2:] == ["definiu Cliente Exemplo como solicitante", "tirou o solicitante"]
+
+
+def test_data_de_inicio(admin):
+    base = f"/api/workspaces/{admin.post('/api/workspaces', json={'name': 'Linha'}).json()['id']}"
+    project = admin.post(f"{base}/projects", json={"name": "Site"}).json()["id"]
+    column = admin.get(f"{base}/projects/{project}/board").json()["columns"][0]["id"]
+    task = admin.post(f"{base}/projects/{project}/tasks", json={"column_id": column, "title": "A"}).json()["id"]
+    url = f"{base}/tasks/{task}"
+    assert admin.patch(url, json={"start": "2027-01-05"}).json()["start"] == "2027-01-05"
+    assert admin.post(f"{url}/copy").json()["start"] == "2027-01-05"
+    assert admin.patch(url, json={"start": None}).json()["start"] is None
+    assert admin.get(f"{url}/history").json()[-1]["what"] == "tirou a data de início"

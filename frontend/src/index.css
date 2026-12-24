@@ -335,3 +335,45 @@ img.area-initial { object-fit: cover; }
 .board-canvas .lane > summary, .board-canvas .lane > summary span, .board-canvas .lane > summary > .item-menu > .add { color: #fff; }
 .board-canvas .board-heads { position: sticky; top: -14px; z-index: 3; }
 .board-canvas .empty-state { color: #fff; }
+.view-panel { padding: 8px 12px 14px; overflow-x: auto; border-radius: 12px; background: var(--color-surface); box-shadow: 0 1px 2px rgb(0 0 0 / 22%); }
+.list-view { width: 100%; border-collapse: collapse; font-size: 13px; }
+.list-view th, .list-view td { padding: 8px 10px; border-bottom: 1px solid var(--color-border); text-align: left; vertical-align: middle; }
+.list-view th button { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: transparent; color: var(--color-text-muted); font: inherit; font-weight: 700; cursor: pointer; }
+.list-view tbody tr { cursor: pointer; }
+.list-view tbody tr:hover { background: var(--color-surface-hover); }
+.list-person { display: inline-flex; align-items: center; gap: 6px; }
+.view-empty { padding: 16px 10px; }
+.month-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.month-head h2 { margin: 0; min-width: 190px; text-align: center; font-size: 16px; }
+.month-head h2::first-letter { text-transform: uppercase; }
+.month-grid { display: grid; grid-template-columns: repeat(7, minmax(96px, 1fr)); gap: 4px; }
+.month-week { padding: 2px 6px; font-size: 12px; font-weight: 700; color: var(--color-text-muted); }
+.month-day { display: flex; flex-direction: column; gap: 3px; min-width: 0; min-height: 92px; padding: 5px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
+.month-day.today { border-color: var(--color-accent); box-shadow: inset 0 0 0 1px var(--color-accent); }
+.month-day > small { color: var(--color-text-muted); font-weight: 700; }
+.month-task { display: block; overflow: hidden; padding: 3px 6px; border: 0; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--color-accent) 18%, transparent); color: inherit; font: inherit; font-size: 12px; text-align: left; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.month-task.done { text-decoration: line-through; opacity: 0.6; }
+.time-tools { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+.time-tools .muted { margin-left: 8px; font-size: 12px; }
+.time-scroll { overflow-x: auto; border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
+.time-grid { width: max-content; min-width: 100%; }
+.time-row { display: flex; min-height: 36px; border-bottom: 1px solid var(--color-border); }
+.time-name { position: sticky; left: 0; z-index: 2; display: flex; flex: none; align-items: center; gap: 8px; width: 240px; overflow: hidden; padding: 0 10px; border: 0; border-right: 1px solid var(--color-border); background: var(--color-surface); color: inherit; font: inherit; font-size: 13px; text-align: left; white-space: nowrap; text-overflow: ellipsis; }
+button.time-name { cursor: pointer; }
+button.time-name:hover { background: var(--color-surface-hover); }
+.time-name small { color: var(--color-text-muted); }
+.time-track { position: relative; flex: none; }
+.time-row:not(.time-header) .time-track::after { content: ''; position: absolute; top: 0; bottom: 0; left: var(--today); width: 2px; background: var(--color-accent); pointer-events: none; }
+.time-header .time-name { font-weight: 700; color: var(--color-text-muted); }
+.time-header .time-track span { position: absolute; top: 9px; padding-left: 4px; border-left: 1px solid var(--color-border); font-size: 11px; font-weight: 700; color: var(--color-text-muted); white-space: nowrap; }
+.time-group { position: sticky; left: 0; padding: 6px 10px; font-size: 12px; font-weight: 700; background: var(--color-surface-hover); }
+.time-group span { color: var(--color-text-muted); }
+.time-bar { position: absolute; top: 7px; height: 22px; border-radius: 4px; background: var(--color-secondary); touch-action: none; }
+.time-bar.late { background: var(--color-danger); }
+.time-bar.done { background: var(--color-done); }
+.time-body { width: 100%; height: 100%; padding: 0; border: 0; border-radius: 4px; background: transparent; cursor: grab; }
+.time-edge { position: absolute; top: 0; bottom: 0; width: 7px; cursor: ew-resize; }
+.time-edge.start { left: 0; }
+.time-edge.end { right: 0; }
+.list-view .link-button { color: inherit; text-decoration: none; font-weight: 600; text-align: left; }
+.time-header .time-name { z-index: 3; }

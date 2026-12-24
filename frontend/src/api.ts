@@ -45,6 +45,7 @@ export type Task = {
   files?: number
   kind?: Kind
   requester?: string | null
+  start?: string | null
   created_at?: string
   done?: boolean
   archived?: boolean

@@ -122,6 +122,7 @@ class TaskPatch(BaseModel):
     column_id: int | None = None
     lane_id: int | None = None
     assignee_id: int | None = None
+    start: date | None = None
     due: date | None = None
     priority: Literal["Alta", "Média", "Baixa"] | None = None
     kind: Literal["Tarefa", "Bug", "História"] | None = None
@@ -163,6 +164,7 @@ class TaskOut(BaseModel):
     check_done: int = 0
     check_total: int = 0
     requester: str | None = None
+    start: date | None = None
     created_at: datetime
 
     # O banco guarda em UTC sem marcar o fuso

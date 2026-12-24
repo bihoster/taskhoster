@@ -49,7 +49,7 @@ def revert(db: Session, actor: User, log_id: int) -> str:
         if (now_value.isoformat() if isinstance(now_value, date) else now_value) != undo["after"]:
             raise HTTPException(409, CHANGED)
         before = undo["before"]
-        if field == "due" and before:
+        if field in ("due", "start") and before:
             before = date.fromisoformat(before)
         if field == "column_id":
             column = db.get(BoardColumn, before)

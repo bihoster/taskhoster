@@ -136,6 +136,8 @@ class Task(Base):
     archived: Mapped[bool] = mapped_column(default=False)
     description: Mapped[str] = mapped_column(Text, default="")
     assignee_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    # Quando o trabalho comeca, para a linha do tempo
+    start: Mapped[date | None]
     due: Mapped[date | None]
     priority: Mapped[str] = mapped_column(String(10), default="Média")
     # Quem pediu a tarefa; texto livre porque pode ser alguem sem conta

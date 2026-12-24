@@ -192,6 +192,8 @@ def _describe(db: Session, workspace: Workspace, task: Task, field: str, value) 
         return f'mudou a descrição. Antes: "{task.description}"'
     if field == "due":
         return f"mudou o prazo para {value.strftime('%d/%m/%Y')}" if value else "tirou o prazo"
+    if field == "start":
+        return f"mudou o início para {value.strftime('%d/%m/%Y')}" if value else "tirou a data de início"
     if field == "kind":
         return f"mudou o tipo de {task.kind} para {value}"
     if field == "cover":
@@ -213,7 +215,7 @@ def change_task(task_id: int, data: TaskPatch, workspace: Workspace = Depends(me
     place = (task.column_id, task.lane_id)
     for field in data.model_fields_set - {"before_id"}:
         value = getattr(data, field)
-        if value is None and field not in ("assignee_id", "due", "lane_id", "cover", "requester"):
+        if value is None and field not in ("assignee_id", "due", "lane_id", "cover", "requester", "start"):
             continue
         if value == getattr(task, field):
             continue
