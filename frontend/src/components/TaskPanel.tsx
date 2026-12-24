@@ -37,6 +37,7 @@ type Props = {
 export default function TaskPanel({ canEdit, canComment, canAttach, canManage, fresh, task, columns, lanes, members, history, files, filesUrl, onClose, onChange, onUpload, comments, onComment, labels, projectId, checklist, act, onCopy }: Props) {
   const pressed = useRef(false)
   const [labeling, setLabeling] = useState(false)
+  const [describing, setDescribing] = useState(false)
   const [dropping, setDropping] = useState(false)
   const attachable = canAttach && !task.archived
 
@@ -126,12 +127,19 @@ export default function TaskPanel({ canEdit, canComment, canAttach, canManage, f
                 createdBy={history.find((h) => h.what.startsWith('criou a tarefa'))?.who} />
             </fieldset>
             <Labels task={task} labels={labels} projectId={projectId} canManage={canManage} act={act} picking={labeling} onPicking={setLabeling} />
-            <fieldset className="plain" disabled={!canEdit}>
-              <h3><Icon name="subject" size={18} />Descrição</h3>
-              <textarea className="input" aria-label="Descrição" rows={4} maxLength={10000} placeholder="Adicione uma descrição"
-                key={`d${task.description}`} defaultValue={task.description}
-                onBlur={(e) => e.target.value !== task.description && onChange({ description: e.target.value })} />
-            </fieldset>
+            {task.description || describing ? (
+              <fieldset className="plain" disabled={!canEdit}>
+                <h3><Icon name="subject" size={18} />Descrição</h3>
+                <textarea className="input" aria-label="Descrição" rows={4} maxLength={10000} placeholder="Adicione uma descrição"
+                  autoFocus={describing && !task.description} key={`d${task.description}`} defaultValue={task.description}
+                  onBlur={(e) => {
+                    if (e.target.value !== task.description) onChange({ description: e.target.value })
+                    else if (!e.target.value) setDescribing(false)
+                  }} />
+              </fieldset>
+            ) : canEdit && (
+              <button type="button" className="add add-section" onClick={() => setDescribing(true)}><Icon name="subject" size={18} />Adicionar descrição</button>
+            )}
             <Checklist taskId={task.id} items={checklist} canEdit={canEdit} act={act} />
             <section>
               <h3><Icon name="attach_file" size={18} />Anexos</h3>

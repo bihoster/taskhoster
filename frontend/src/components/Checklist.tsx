@@ -6,6 +6,7 @@ type Props = { taskId: number; items: CheckItem[]; canEdit: boolean; act: Act }
 
 export default function Checklist({ taskId, items, canEdit, act }: Props) {
   const [text, setText] = useState('')
+  const [started, setStarted] = useState(false)
   // O que acabou de ser clicado aparece marcado antes da resposta do servidor
   const [pending, setPending] = useState<Record<number, boolean>>({})
   const base = `/tasks/${taskId}/checklist`
@@ -30,6 +31,13 @@ export default function Checklist({ taskId, items, canEdit, act }: Props) {
     // O campo limpa na hora para dar para digitar o proximo; se falhar, o texto volta
     setText('')
     if (!(await act(base, 'POST', { text: value }))) setText((current) => current || value)
+  }
+
+  // Sem item nenhum, fica so uma linha ate a pessoa pedir
+  if (!items.length && !started) {
+    return canEdit ? (
+      <button type="button" className="add add-section" onClick={() => setStarted(true)}><Icon name="checklist" size={18} />Adicionar checklist</button>
+    ) : null
   }
 
   return (
@@ -58,7 +66,7 @@ export default function Checklist({ taskId, items, canEdit, act }: Props) {
       </ul>
       {canEdit && (
         <form onSubmit={add}>
-          <input className="input" aria-label="Novo item do checklist" placeholder="Adicionar item e Enter" maxLength={200}
+          <input className="input" autoFocus={started} aria-label="Novo item do checklist" placeholder="Adicionar item e Enter" maxLength={200}
             value={text} onChange={(e) => setText(e.target.value)} />
         </form>
       )}

@@ -302,3 +302,7 @@ img.area-initial { object-fit: cover; }
 .filter-field .input { width: 100%; margin: 0; font-size: 13px; font-weight: 400; color: var(--color-text); }
 .filter-check { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
 .filter-field select.input { height: 34px; padding: 0 8px; }
+.add-section { display: flex; align-items: center; gap: 8px; margin-top: 14px; padding: 6px 0; font-size: 14px; }
+.more-changes summary { cursor: pointer; font-size: 12px; color: var(--color-text-muted); }
+.more-changes ul { margin: 6px 0 0; padding-left: 14px; }
+.more-changes li { display: list-item; margin-bottom: 4px; }

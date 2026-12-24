@@ -65,11 +65,19 @@ export default function Comments({ comments, history, members, onSend, canSend }
   }
 
   // O registro "comentou" repetiria o proprio comentario
-  const feed = [
+  const items = [
     ...comments.map((c) => ({ key: `c${c.id}`, at: c.at, who: c.who, body: c.body as string | null, what: '' })),
     ...(showHistory ? history.filter((h) => h.what !== 'comentou') : [])
       .map((h, i) => ({ key: `h${i}-${h.at}`, at: h.at, who: h.who, body: null, what: h.what })),
   ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+  // Mudancas seguidas da mesma pessoa, em poucos minutos, viram um grupo que abre ao clicar
+  const feed: (typeof items)[] = []
+  for (const item of items) {
+    const group = feed.at(-1)
+    const last = group?.at(-1)
+    if (last && item.body === null && last.body === null && item.who === last.who && Date.parse(last.at) - Date.parse(item.at) < 10 * 60000) group!.push(item)
+    else feed.push([item])
+  }
 
   return (
     <>
@@ -107,11 +115,19 @@ export default function Comments({ comments, history, members, onSend, canSend }
       )}
       {feed.length === 0 && <p className="muted">Nada por aqui ainda.</p>}
       <ul className="feed">
-        {feed.map((item) => (
+        {feed.map(([item, ...more]) => (
           <li key={item.key}>
             <UserAvatar name={item.who} />
             {item.body === null ? (
-              <span><strong>{item.who}</strong> {item.what}<small>{moment(item.at)}</small></span>
+              <span>
+                <strong>{item.who}</strong> {item.what}<small>{moment(item.at)}</small>
+                {more.length > 0 && (
+                  <details className="more-changes">
+                    <summary>{more.length === 1 ? 'mais 1 mudança' : `mais ${more.length} mudanças`}</summary>
+                    <ul>{more.map((m) => <li key={m.key}>{m.what}<small>{moment(m.at)}</small></li>)}</ul>
+                  </details>
+                )}
+              </span>
             ) : (
               <span><strong>{item.who}</strong><small>{moment(item.at)}</small><span className="bubble">{highlight(item.body, members)}</span></span>
             )}
