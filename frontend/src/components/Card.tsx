@@ -21,6 +21,8 @@ type Props = {
   owner?: User
   done: boolean
   labels: Label[]
+  subtasks?: [number, number]
+  blocked?: boolean
   draggable: boolean
   onOpen: () => void
   onDragStart: (event: DragEvent<HTMLButtonElement>) => void
@@ -28,7 +30,7 @@ type Props = {
   onDragOver: (event: DragEvent<HTMLButtonElement>) => void
 }
 
-export default function Card({ task, owner, done, labels, draggable, onOpen, onDragStart, onDragEnd, onDragOver }: Props) {
+export default function Card({ task, owner, done, labels, subtasks, blocked, draggable, onOpen, onDragStart, onDragEnd, onDragOver }: Props) {
   const [icon, level] = PRIORITY[task.priority]
   const due = task.due ? dueState(task.due, done) : null
   const tags = labels.filter((l) => task.label_ids?.includes(l.id))
@@ -39,6 +41,8 @@ export default function Card({ task, owner, done, labels, draggable, onOpen, onD
       <strong title={task.title}>{task.title}</strong>
       <span className="card-labels">{tags.map((l) => <span key={l.id} className="label" title={l.name} style={{ background: l.color }}>{l.name}</span>)}</span>
       <span className="card-badges">
+        {blocked && <span className="card-due late" title="Esperando outra tarefa"><Icon name="block" size={14} />Bloqueada</span>}
+        {!!subtasks?.[1] && <span title="Subtarefas"><Icon name="account_tree" size={14} />{subtasks[0]}/{subtasks[1]}</span>}
         {due && (
           <span className={`card-due ${due[0]}`} title={`${due[1]}: ${day(task.due!)}`}>
             <Icon name={due[0] === 'done' ? 'check_circle' : 'schedule'} size={14} />{day(task.due!).slice(0, 5)}

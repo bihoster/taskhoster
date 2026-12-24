@@ -165,6 +165,8 @@ class TaskOut(BaseModel):
     check_total: int = 0
     requester: str | None = None
     start: date | None = None
+    parent_id: int | None = None
+    depends: list[int] = []
     created_at: datetime
 
     # O banco guarda em UTC sem marcar o fuso
@@ -172,6 +174,10 @@ class TaskOut(BaseModel):
     @classmethod
     def utc(cls, value: datetime) -> datetime:
         return value.replace(tzinfo=timezone.utc)
+
+
+class NewSubtask(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
 
 
 class ColumnMove(BaseModel):

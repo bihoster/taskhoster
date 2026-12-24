@@ -5,6 +5,7 @@ import Checklist from './Checklist.tsx'
 import Comments from './Comments.tsx'
 import Icon from './Icon.tsx'
 import Labels from './Labels.tsx'
+import Relations from './Relations.tsx'
 import TaskProps from './TaskProps.tsx'
 
 type Props = {
@@ -32,9 +33,12 @@ type Props = {
   checklist: CheckItem[]
   act: Act
   onCopy?: () => void
+  tasks: Task[]
+  canCreate: boolean
+  onOpen: (id: number) => void
 }
 
-export default function TaskPanel({ canEdit, canComment, canAttach, canManage, fresh, task, columns, lanes, members, history, files, filesUrl, onClose, onChange, onUpload, comments, onComment, labels, projectId, checklist, act, onCopy }: Props) {
+export default function TaskPanel({ canEdit, canComment, canAttach, canManage, fresh, task, columns, lanes, members, history, files, filesUrl, onClose, onChange, onUpload, comments, onComment, labels, projectId, checklist, act, onCopy, tasks, canCreate, onOpen }: Props) {
   const pressed = useRef(false)
   const [labeling, setLabeling] = useState(false)
   const [describing, setDescribing] = useState(false)
@@ -89,7 +93,10 @@ export default function TaskPanel({ canEdit, canComment, canAttach, canManage, f
         }}>
         {dropping && <div className="drop-hint"><Icon name="upload_file" size={28} />Solte para anexar</div>}
         <header>
-          <small>TH-{task.id} em {columns.find((c) => c.id === task.column_id)?.name}</small>
+          <small>
+            {task.parent_id && <button type="button" className="link-button parent-link" onClick={() => onOpen(task.parent_id!)}>TH-{task.parent_id} /</button>}
+            TH-{task.id} em {columns.find((c) => c.id === task.column_id)?.name}
+          </small>
           <div className="panel-tools">
             {onCopy && <button type="button" className="btn btn-ghost btn-sm" onClick={onCopy}><Icon name="content_copy" size={16} />Duplicar</button>}
             {canEdit && !task.archived && (
@@ -140,6 +147,7 @@ export default function TaskPanel({ canEdit, canComment, canAttach, canManage, f
             ) : canEdit && (
               <button type="button" className="add add-section" onClick={() => setDescribing(true)}><Icon name="subject" size={18} />Adicionar descrição</button>
             )}
+            <Relations task={task} tasks={tasks} columns={columns} canEdit={canEdit} canCreate={canCreate} act={act} onOpen={onOpen} />
             <Checklist taskId={task.id} items={checklist} canEdit={canEdit} act={act} />
             <section>
               <h3><Icon name="attach_file" size={18} />Anexos</h3>

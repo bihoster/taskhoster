@@ -46,6 +46,8 @@ export type Task = {
   kind?: Kind
   requester?: string | null
   start?: string | null
+  parent_id?: number | null
+  depends?: number[]
   created_at?: string
   done?: boolean
   archived?: boolean

@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app import access, security
 from app.db import get_db
-from app.models import Attachment, AuditLog, BoardColumn, ChecklistItem, Comment, Label, Lane, Membership, Project, Task, TaskLabel, User, Workspace
+from app.models import Attachment, AuditLog, BoardColumn, ChecklistItem, Comment, Label, Lane, Membership, Project, Task, TaskLink, TaskLabel, User, Workspace
 from app.notifications import notify
 from app.schemas import BoardOut, ColumnMove, ColumnOut, HistoryOut, LaneOut, Named, NewTask, ProjectOut, TaskOut, TaskPatch
 from app.workspaces import member_workspace
@@ -115,8 +115,12 @@ def board(project_id: int, workspace: Workspace = Depends(member_workspace), db:
     checks = {task_id: (done or 0, total) for task_id, done, total in db.execute(
         select(ChecklistItem.task_id, func.sum(ChecklistItem.done), func.count()).join(Task, Task.id == ChecklistItem.task_id)
         .where(Task.project_id == project.id, ChecklistItem.removed.is_(False)).group_by(ChecklistItem.task_id))}
+    waits: dict[int, list[int]] = {}
+    for link in db.scalars(select(TaskLink).join(Task, Task.id == TaskLink.task_id)
+                           .where(Task.project_id == project.id).order_by(TaskLink.other_id)):
+        waits.setdefault(link.task_id, []).append(link.other_id)
     cards = [TaskOut.model_validate(t).model_copy(update={
-        "comments": counts[Comment].get(t.id, 0), "files": counts[Attachment].get(t.id, 0), "label_ids": tagged.get(t.id, []),
+        "comments": counts[Comment].get(t.id, 0), "files": counts[Attachment].get(t.id, 0), "label_ids": tagged.get(t.id, []), "depends": waits.get(t.id, []),
         "check_done": checks.get(t.id, (0, 0))[0], "check_total": checks.get(t.id, (0, 0))[1]}) for t in tasks]
     return {"columns": columns, "lanes": lanes, "labels": labels, "tasks": cards}
 

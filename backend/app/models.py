@@ -136,6 +136,8 @@ class Task(Base):
     archived: Mapped[bool] = mapped_column(default=False)
     description: Mapped[str] = mapped_column(Text, default="")
     assignee_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    # Preenchido so nas subtarefas
+    parent_id: Mapped[int | None] = mapped_column(ForeignKey("tasks.id"))
     # Quando o trabalho comeca, para a linha do tempo
     start: Mapped[date | None]
     due: Mapped[date | None]
@@ -143,6 +145,15 @@ class Task(Base):
     # Quem pediu a tarefa; texto livre porque pode ser alguem sem conta
     requester: Mapped[str | None] = mapped_column(String(80))
     created_at: Mapped[datetime] = mapped_column(default=now)
+
+
+class TaskLink(Base):
+    """`task_id` so pode andar depois que `other_id` terminar."""
+
+    __tablename__ = "task_links"
+
+    task_id: Mapped[int] = mapped_column(ForeignKey("tasks.id"), primary_key=True)
+    other_id: Mapped[int] = mapped_column(ForeignKey("tasks.id"), primary_key=True)
 
 
 class Label(Base):

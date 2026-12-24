@@ -1,8 +1,9 @@
 import { useState, type DragEvent } from 'react'
-import type { Column, Label, Lane, Task, User } from '../api.ts'
+import type { Column, Label, Lane, Task, TaskChange, User } from '../api.ts'
 import Card from './Card.tsx'
 import Icon from './Icon.tsx'
 import ItemMenu from './ItemMenu.tsx'
+import QuickEdit from './QuickEdit.tsx'
 
 export type BoardItem = { kind: 'column' | 'lane'; id: number; name: string }
 
@@ -17,6 +18,7 @@ type Props = {
   tasks: Task[]
   labels: Label[]
   onDone: (id: number, done: boolean) => void
+  onChange: (id: number, change: TaskChange) => void
   members: User[]
   onOpen: (id: number) => void
   onMove: (id: number, columnId: number, laneId: number | null, beforeId: number | null) => void
@@ -28,10 +30,19 @@ type Props = {
 const CARD = 'application/x-th-card'
 const COLUMN = 'application/x-th-column'
 
-export default function Board({ canManage, onRename, onDelete, canAdd, canMove, columns, lanes, tasks, labels, onDone, members, onOpen, onMove, onMoveColumn, onAdd }: Props) {
+export default function Board({ canManage, onRename, onDelete, canAdd, canMove, columns, lanes, tasks, labels, onDone, onChange, members, onOpen, onMove, onMoveColumn, onAdd }: Props) {
   const [dragging, setDragging] = useState<number | null>(null)
   // Onde o cartao vai cair: a celula e o cartao que fica logo depois
   const [drop, setDrop] = useState<{ cell: string; before: number | null } | null>(null)
+
+  const lastColumn = columns.at(-1)?.id
+  const finished = (t: Task) => !!t.done || t.column_id === lastColumn
+  // Feitas e total de subtarefas
+  const subtasks = (id: number): [number, number] => {
+    const children = tasks.filter((t) => t.parent_id === id)
+    return [children.filter(finished).length, children.length]
+  }
+  const blocked = (task: Task) => !finished(task) && tasks.some((t) => task.depends?.includes(t.id) && !finished(t))
 
   const stop = () => { setDragging(null); setDrop(null) }
 
@@ -111,10 +122,11 @@ export default function Board({ canManage, onRename, onDelete, canAdd, canMove, 
                   {marker?.before === t.id && <div className="drop-line" />}
                   <div className={dragging === t.id ? 'card-wrap card-dragging' : 'card-wrap'}>
                     <Card task={t} owner={members.find((m) => m.id === t.assignee_id)} done={done || !!t.done} labels={labels} draggable={canMove}
-                      onOpen={() => onOpen(t.id)}
+                      onOpen={() => onOpen(t.id)} subtasks={subtasks(t.id)} blocked={blocked(t)}
                       onDragStart={(e) => { e.dataTransfer.setData(CARD, String(t.id)); e.dataTransfer.effectAllowed = 'move'; setDragging(t.id) }}
                       onDragEnd={stop}
                       onDragOver={(e) => overCard(e, cell, inColumn, index)} />
+                    {canMove && <QuickEdit task={t} members={members} onChange={(change) => onChange(t.id, change)} />}
                     {canMove && (
                       <button type="button" className={t.done ? 'card-check on' : 'card-check'} aria-pressed={!!t.done}
                         aria-label={`${t.done ? 'Reabrir' : 'Concluir'} ${t.title}`} title={t.done ? 'Reabrir' : 'Concluir'}
