@@ -111,6 +111,9 @@ export default function TaskPanel({ canEdit, canComment, canAttach, canManage, f
             {canEdit && <button type="button" className="btn btn-secondary btn-sm" onClick={() => onChange({ archived: false })}>Restaurar</button>}
           </div>
         )}
+        {!canEdit && !canComment && (
+          <p className="panel-readonly" role="status"><Icon name="visibility" size={16} />Somente leitura: você pode ver esta tarefa, mas não alterar.</p>
+        )}
         <div className="task-columns">
           <div className="task-main">
             <fieldset className="plain" disabled={!canEdit}>
@@ -137,7 +140,7 @@ export default function TaskPanel({ canEdit, canComment, canAttach, canManage, f
             <Description value={task.description} canEdit={canEdit} onSave={(description) => onChange({ description })} />
             <Relations task={task} tasks={tasks} columns={columns} canEdit={canEdit} canCreate={canCreate} act={act} onOpen={onOpen} />
             <Checklist taskId={task.id} items={checklist} canEdit={canEdit} act={act} />
-            <section>
+            {(canAttach || files.length > 0) && <section>
               <h3><Icon name="attach_file" size={18} />Anexos</h3>
               <Attachments files={files} url={filesUrl} />
               {canAttach && (<>
@@ -152,7 +155,7 @@ export default function TaskPanel({ canEdit, canComment, canAttach, canManage, f
                 </label>
                 <p className="hint">Arraste para cá ou cole com Ctrl+V. Até 10 MB. Um anexo enviado não pode ser removido.</p>
               </>)}
-            </section>
+            </section>}
           </div>
           <div className="task-side">
             <Comments comments={comments} history={history} members={members} onSend={onComment} canSend={canComment}
