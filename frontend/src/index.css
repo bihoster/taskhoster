@@ -306,3 +306,32 @@ img.area-initial { object-fit: cover; }
 .more-changes summary { cursor: pointer; font-size: 12px; color: var(--color-text-muted); }
 .more-changes ul { margin: 6px 0 0; padding-left: 14px; }
 .more-changes li { display: list-item; margin-bottom: 4px; }
+
+/* Quadro aberto no estilo do Trello: fundo colorido, barra do quadro e listas compactas */
+.main-content:has(.board-screen) { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+.settings-page:has(.board-screen) { display: flex; flex: 1; flex-direction: column; width: 100%; max-width: none; min-height: 0; margin: 0; }
+.board-screen { display: flex; flex: 1; flex-direction: column; min-height: 0; background: linear-gradient(135deg, color-mix(in srgb, var(--color-primary) 85%, #000), color-mix(in srgb, var(--color-primary) 55%, var(--color-accent))); }
+.board-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 10px 16px; background: rgb(0 0 0 / 26%); color: #fff; }
+.board-bar h1 { margin: 0; font-size: 18px; font-weight: 700; color: #fff; }
+.board-projects, .board-bar-end { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.board-bar-end { margin-left: auto; }
+.board-project { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 0; border-radius: var(--radius-sm); background: rgb(255 255 255 / 14%); color: #fff; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.board-project:hover { background: rgb(255 255 255 / 26%); }
+.board-project.active { background: #fff; color: #1d2125; }
+.board-bar .filters { margin: 0; }
+.board-bar .filters > .input { height: 32px; background: rgb(255 255 255 / 14%); border-color: transparent; color: #fff; }
+.board-bar .filters > .input::placeholder { color: rgb(255 255 255 / 75%); }
+.board-bar .filters > .add { color: #fff; }
+.board-bar .filter-box > .btn, .board-bar-end > :not(.filters) > .btn { height: 32px; border-color: transparent; background: rgb(255 255 255 / 14%); color: #fff; }
+.board-bar .filter-box > .btn:hover, .board-bar-end > :not(.filters) > .btn:hover { background: rgb(255 255 255 / 26%); }
+.board-bar .filter-panel { left: auto; right: 0; color: var(--color-text); }
+.board-canvas { flex: 1; min-height: 0; overflow: auto; padding: 14px 16px; }
+.board-canvas .board, .board-canvas .lanes { overflow: visible; width: max-content; min-width: 100%; }
+.board-canvas .column { gap: 6px; border-radius: 12px; background: var(--color-bg); box-shadow: 0 1px 1px rgb(0 0 0 / 20%); }
+.board-canvas .column-head h2 { font-size: 14px; }
+.board-canvas > .board > .column > .column-cards { max-height: calc(100vh - 230px); }
+.board-canvas .board .card { border-color: transparent; border-radius: 8px; box-shadow: 0 1px 2px rgb(0 0 0 / 22%); }
+.board-canvas .board .card:hover { border-color: var(--color-accent); box-shadow: 0 1px 2px rgb(0 0 0 / 22%); }
+.board-canvas .lane > summary, .board-canvas .lane > summary span, .board-canvas .lane > summary > .item-menu > .add { color: #fff; }
+.board-canvas .board-heads { position: sticky; top: -14px; z-index: 3; }
+.board-canvas .empty-state { color: #fff; }

@@ -8,7 +8,6 @@ import Icon from '../components/Icon.tsx'
 import Modal from '../components/Modal.tsx'
 import NameModal from '../components/NameModal.tsx'
 import NewMenu from '../components/NewMenu.tsx'
-import PageTitle from '../components/PageTitle.tsx'
 import TaskPanel from '../components/TaskPanel.tsx'
 import { useToast } from '../toast.ts'
 
@@ -196,31 +195,45 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
 
   return (
     <>
-      <PageTitle icon="view_kanban" subtitle="Projetos e tarefas desta área de trabalho.">{area.name}</PageTitle>
-      <div className="board-toolbar">
-        <div className="settings-tabs">
-          {projects.map((p) => (
-            <button key={p.id} className={p.id === project?.id ? 'settings-tab settings-tab-active' : 'settings-tab'}
-              onClick={() => { setProjectId(p.id); setOpenId(null); setFilter(NO_FILTER) }}>{p.name}</button>
-          ))}
+      <div className="board-screen">
+        <div className="board-bar">
+          <h1>{area.name}</h1>
+          <div className="board-projects">
+            {projects.map((p) => (
+              <button key={p.id} type="button" className={p.id === project?.id ? 'board-project active' : 'board-project'}
+                aria-current={p.id === project?.id ? 'page' : undefined}
+                onClick={() => { setProjectId(p.id); setOpenId(null); setFilter(NO_FILTER) }}>{p.name}</button>
+            ))}
+          </div>
+          <div className="board-bar-end">
+            {archived.length > 0 && (
+              <button type="button" className="board-project" onClick={() => setShowArchived(true)}>
+                <Icon name="inventory_2" size={16} />Arquivadas ({archived.length})
+              </button>
+            )}
+            {board && <Filters filter={filter} onChange={setFilter} userId={userId} members={members} labels={board.labels ?? []} />}
+            <NewMenu options={[
+              ...(board?.columns.length && allowed('tarefa.criar')
+                ? [{ key: 'task', label: 'Tarefa', icon: 'add_task', onSelect: () => startTask(board.columns[0].id, null) }] : []),
+              ...(allowed('projeto.criar')
+                ? [{ key: 'project', label: 'Projeto', icon: 'create_new_folder', onSelect: () => setNaming('project') }] : []),
+              ...(project && allowed('projeto.criar')
+                ? [{ key: 'column', label: 'Coluna', icon: 'view_column', onSelect: () => setNaming('column') }] : []),
+              ...(project && allowed('projeto.criar')
+                ? [{ key: 'lane', label: 'Raia', icon: 'table_rows', onSelect: () => setNaming('lane') }] : []),
+            ]} />
+          </div>
         </div>
-        <NewMenu options={[
-          ...(board?.columns.length && allowed('tarefa.criar')
-            ? [{ key: 'task', label: 'Tarefa', icon: 'add_task', onSelect: () => startTask(board.columns[0].id, null) }] : []),
-          ...(allowed('projeto.criar')
-            ? [{ key: 'project', label: 'Projeto', icon: 'create_new_folder', onSelect: () => setNaming('project') }] : []),
-          ...(project && allowed('projeto.criar')
-            ? [{ key: 'column', label: 'Coluna', icon: 'view_column', onSelect: () => setNaming('column') }] : []),
-          ...(project && allowed('projeto.criar')
-            ? [{ key: 'lane', label: 'Raia', icon: 'table_rows', onSelect: () => setNaming('lane') }] : []),
-        ]} />
+        <div className="board-canvas">
+          {error && <p className="auth-error" role="alert">{error}</p>}
+          {!project && <p className="empty-state">Esta área ainda não tem projeto. Crie o primeiro.</p>}
+          {board && (
+            <Board canManage={allowed('projeto.criar')} onRename={setRenaming} onDelete={setRemoving} canAdd={allowed('tarefa.criar')} canMove={allowed('tarefa.editar')} columns={board.columns} lanes={board.lanes} tasks={filterTasks(board.tasks.filter((t) => !t.archived), filter, board.columns.at(-1)?.id)} labels={board.labels ?? []} onDone={setDone} members={members} onOpen={setOpenId}
+              onMove={moveTask} onMoveColumn={moveColumn}
+              onAdd={startTask} />
+          )}
+        </div>
       </div>
-      {error && <p className="auth-error" role="alert">{error}</p>}
-      {archived.length > 0 && (
-        <button type="button" className="add archived-link" onClick={() => setShowArchived(true)}>
-          <Icon name="inventory_2" size={16} />Arquivadas ({archived.length})
-        </button>
-      )}
       {showArchived && (
         <Modal title="Tarefas arquivadas" onClose={() => setShowArchived(false)}>
           <ul className="archived-list">
@@ -235,13 +248,6 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
           </ul>
           {archived.length === 0 && <p className="muted">Nenhuma tarefa arquivada.</p>}
         </Modal>
-      )}
-      {board && <Filters filter={filter} onChange={setFilter} userId={userId} members={members} labels={board.labels ?? []} />}
-      {!project && <p className="empty-state">Esta área ainda não tem projeto. Crie o primeiro.</p>}
-      {board && (
-        <Board canManage={allowed('projeto.criar')} onRename={setRenaming} onDelete={setRemoving} canAdd={allowed('tarefa.criar')} canMove={allowed('tarefa.editar')} columns={board.columns} lanes={board.lanes} tasks={filterTasks(board.tasks.filter((t) => !t.archived), filter, board.columns.at(-1)?.id)} labels={board.labels ?? []} onDone={setDone} members={members} onOpen={setOpenId}
-          onMove={moveTask} onMoveColumn={moveColumn}
-          onAdd={startTask} />
       )}
       {naming && (
         <NameModal title={forms[naming].title} label={forms[naming].label} maxLength={naming === 'task' ? 200 : 60} onClose={() => setNaming(undefined)}
