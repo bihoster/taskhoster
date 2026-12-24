@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { can } from '../access.ts'
 import { api, type Access, type Attachment, type CheckItem, type Column, type Comment, type Entry, type Label, type Lane, type Project, type Task, type TaskChange, type User, type Workspace } from '../api.ts'
 import Board, { type BoardItem } from '../components/Board.tsx'
@@ -36,6 +36,8 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
   const [cell, setCell] = useState<{ columnId: number; laneId: number | null }>()
   // Tarefa recem-criada: o painel abre com o titulo selecionado
   const [freshId, setFreshId] = useState<number>()
+  // Recem-criada em que nada foi mexido: ao fechar, vai para o arquivo
+  const untouched = useRef<number>(undefined)
 
   const [renaming, setRenaming] = useState<BoardItem>()
   const [removing, setRemoving] = useState<BoardItem>()
@@ -76,6 +78,7 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
   }, [openId])
 
   async function save(action: () => Promise<unknown>) {
+    untouched.current = undefined
     setError('')
     let ok = true
     try {
@@ -166,7 +169,13 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
     const created = await api<Task>(`${base}/projects/${project!.id}/tasks`, 'POST', { title, column_id: columnId, lane_id: laneId })
     await loadBoard(project!.id)
     setFreshId(created.id)
+    if (allowed('tarefa.editar')) untouched.current = created.id
     setOpenId(created.id)
+  }
+
+  function closeTask(id: number) {
+    setOpenId(null)
+    if (untouched.current === id) void change(id, { archived: true }).then((ok) => ok && toast('Cartão vazio arquivado.'))
   }
 
   // Como no Notion: a tarefa nasce e abre no painel. Quem nao pode editar precisa dar o titulo antes
@@ -256,7 +265,7 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
           history={history?.taskId === open.id ? history.entries : []}
           files={files?.taskId === open.id ? files.items : []}
           filesUrl={`/api${base}/tasks/${open.id}/attachments`}
-          onClose={() => setOpenId(null)} onChange={(patch) => void update(open.id, patch)}
+          onClose={() => closeTask(open.id)} onChange={(patch) => void update(open.id, patch)}
           labels={board.labels ?? []} projectId={board.projectId} canManage={allowed('projeto.criar')} act={act}
           checklist={checklist?.taskId === open.id ? checklist.items : []}
           onCopy={allowed('tarefa.criar') ? () => void copy(open.id) : undefined}
