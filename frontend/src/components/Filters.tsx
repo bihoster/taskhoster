@@ -1,6 +1,6 @@
 import type { Label, Task, User } from '../api.ts'
 import { isoToday, plain } from '../format.ts'
-import ChipMenu from './ChipMenu.tsx'
+import { useDropdownMenu } from '../hooks/useDropdownMenu.ts'
 import Icon from './Icon.tsx'
 
 export type Filter = { text: string; assignee: number | null; due: string | null; priority: string | null; label: number | null }
@@ -29,32 +29,43 @@ export function filterTasks(tasks: Task[], filter: Filter, lastColumn?: number) 
 type Props = { filter: Filter; onChange: (filter: Filter) => void; userId: number; members: User[]; labels: Label[] }
 
 export default function Filters({ filter, onChange, userId, members, labels }: Props) {
+  const { open, setOpen, containerRef, triggerRef } = useDropdownMenu()
   const set = (change: Partial<Filter>) => onChange({ ...filter, ...change })
-  const active = JSON.stringify(filter) !== JSON.stringify(NO_FILTER)
-  const mine = filter.assignee === userId
+  // O texto fica a vista; a conta e so do que esta escondido no painel
+  const count = [filter.assignee, filter.due, filter.priority, filter.label].filter((v) => v !== null).length
+
+  const field = (name: string, value: string | number | null, pick: (value: string) => void, options: [string | number, string][]) => (
+    <label className="filter-field">
+      <span>{name}</span>
+      <select className="input" value={value ?? ''} onChange={(e) => pick(e.target.value)}>
+        <option value="">Todos</option>
+        {options.map(([id, text]) => <option key={id} value={id}>{text}</option>)}
+      </select>
+    </label>
+  )
 
   return (
     <div className="filters" role="search" aria-label="Filtros do quadro">
       <input className="input" type="search" aria-label="Filtrar por título ou número" placeholder="Filtrar tarefas"
         value={filter.text} onChange={(e) => set({ text: e.target.value })} />
-      <button type="button" className={mine ? 'chip on' : 'chip'} aria-pressed={mine} onClick={() => set({ assignee: mine ? null : userId })}>
-        <Icon name="person" size={16} /><span>Minhas tarefas</span>
-      </button>
-      <ChipMenu label="Responsável" value={filter.assignee} empty={filter.assignee === null} text={filter.assignee === null ? 'Responsável' : undefined}
-        onChange={(assignee) => set({ assignee })}
-        options={[{ value: null as number | null, label: 'Todos' }, ...members.map((m) => ({ value: m.id as number | null, label: m.name }))]} />
-      <ChipMenu label="Prazo" value={filter.due} empty={filter.due === null} text={filter.due === null ? 'Prazo' : undefined}
-        onChange={(due) => set({ due })}
-        options={[{ value: null as string | null, label: 'Todos' }, ...DUE.map(([value, label]) => ({ value: value as string | null, label }))]} />
-      <ChipMenu label="Prioridade" value={filter.priority} empty={filter.priority === null} text={filter.priority === null ? 'Prioridade' : undefined}
-        onChange={(priority) => set({ priority })}
-        options={[{ value: null as string | null, label: 'Todas' }, ...['Alta', 'Média', 'Baixa'].map((p) => ({ value: p as string | null, label: p }))]} />
-      {labels.length > 0 && (
-        <ChipMenu label="Etiqueta" value={filter.label} empty={filter.label === null} text={filter.label === null ? 'Etiqueta' : undefined}
-          onChange={(label) => set({ label })}
-          options={[{ value: null as number | null, label: 'Todas' }, ...labels.map((l) => ({ value: l.id as number | null, label: l.name }))]} />
-      )}
-      {active && (
+      <div ref={containerRef} className="filter-box">
+        <button ref={triggerRef} type="button" className="btn btn-secondary btn-sm" aria-haspopup="true" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+          <Icon name="filter_list" size={16} />Filtrar{count > 0 && ` (${count})`}
+        </button>
+        {open && (
+          <div className="filter-panel">
+            <label className="filter-check">
+              <input type="checkbox" checked={filter.assignee === userId} onChange={(e) => set({ assignee: e.target.checked ? userId : null })} />
+              Só minhas tarefas
+            </label>
+            {field('Responsável', filter.assignee, (v) => set({ assignee: v ? Number(v) : null }), members.map((m) => [m.id, m.name]))}
+            {field('Prazo', filter.due, (v) => set({ due: v || null }), DUE.map(([value, text]) => [value, text]))}
+            {field('Prioridade', filter.priority, (v) => set({ priority: v || null }), ['Alta', 'Média', 'Baixa'].map((v) => [v, v]))}
+            {labels.length > 0 && field('Etiqueta', filter.label, (v) => set({ label: v ? Number(v) : null }), labels.map((l) => [l.id, l.name]))}
+          </div>
+        )}
+      </div>
+      {(count > 0 || filter.text) && (
         <button type="button" className="add" onClick={() => onChange(NO_FILTER)}><Icon name="close" size={16} />Limpar filtros</button>
       )}
     </div>

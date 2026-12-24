@@ -66,8 +66,24 @@ export default function Board({ canManage, onRename, onDelete, canAdd, canMove, 
     onMove(task.id, column.id, laneId, before)
   }
 
-  // Uma linha de colunas; com raias ha uma linha para cada uma
-  const row = (laneId: number | null, inLane: Task[]) => (
+  const header = (column: Column, position: number, count: number, laneId: number | null) => (
+    <header className="column-head" draggable={canManage}
+      onDragStart={(e) => { e.dataTransfer.setData(COLUMN, String(column.id)); e.dataTransfer.effectAllowed = 'move' }}>
+      <h2>{column.name}</h2>
+      <span className="column-count">{count}</span>
+      {(canManage || canAdd) && (
+        <ItemMenu name={column.name}
+          onAdd={canAdd ? () => onAdd(column.id, laneId) : undefined}
+          onRename={canManage ? () => onRename({ kind: 'column', id: column.id, name: column.name }) : undefined}
+          onDelete={canManage ? () => onDelete({ kind: 'column', id: column.id, name: column.name }) : undefined}
+          onLeft={canManage && position > 0 ? () => onMoveColumn(column.id, position - 1) : undefined}
+          onRight={canManage && position < columns.length - 1 ? () => onMoveColumn(column.id, position + 1) : undefined} />
+      )}
+    </header>
+  )
+
+  // Uma linha de colunas; com raias ha uma linha para cada uma, e os nomes ficam so no topo
+  const row = (laneId: number | null, inLane: Task[], laneName?: string) => (
     <div className="board">
       {columns.map((column, position) => {
         const inColumn = inLane.filter((t) => t.column_id === column.id)
@@ -86,19 +102,9 @@ export default function Board({ canManage, onRename, onDelete, canAdd, canMove, 
             onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDrop(null) }}
             onDrop={(e) => release(e, column, laneId, inColumn)}
           >
-            <header className="column-head" draggable={canManage}
-              onDragStart={(e) => { e.dataTransfer.setData(COLUMN, String(column.id)); e.dataTransfer.effectAllowed = 'move' }}>
-              <h2>{column.name}</h2>
-              <span className="column-count">{inColumn.length}</span>
-              {(canManage || canAdd) && (
-                <ItemMenu name={column.name}
-                  onAdd={canAdd ? () => onAdd(column.id, laneId) : undefined}
-                  onRename={canManage ? () => onRename({ kind: 'column', id: column.id, name: column.name }) : undefined}
-                  onDelete={canManage ? () => onDelete({ kind: 'column', id: column.id, name: column.name }) : undefined}
-                  onLeft={canManage && position > 0 ? () => onMoveColumn(column.id, position - 1) : undefined}
-                  onRight={canManage && position < columns.length - 1 ? () => onMoveColumn(column.id, position + 1) : undefined} />
-              )}
-            </header>
+            {laneName === undefined ? header(column, position, inColumn.length, laneId) : canAdd && (
+              <div className="cell-menu"><ItemMenu name={`${column.name} na raia ${laneName}`} onAdd={() => onAdd(column.id, laneId)} /></div>
+            )}
             <div className="column-cards">
               {inColumn.map((t, index) => (
                 <div key={t.id} className="card-slot">
@@ -131,6 +137,15 @@ export default function Board({ canManage, onRename, onDelete, canAdd, canMove, 
   const groups = [...lanes, { id: null, name: 'Sem raia' }]
   return (
     <div className="lanes">
+      <div className="board board-heads">
+        {columns.map((column, position) => (
+          <section key={column.id} className="column" aria-label={`Coluna ${column.name}`}
+            onDragOver={(e) => { if (e.dataTransfer.types.includes(COLUMN)) e.preventDefault() }}
+            onDrop={(e) => { if (e.dataTransfer.types.includes(COLUMN)) release(e, column, null, []) }}>
+            {header(column, position, tasks.filter((t) => t.column_id === column.id).length, null)}
+          </section>
+        ))}
+      </div>
       {groups.map((lane) => {
         const inLane = tasks.filter((t) => t.lane_id === lane.id)
         return (
@@ -143,7 +158,7 @@ export default function Board({ canManage, onRename, onDelete, canAdd, canMove, 
                   onDelete={() => onDelete({ kind: 'lane', id: lane.id!, name: lane.name })} />
               )}
             </summary>
-            {row(lane.id, inLane)}
+            {row(lane.id, inLane, lane.name)}
           </details>
         )
       })}

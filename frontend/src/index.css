@@ -193,7 +193,7 @@ img.area-initial { object-fit: cover; }
 .panel input.title:hover { border-color: var(--color-border); }
 .panel input.title:focus { border-color: var(--color-accent); background: var(--color-surface); }
 .chip-box { position: relative; }
-.chip { display: inline-flex; align-items: center; gap: 5px; max-width: 260px; height: 30px; padding: 0 12px; border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-surface); color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
+.chip { display: inline-flex; align-items: center; gap: 5px; max-width: 260px; height: 30px; padding: 0 12px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
 .chip > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chip:hover { background: var(--color-surface-hover); }
 .chip.empty { border-style: dashed; color: var(--color-text-muted); }
@@ -278,11 +278,27 @@ img.area-initial { object-fit: cover; }
 .board .card .card-badges { height: 20px; }
 .board .card .card-foot { height: 22px; margin-top: auto; }
 /* Sem isto o texto em uma linha so alarga a coluna */
-.column { width: 280px; min-width: 0; }
+.column { flex-basis: 272px; width: 272px; min-width: 0; }
 .column .card-slot, .column .card-wrap, .column .card { min-width: 0; }
 .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 16px; }
 .filters .input { width: 220px; height: 30px; margin: 0; font-size: 13px; }
-.filters .chip.on { border-color: transparent; background: var(--color-primary); color: #fff; }
 .task-window { position: relative; }
 .task-window.dropping { outline: 2px dashed var(--color-accent); outline-offset: -6px; }
 .drop-hint { position: absolute; inset: 0; z-index: 6; display: flex; align-items: center; justify-content: center; gap: 10px; background: color-mix(in srgb, var(--color-surface) 85%, transparent); font-weight: 700; pointer-events: none; }
+/* Com raias, o quadro inteiro rola junto para os nomes nao sairem do lugar */
+.lanes { overflow-x: auto; padding-bottom: 8px; }
+.lanes .board { overflow: visible; width: max-content; min-width: 100%; }
+.lane > summary { position: sticky; left: 0; width: max-content; }
+.lanes .lane .column { position: relative; min-height: 76px; }
+.cell-menu { position: absolute; top: 2px; right: 4px; z-index: 2; opacity: 0; }
+.column:hover .cell-menu, .cell-menu:focus-within { opacity: 1; }
+.lanes .lane .column:not(:has(.card)) .cell-menu { top: 8px; }
+.lanes .lane .column:has(.card) { padding-top: 30px; }
+@media (hover: none) { .cell-menu { opacity: 1; } }
+.filter-box { position: relative; }
+.filter-box > .btn { display: inline-flex; align-items: center; gap: 6px; height: 30px; }
+.filter-panel { position: absolute; top: calc(100% + 4px); left: 0; z-index: 20; display: flex; flex-direction: column; gap: 10px; width: 260px; padding: 12px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); box-shadow: var(--shadow-lg); }
+.filter-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: var(--color-text-muted); }
+.filter-field .input { width: 100%; margin: 0; font-size: 13px; font-weight: 400; color: var(--color-text); }
+.filter-check { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
+.filter-field select.input { height: 34px; padding: 0 8px; }
