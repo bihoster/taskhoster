@@ -459,3 +459,9 @@ button.time-name:hover { background: var(--color-surface-hover); }
   .time-name { width: 140px; }
   .time-name small { display: none; }
 }
+.notice-group summary { display: flex; align-items: center; gap: 8px; list-style: none; cursor: pointer; }
+.notice-group summary::-webkit-details-marker { display: none; }
+.notice-group summary > span:nth-child(2) { flex: 1; }
+.notice-group summary > .material-symbols-outlined:last-child { transition: transform .15s; }
+.notice-group[open] summary > .material-symbols-outlined:last-child { transform: rotate(180deg); }
+.notice-group > button.notice { padding-left: 34px; }

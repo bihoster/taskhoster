@@ -23,3 +23,14 @@ def test_avisa_prazo_uma_vez_e_ignora_concluida(admin):
     assert [n["task_id"] for n in notices] == [late]
     assert "está atrasada" in notices[0]["text"]
     assert len(admin.get("/api/notifications").json()) == 1
+
+
+def test_aviso_de_prazo_some_quando_a_tarefa_e_resolvida(admin):
+    base, project, columns = make_project(admin)
+    me = admin.get("/api/auth/me").json()["id"]
+    task = admin.post(f"{base}/projects/{project}/tasks", json={"title": "A", "column_id": columns[0]}).json()["id"]
+    yesterday = (date.today() - timedelta(days=2)).isoformat()
+    admin.patch(f"{base}/tasks/{task}", json={"assignee_id": me, "due": yesterday})
+    assert [n["kind"] for n in admin.get("/api/notifications").json()] == ["late"]
+    admin.patch(f"{base}/tasks/{task}", json={"done": True})
+    assert admin.get("/api/notifications").json() == []

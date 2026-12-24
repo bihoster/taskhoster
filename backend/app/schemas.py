@@ -264,6 +264,8 @@ class NotificationOut(BaseModel):
     text: str
     read: bool
     at: datetime
+    # 'late' ou 'soon' nos avisos de prazo
+    kind: str | None = None
     workspace_id: int
     project_id: int
     task_id: int

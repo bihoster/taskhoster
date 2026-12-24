@@ -63,22 +63,45 @@ def _warn_due(db: Session, user: User) -> None:
     db.commit()
 
 
+def _still_true(db: Session, user: User, notice: Notification, task: Task, last: dict[int, int]) -> bool:
+    """Aviso de prazo so vale enquanto a tarefa continuar do jeito que o gerou."""
+    kind, due = notice.due_key.split(":", 1)
+    if task.assignee_id != user.id or task.done or task.archived or not task.due or task.due.isoformat() != due:
+        return False
+    if (kind == "late") != (task.due < datetime.now(zone_of(db)[1]).date()):
+        return False
+    if task.project_id not in last:
+        last[task.project_id] = db.scalar(
+            select(BoardColumn.id).where(BoardColumn.project_id == task.project_id, BoardColumn.removed.is_not(True))
+            .order_by(BoardColumn.position.desc()).limit(1))
+    return task.column_id != last[task.project_id]
+
+
 @router.get("", response_model=list[NotificationOut])
 def mine(user: User = Depends(security.current_user), db: Session = Depends(get_db)):
     _warn_due(db, user)
     rows = db.execute(
-        select(Notification, Project)
+        select(Notification, Task, Project)
         .join(Task, Task.id == Notification.task_id)
         .join(Project, Project.id == Task.project_id)
         .join(Membership, (Membership.workspace_id == Project.workspace_id) & (Membership.user_id == user.id))
         .join(Workspace, Workspace.id == Project.workspace_id)
         .where(Notification.user_id == user.id, Workspace.archived.is_not(True))
         .order_by(Notification.id.desc())
-        .limit(30)
     )
-    return [{"id": n.id, "text": n.text, "read": n.read, "at": n.created_at.replace(tzinfo=timezone.utc),
-             "workspace_id": project.workspace_id, "project_id": project.id, "task_id": n.task_id}
-            for n, project in rows]
+    result, others, last = [], 0, {}
+    for notice, task, project in rows:
+        if notice.due_key:
+            if not _still_true(db, user, notice, task, last):
+                continue
+        elif others == 30:
+            continue
+        else:
+            others += 1
+        result.append({"id": notice.id, "text": notice.text, "read": notice.read, "at": notice.created_at.replace(tzinfo=timezone.utc),
+                       "kind": notice.due_key.split(":")[0] if notice.due_key else None,
+                       "workspace_id": project.workspace_id, "project_id": project.id, "task_id": notice.task_id})
+    return result
 
 
 @router.post("/read", status_code=204)

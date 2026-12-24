@@ -65,6 +65,7 @@ export type TaskChange = Partial<Omit<Task, 'id'>> & { before_id?: number | null
 export type Attachment = { id: number; name: string; size: number }
 export type Comment = { id: number; who: string; body: string; at: string; mine?: boolean; edited?: boolean }
 export type Notice = {
+  kind?: 'late' | 'soon' | null
   id: number
   text: string
   read: boolean
