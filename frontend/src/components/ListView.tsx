@@ -5,18 +5,27 @@ import AssigneePicker from './AssigneePicker.tsx'
 import Calendar from './Calendar.tsx'
 import { dueState, KIND, PRIORITY } from './Card.tsx'
 import Chip from './Chip.tsx'
+import ChipMenu from './ChipMenu.tsx'
 import Icon from './Icon.tsx'
 import UserAvatar from './UserAvatar.tsx'
 
 type Props = { tasks: Task[]; columns: Column[]; members: User[]; onOpen: (id: number) => void; all?: Task[]; labels?: Label[]
   // So quem pode editar recebe: aparecem as caixas de marcar
-  onBulk?: (ids: number[], change: TaskChange) => Promise<void> }
+  onBulk?: (ids: number[], change: TaskChange) => Promise<void>
+  // Com isto, as celulas viram campos de escolha
+  onChange?: (id: number, change: TaskChange) => void }
 
 const ORDER = { Alta: 0, Média: 1, Baixa: 2 }
 const HEADS = ['Número', 'Título', 'Situação', 'Responsável', 'Prazo', 'Prioridade'] as const
 
+const avatar = (name: string) => (name ? <UserAvatar name={name} /> : <span className="list-nobody"><Icon name="person" size={15} /></span>)
+const dueIcon = (due: [string, string] | null) => <Icon name={due?.[0] === 'done' ? 'check_circle' : 'schedule'} size={14} />
+const priorityMark = (priority: Task['priority']) => (
+  <span className={`card-priority ${PRIORITY[priority][1]}`}><Icon name={PRIORITY[priority][0]} size={18} /></span>
+)
+
 /** As mesmas tarefas do quadro em linhas, ordenaveis por qualquer coluna. */
-export default function ListView({ tasks, columns, members, onOpen, all = tasks, labels = [], onBulk }: Props) {
+export default function ListView({ tasks, columns, members, onOpen, all = tasks, labels = [], onBulk, onChange }: Props) {
   const [marked, setMarked] = useState<number[]>([])
   const [busy, setBusy] = useState(false)
   const [sort, setSort] = useState<{ by: (typeof HEADS)[number]; up: boolean }>({ by: 'Número', up: true })
@@ -95,7 +104,6 @@ export default function ListView({ tasks, columns, members, onOpen, all = tasks,
             // A cor mostra em que ponto do caminho a tarefa esta
             const stage = done ? 'done' : position(t) === 0 ? 'todo' : 'doing'
             const name = owner(t)
-            const [priorityIcon, level] = PRIORITY[t.priority]
             const kind = t.kind && t.kind !== 'Tarefa' ? KIND[t.kind] : null
             const due = t.due ? dueState(t.due, done) : null
             const tags = labels.filter((l) => t.label_ids?.includes(l.id))
@@ -115,19 +123,38 @@ export default function ListView({ tasks, columns, members, onOpen, all = tasks,
                   </span>
                   {t.parent_id && <small className="list-parent"><Icon name="subdirectory_arrow_right" size={13} />{all.find((p) => p.id === t.parent_id)?.title}</small>}
                 </td>
-                <td><span className={`list-status ${stage}`}>{columns[position(t)]?.name}</span></td>
-                <td className="list-owner">
-                  {name ? <span className="list-person"><UserAvatar name={name} />{name}</span>
-                    : <span className="list-person none"><span className="list-nobody"><Icon name="person" size={15} /></span>Sem responsável</span>}
-                </td>
-                <td className="list-due">
-                  {due ? (
-                    <span className={`card-due ${due[0]}`} title={due[1]}>
-                      <Icon name={due[0] === 'done' ? 'check_circle' : 'schedule'} size={14} />{day(t.due!)}
-                    </span>
-                  ) : <span className="list-empty">-</span>}
-                </td>
-                <td className="list-priority"><span className={`card-priority ${level}`}><Icon name={priorityIcon} size={18} /></span>{t.priority}</td>
+                {onChange ? (
+                  <>
+                    <td className="list-edit" onClick={(e) => e.stopPropagation()}>
+                      <ChipMenu label="Situação" value={t.column_id} tone={`list-status ${stage}`} icon={<span />}
+                        options={columns.map((c) => ({ value: c.id, label: c.name }))} onChange={(column_id) => onChange(t.id, { column_id })} />
+                    </td>
+                    <td className="list-owner list-edit" onClick={(e) => e.stopPropagation()}>
+                      <Chip label="Responsável" value={name || 'Sem responsável'} empty={!name} tone="list-cell" icon={avatar(name)}>
+                        {(close) => <AssigneePicker members={members} value={t.assignee_id} onPick={(assignee_id) => { close(); if (assignee_id !== t.assignee_id) onChange(t.id, { assignee_id }) }} />}
+                      </Chip>
+                    </td>
+                    <td className="list-due list-edit" onClick={(e) => e.stopPropagation()}>
+                      <Chip label="Prazo" value={t.due ? day(t.due) : 'Sem prazo'} empty={!due} tone={`list-date ${due?.[0] ?? ''}`} icon={dueIcon(due)}>
+                        {(close) => <Calendar value={t.due} onPick={(next) => { close(); if (next !== t.due) onChange(t.id, { due: next }) }} />}
+                      </Chip>
+                    </td>
+                    <td className="list-priority list-edit" onClick={(e) => e.stopPropagation()}>
+                      <ChipMenu label="Prioridade" value={t.priority} tone="list-cell" icon={priorityMark(t.priority)}
+                        options={(['Alta', 'Média', 'Baixa'] as const).map((v) => ({ value: v, label: v, icon: priorityMark(v) }))}
+                        onChange={(priority) => onChange(t.id, { priority })} />
+                    </td>
+                  </>
+                ) : (
+                  <>
+                    <td><span className={`list-status ${stage}`}>{columns[position(t)]?.name}</span></td>
+                    <td className="list-owner"><span className={name ? 'list-person' : 'list-person none'}>{avatar(name)}{name || 'Sem responsável'}</span></td>
+                    <td className="list-due">
+                      {due ? <span className={`card-due ${due[0]}`} title={due[1]}>{dueIcon(due)}{day(t.due!)}</span> : <span className="list-empty">-</span>}
+                    </td>
+                    <td className="list-priority">{priorityMark(t.priority)}{t.priority}</td>
+                  </>
+                )}
               </tr>
             )
           })}

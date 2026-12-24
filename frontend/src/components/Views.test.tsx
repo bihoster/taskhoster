@@ -47,3 +47,16 @@ test('altera so as tarefas marcadas', () => {
   fireEvent.click(screen.getByRole('option', { name: 'Feito' }))
   expect(bulk).toHaveBeenCalledWith([2], { column_id: 2 })
 })
+
+test('troca a situacao e a prioridade na propria linha, sem abrir a tarefa', () => {
+  const change = vi.fn()
+  const open = vi.fn()
+  render(<ListView tasks={[tasks[0]]} columns={[{ id: 1, name: 'A fazer' }, { id: 2, name: 'Feito' }]} members={[]} onOpen={open} onChange={change} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Situação: A fazer' }))
+  fireEvent.click(screen.getByRole('option', { name: 'Feito' }))
+  expect(change).toHaveBeenCalledWith(1, { column_id: 2 })
+  fireEvent.click(screen.getByRole('button', { name: 'Prioridade: Média' }))
+  fireEvent.click(screen.getByRole('option', { name: /Alta/ }))
+  expect(change).toHaveBeenCalledWith(1, { priority: 'Alta' })
+  expect(open).not.toHaveBeenCalled()
+})

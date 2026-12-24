@@ -612,3 +612,18 @@ fieldset.plain:disabled textarea.title:hover { border-color: transparent; }
   .list-view tbody td { padding: 0; border: 0; }
   .list-view .list-title { width: calc(100% - 44px); }
 }
+/* Na lista o campo parece texto; so mostra que e clicavel quando o mouse passa */
+.list-edit .chip { height: 30px; max-width: none; padding: 0 8px; border: 1px solid transparent; background: transparent; }
+.list-edit .chip:hover, .list-edit .chip[aria-expanded="true"] { border-color: var(--color-border); background: var(--color-surface-hover); }
+.list-edit .chip.list-status { height: 26px; padding: 0 10px; color: inherit; background: color-mix(in srgb, var(--tone) 14%, transparent); font-size: 12px; }
+.list-edit .chip.list-status:hover, .list-edit .chip.list-status[aria-expanded="true"] { border-color: var(--tone); }
+.list-edit .chip.list-status > span:first-child:empty { display: none; }
+.list-edit .chip.empty { color: var(--color-text-muted); }
+.list-edit .chip .user-avatar, .list-edit .chip .list-nobody { width: 26px; height: 26px; margin: 0; font-size: 10px; }
+.list-edit .chip.list-date { font-size: 12px; }
+.list-edit .chip.list-date.late, .list-edit .chip.list-date.soon, .list-edit .chip.list-date.done { height: 26px; color: #fff; }
+.list-edit .chip.list-date.late { background: var(--color-danger); }
+.list-edit .chip.list-date.soon { background: var(--color-warning); }
+.list-edit .chip.list-date.done { background: var(--color-done); }
+.list-edit .chip-pop { font-size: 13px; white-space: normal; }
+.list-edit .chip-pop .card-priority { margin: 0; }
