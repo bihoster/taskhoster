@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import type { Column, Label, Lane, Task, TaskChange, User } from '../api.ts'
+import { POINTS, type Column, type Label, type Lane, type Sprint, type Task, type TaskChange, type User } from '../api.ts'
 import { day, fullDate } from '../format.ts'
 import AssigneePicker from './AssigneePicker.tsx'
 import Calendar from './Calendar.tsx'
@@ -21,6 +21,7 @@ type Props = {
   labeling: boolean
   onLabeling: (open: boolean) => void
   createdBy?: string
+  sprints?: Sprint[]
 }
 
 const REPEATS = [[null, 'Não repete'], ['diaria', 'Todo dia'], ['semanal', 'Toda semana'], ['quinzenal', 'A cada 15 dias'], ['mensal', 'Todo mês']] as const
@@ -28,7 +29,7 @@ const KINDS = [['Tarefa', 'task_alt', 'task'], ['Bug', 'bug_report', 'bug'], ['H
 const PRIORITIES = [['Alta', 'keyboard_double_arrow_up', 'high'], ['Média', 'drag_handle', 'medium'], ['Baixa', 'keyboard_arrow_down', 'low']] as const
 
 /** Quadro de detalhes: cada campo tem lugar fixo, e o vazio mostra a acao no proprio lugar. */
-export default function TaskProps({ task, columns, lanes, members, onChange, canEdit, labels, labeling, onLabeling, createdBy }: Props) {
+export default function TaskProps({ task, columns, lanes, members, onChange, canEdit, labels, labeling, onLabeling, createdBy, sprints = [] }: Props) {
   const owner = members.find((m) => m.id === task.assignee_id)
   const done = !!task.done || (columns.length > 1 && columns[columns.length - 1].id === task.column_id)
   const [state, stateName] = task.due ? dueState(task.due, done) : ['', 'Prazo']
@@ -86,6 +87,10 @@ export default function TaskProps({ task, columns, lanes, members, onChange, can
           {row('Tipo', <ChipMenu label="Tipo" value={task.kind ?? 'Tarefa'} onChange={(kind) => onChange({ kind })}
             options={KINDS.map(([value, icon, tone]) => ({ value, label: value, icon: <span className={`card-kind ${tone}`}><Icon name={icon} size={16} /></span> }))} />)}
           {lanes.length > 0 && row('Raia', lane)}
+          {sprints.length > 0 && row('Sprint', <ChipMenu label="Sprint" value={task.sprint_id ?? null} onChange={(sprint_id) => onChange({ sprint_id })}
+            empty={!task.sprint_id} options={[{ value: null as number | null, label: 'Fora de sprint' }, ...sprints.map((s) => ({ value: s.id as number | null, label: s.name }))]} />)}
+          {sprints.length > 0 && row('Pontos', <ChipMenu label="Pontos" value={task.points ?? null} onChange={(points) => onChange({ points })}
+            empty={!task.points} options={[{ value: null as number | null, label: 'Sem pontos' }, ...POINTS.map((n) => ({ value: n as number | null, label: String(n) }))]} />)}
         </div>
         <div>
           {row('Responsável', assignee)}

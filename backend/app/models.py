@@ -141,6 +141,9 @@ class Task(Base):
     done_at: Mapped[datetime | None]
     # diaria, semanal, quinzenal ou mensal; ao concluir, nasce a proxima
     recurrence: Mapped[str | None] = mapped_column(String(10))
+    # Esforco estimado e o sprint em que entrou
+    points: Mapped[int | None]
+    sprint_id: Mapped[int | None] = mapped_column(ForeignKey("sprints.id"))
     assignee_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     # Preenchido so nas subtarefas
     parent_id: Mapped[int | None] = mapped_column(ForeignKey("tasks.id"))
@@ -351,3 +354,15 @@ class Automation(Base):
     priority: Mapped[str | None] = mapped_column(String(10))
     # Prazo: hoje mais tantos dias
     due_days: Mapped[int | None]
+
+
+class Sprint(Base):
+    __tablename__ = "sprints"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"))
+    name: Mapped[str] = mapped_column(String(60))
+    goal: Mapped[str] = mapped_column(String(300), default="")
+    start: Mapped[date]
+    end: Mapped[date]
+    active: Mapped[bool] = mapped_column(default=False)

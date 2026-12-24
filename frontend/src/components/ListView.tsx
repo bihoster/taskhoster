@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { Column, Label, Task, TaskChange, User } from '../api.ts'
+import { POINTS, type Column, type Label, type Sprint, type Task, type TaskChange, type User } from '../api.ts'
 import { day, plain } from '../format.ts'
 import AssigneePicker from './AssigneePicker.tsx'
 import Calendar from './Calendar.tsx'
@@ -9,14 +9,14 @@ import ChipMenu from './ChipMenu.tsx'
 import Icon from './Icon.tsx'
 import UserAvatar from './UserAvatar.tsx'
 
-type Props = { tasks: Task[]; columns: Column[]; members: User[]; onOpen: (id: number) => void; all?: Task[]; labels?: Label[]
+type Props = { tasks: Task[]; columns: Column[]; members: User[]; onOpen: (id: number) => void; all?: Task[]; labels?: Label[]; sprints?: Sprint[]
   // So quem pode editar recebe: aparecem as caixas de marcar
   onBulk?: (ids: number[], change: TaskChange) => Promise<void>
   // Com isto, as celulas viram campos de escolha
   onChange?: (id: number, change: TaskChange) => void }
 
 const ORDER = { Alta: 0, Média: 1, Baixa: 2 }
-const HEADS = ['Número', 'Título', 'Situação', 'Responsável', 'Prazo', 'Prioridade'] as const
+const HEADS = ['Número', 'Título', 'Situação', 'Responsável', 'Prazo', 'Prioridade', 'Pontos'] as const
 
 const avatar = (name: string) => (name ? <UserAvatar name={name} /> : <span className="list-nobody"><Icon name="person" size={15} /></span>)
 const dueIcon = (due: [string, string] | null) => <Icon name={due?.[0] === 'done' ? 'check_circle' : 'schedule'} size={14} />
@@ -25,7 +25,7 @@ const priorityMark = (priority: Task['priority']) => (
 )
 
 /** As mesmas tarefas do quadro em linhas, ordenaveis por qualquer coluna. */
-export default function ListView({ tasks, columns, members, onOpen, all = tasks, labels = [], onBulk, onChange }: Props) {
+export default function ListView({ tasks, columns, members, onOpen, all = tasks, labels = [], sprints = [], onBulk, onChange }: Props) {
   const [marked, setMarked] = useState<number[]>([])
   const [busy, setBusy] = useState(false)
   const [sort, setSort] = useState<{ by: (typeof HEADS)[number]; up: boolean }>({ by: 'Número', up: true })
@@ -39,6 +39,7 @@ export default function ListView({ tasks, columns, members, onOpen, all = tasks,
     if (sort.by === 'Responsável') return plain(owner(t)) || '~'
     if (sort.by === 'Prazo') return t.due ?? '~'
     if (sort.by === 'Prioridade') return ORDER[t.priority]
+    if (sort.by === 'Pontos') return t.points ?? 99
     return t.id
   }
   const rows = [...tasks].sort((a, b) => {
@@ -47,6 +48,8 @@ export default function ListView({ tasks, columns, members, onOpen, all = tasks,
   })
 
   // O que o filtro escondeu nao e alterado junto
+  // Pontos so aparecem em projeto que trabalha com sprint
+  const heads = sprints.length ? HEADS : HEADS.filter((h) => h !== 'Pontos')
   const chosen = rows.filter((t) => marked.includes(t.id)).map((t) => t.id)
   const mark = (id: number) => setMarked((m) => (m.includes(id) ? m.filter((x) => x !== id) : [...m, id]))
 
@@ -77,6 +80,18 @@ export default function ListView({ tasks, columns, members, onOpen, all = tasks,
           <Chip label="Mudar prazo" value="Prazo">
             {(close) => <Calendar value={null} onPick={(due) => { close(); void apply({ due }) }} />}
           </Chip>
+          {sprints.length > 0 && (
+            <Chip label="Mudar sprint" value="Sprint">
+              {(close) => (
+                <div role="listbox" aria-label="Sprint">
+                  {[{ id: null, name: 'Fora de sprint' }, ...sprints].map((s) => (
+                    <button key={s.id ?? 0} type="button" role="option" aria-selected={false} className="chip-option"
+                      onClick={() => { close(); void apply({ sprint_id: s.id }) }}><span>{s.name}</span></button>
+                  ))}
+                </div>
+              )}
+            </Chip>
+          )}
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => setMarked([])}>Desmarcar</button>
         </fieldset>
       )}
@@ -89,7 +104,7 @@ export default function ListView({ tasks, columns, members, onOpen, all = tasks,
                   onChange={() => setMarked(chosen.length === rows.length ? [] : rows.map((t) => t.id))} />
               </th>
             )}
-            {HEADS.map((head) => (
+            {heads.map((head) => (
               <th key={head} aria-sort={sort.by === head ? (sort.up ? 'ascending' : 'descending') : undefined}>
                 <button type="button" onClick={() => setSort({ by: head, up: sort.by === head ? !sort.up : true })}>
                   {head}{sort.by === head && <Icon name={sort.up ? 'arrow_upward' : 'arrow_downward'} size={14} />}
@@ -154,6 +169,15 @@ export default function ListView({ tasks, columns, members, onOpen, all = tasks,
                     </td>
                     <td className="list-priority">{priorityMark(t.priority)}{t.priority}</td>
                   </>
+                )}
+                {sprints.length > 0 && (
+                  <td className="list-points list-edit" onClick={(e) => e.stopPropagation()}>
+                    {onChange ? (
+                      <ChipMenu label="Pontos" value={t.points ?? null} tone="list-cell" icon={<span />} empty={!t.points} text={String(t.points ?? '-')}
+                        options={[{ value: null as number | null, label: 'Sem pontos' }, ...POINTS.map((n) => ({ value: n as number | null, label: String(n) }))]}
+                        onChange={(points) => onChange(t.id, { points })} />
+                    ) : t.points ?? '-'}
+                  </td>
                 )}
               </tr>
             )

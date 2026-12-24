@@ -72,6 +72,7 @@ export default function Card({ task, owner, done, labels, subtasks, blocked, par
         <span className={`card-priority ${level}`} title={`Prioridade ${task.priority.toLowerCase()}`}>
           <Icon name={icon} size={18} />
         </span>
+        {!!task.points && <span className="card-points" title="Pontos">{task.points}</span>}
         {kind && <span className={`card-kind ${kind[1]}`} title={task.kind}><Icon name={kind[0]} size={16} /></span>}
         <small>TH-{task.id}</small>
         {task.recurrence && <span className="card-repeat" title="Repete: ao concluir, a próxima é criada"><Icon name="repeat" size={16} /></span>}

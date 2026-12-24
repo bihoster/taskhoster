@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Act, Attachment, CheckItem, Column, Comment, Entry, Label, Lane, Task, TaskChange, User } from '../api.ts'
+import type { Act, Attachment, CheckItem, Column, Comment, Entry, Label, Lane, Task, TaskChange, User, Sprint } from '../api.ts'
 import Attachments from './Attachments.tsx'
 import Checklist from './Checklist.tsx'
 import Comments from './Comments.tsx'
@@ -11,6 +11,7 @@ import TaskProps from './TaskProps.tsx'
 
 type Props = {
   canEdit: boolean
+  sprints?: Sprint[]
   canComment: boolean
   canAttach: boolean
   canManage: boolean
@@ -40,7 +41,7 @@ type Props = {
   error?: string
 }
 
-export default function TaskPanel({ canEdit, canComment, canAttach, canManage, fresh, task, columns, lanes, members, history, files, filesUrl, onClose, onChange, onUpload, comments, onComment, labels, projectId, checklist, act, onCopy, tasks, canCreate, onOpen, error }: Props) {
+export default function TaskPanel({ sprints,  canEdit, canComment, canAttach, canManage, fresh, task, columns, lanes, members, history, files, filesUrl, onClose, onChange, onUpload, comments, onComment, labels, projectId, checklist, act, onCopy, tasks, canCreate, onOpen, error }: Props) {
   const pressed = useRef(false)
   const [labeling, setLabeling] = useState(false)
   const [dropping, setDropping] = useState(false)
@@ -135,7 +136,7 @@ export default function TaskPanel({ canEdit, canComment, canAttach, canManage, f
                     else e.target.value = task.title
                   }} />
               </div>
-              <TaskProps task={task} columns={columns} lanes={lanes} members={members} onChange={onChange} canEdit={canEdit} labels={labels} labeling={labeling} onLabeling={setLabeling}
+              <TaskProps sprints={sprints} task={task} columns={columns} lanes={lanes} members={members} onChange={onChange} canEdit={canEdit} labels={labels} labeling={labeling} onLabeling={setLabeling}
                 createdBy={history.find((h) => h.what.startsWith('criou a tarefa'))?.who} />
             </fieldset>
             <Labels task={task} labels={labels} projectId={projectId} canManage={canManage} act={act} picking={labeling} onPicking={setLabeling} />

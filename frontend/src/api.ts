@@ -91,6 +91,8 @@ export type Lane = Column
 export type Task = {
   id: number
   recurrence?: string | null
+  points?: number | null
+  sprint_id?: number | null
   column_id: number
   lane_id: number | null
   title: string
@@ -150,3 +152,5 @@ export type PermissionItem = { key: string; label: string; description: string; 
 export type GrantRow = { key: string; workspace_id: number | null }
 export type Grants = { direct: GrantRow[]; inherited: (GrantRow & { group: string })[] }
 export type Rule = { id: number; column_id: number; assignee_id: number | null; priority: Task['priority'] | null; due_days: number | null }
+export type Sprint = { id: number; name: string; goal: string; start: string; end: string; active: boolean }
+export const POINTS = [1, 2, 3, 5, 8, 13]

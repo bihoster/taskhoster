@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { can } from '../access.ts'
-import { api, type Access, type Attachment, type CheckItem, type Column, type Comment, type Entry, type Label, type Lane, type Project, type Rule, type Task, type TaskChange, type User, type Workspace } from '../api.ts'
+import { api, type Access, type Attachment, type CheckItem, type Column, type Comment, type Entry, type Label, type Lane, type Project, type Rule, type Sprint, type Task, type TaskChange, type User, type Workspace } from '../api.ts'
 import Automations from '../components/Automations.tsx'
 import Board, { type BoardItem } from '../components/Board.tsx'
 import ConfirmDialog from '../components/ConfirmDialog.tsx'
@@ -12,6 +12,7 @@ import Timeline from '../components/Timeline.tsx'
 import Modal from '../components/Modal.tsx'
 import NameModal from '../components/NameModal.tsx'
 import NewMenu from '../components/NewMenu.tsx'
+import Sprints, { SprintBar } from '../components/Sprints.tsx'
 import ProjectPicker from '../components/ProjectPicker.tsx'
 import ViewTabs from '../components/ViewTabs.tsx'
 import TaskPanel from '../components/TaskPanel.tsx'
@@ -37,6 +38,9 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
   const [showArchived, setShowArchived] = useState(false)
   const [rules, setRules] = useState<Rule[]>([])
   const [showRules, setShowRules] = useState(false)
+  const [sprints, setSprints] = useState<Sprint[]>([])
+  const [showSprints, setShowSprints] = useState(false)
+  const [onlySprint, setOnlySprint] = useState(() => localStorage.getItem('th_only_sprint') === '1')
   const [filter, setFilter] = useState(NO_FILTER)
   // A visao escolhida fica guardada neste navegador
   const [view, setView] = useState(() => localStorage.getItem('th_view') ?? 'board')
@@ -86,6 +90,14 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
   const rulesPath = `${base}/projects/${project?.id}/automations`
   const loadRules = () => api<Rule[]>(rulesPath).then(setRules).catch(fail)
   useEffect(() => { setRules([]); if (project) loadRules() }, [project?.id])
+  const sprintsPath = `${base}/projects/${project?.id}/sprints`
+  const loadSprints = () => api<Sprint[]>(sprintsPath).then(setSprints).catch(fail)
+  useEffect(() => { setSprints([]); if (project) loadSprints() }, [project?.id])
+  const sprint = sprints.find((s) => s.active)
+  const chooseOnly = (only: boolean) => {
+    setOnlySprint(only)
+    localStorage.setItem('th_only_sprint', only ? '1' : '0')
+  }
   const live = board?.tasks.filter((t) => !t.archived).length
   useEffect(() => { if (live !== undefined) loadProjects() }, [live])
   useEffect(() => {
@@ -231,6 +243,8 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
 
   async function createTask(columnId: number, laneId: number | null, title: string) {
     const created = await api<Task>(`${base}/projects/${project!.id}/tasks`, 'POST', { title, column_id: columnId, lane_id: laneId })
+    // Criada olhando so o sprint, ela ja entra nele, senao sumiria da tela
+    if (onlySprint && sprint && allowed('tarefa.editar')) await api(`${base}/tasks/${created.id}`, 'PATCH', { sprint_id: sprint.id })
     await loadBoard(project!.id)
     setFreshId(created.id)
     if (allowed('tarefa.editar')) untouched.current = created.id
@@ -256,7 +270,8 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
     lane: { title: 'Nova raia', label: 'Nome', save: createLane },
   }
 
-  const visible = board ? filterTasks(board.tasks.filter((t) => !t.archived), filter, board.columns.at(-1)?.id) : []
+  const filtered = board ? filterTasks(board.tasks.filter((t) => !t.archived), filter, board.columns.at(-1)?.id) : []
+  const visible = onlySprint && sprint ? filtered.filter((t) => t.sprint_id === sprint.id) : filtered
 
   const chooseView = useCallback((value: string) => {
     setView(value)
@@ -292,6 +307,11 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
                 <Icon name="bolt" size={16} />Automações{rules.length > 0 && ` (${rules.length})`}
               </button>
             )}
+            {board && allowed('projeto.criar') && (
+              <button type="button" className="board-project" onClick={() => setShowSprints(true)}>
+                <Icon name="sprint" size={16} />Sprints
+              </button>
+            )}
             {board && <Filters filter={filter} onChange={setFilter} userId={userId} members={members} labels={board.labels ?? []} />}
             <NewMenu options={[
               ...(board?.columns.length && allowed('tarefa.criar')
@@ -316,7 +336,8 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
               ))}
             </div>
           )}
-          {board && view === 'list' && <ListView key={board.projectId} tasks={visible} all={board.tasks} labels={board.labels} columns={board.columns} members={members} onOpen={setOpenId}
+          {board && sprint && <SprintBar sprint={sprint} tasks={board.tasks} doneColumn={board.columns.at(-1)?.id} only={onlySprint} onOnly={chooseOnly} />}
+          {board && view === 'list' && <ListView sprints={sprints} key={board.projectId} tasks={visible} all={board.tasks} labels={board.labels} columns={board.columns} members={members} onOpen={setOpenId}
             onBulk={allowed('tarefa.editar') ? changeMany : undefined}
             onChange={allowed('tarefa.editar') ? (id, patch) => void change(id, patch) : undefined} />}
           {board && view === 'month' && <MonthView key={board.projectId} tasks={visible} members={members} doneColumn={board.columns.at(-1)?.id} onOpen={setOpenId}
@@ -334,6 +355,11 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
         <Automations columns={board.columns} members={members} rules={rules} onClose={() => setShowRules(false)}
           onSave={async (rule) => { await api(rulesPath, 'PUT', rule); await loadRules() }}
           onDelete={async (id) => { await api(`${rulesPath}/${id}`, 'DELETE'); await loadRules() }} />
+      )}
+      {showSprints && (
+        <Sprints sprints={sprints} onClose={() => setShowSprints(false)}
+          onSave={async ({ id, ...draft }) => { await api(id ? `${sprintsPath}/${id}` : sprintsPath, id ? 'PATCH' : 'POST', draft); await loadSprints() }}
+          onDelete={async (id) => { await api(`${sprintsPath}/${id}`, 'DELETE'); await Promise.all([loadSprints(), loadBoard(project!.id)]) }} />
       )}
       {showArchived && (
         <Modal title="Tarefas arquivadas" onClose={() => setShowArchived(false)}>
@@ -377,7 +403,7 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
           onConfirm={() => { const item = removing; setRemoving(undefined); save(() => api(itemPath(item), 'DELETE')) }} />
       )}
       {open && board && (
-        <TaskPanel key={open.id} error={error} fresh={open.id === freshId} canEdit={allowed('tarefa.editar')} canComment={allowed('tarefa.comentar')} canAttach={allowed('tarefa.anexar')}
+        <TaskPanel key={open.id} sprints={sprints} error={error} fresh={open.id === freshId} canEdit={allowed('tarefa.editar')} canComment={allowed('tarefa.comentar')} canAttach={allowed('tarefa.anexar')}
           tasks={board.tasks} canCreate={allowed('tarefa.criar')} onOpen={setOpenId}
           task={open} columns={board.columns} lanes={board.lanes} members={members}
           history={history?.taskId === open.id ? history.entries : []}

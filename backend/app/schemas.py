@@ -153,6 +153,8 @@ class TaskPatch(BaseModel):
     # Vazio tira a capa
     cover: str | None = Field(default=None, pattern="^#[0-9a-f]{6}$")
     done: bool | None = None
+    points: Literal[1, 2, 3, 5, 8, 13] | None = None
+    sprint_id: int | None = None
     archived: bool | None = None
     # Vazio para de repetir
     recurrence: Literal["diaria", "semanal", "quinzenal", "mensal"] | None = None
@@ -194,6 +196,8 @@ class TaskOut(BaseModel):
     parent_id: int | None = None
     depends: list[int] = []
     recurrence: str | None = None
+    points: int | None = None
+    sprint_id: int | None = None
     created_at: datetime
 
     # O banco guarda em UTC sem marcar o fuso

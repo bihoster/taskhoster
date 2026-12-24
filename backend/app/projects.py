@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app import access, recurrence, rules, security
 from app.db import get_db
-from app.models import Attachment, AuditLog, BoardColumn, ChecklistItem, Comment, Label, Lane, Membership, Project, Task, TaskLink, TaskLabel, User, Workspace, now
+from app.models import Attachment, AuditLog, BoardColumn, ChecklistItem, Comment, Label, Lane, Membership, Project, Sprint, Task, TaskLink, TaskLabel, User, Workspace, now
 from app.notifications import notify
 from app.schemas import BoardOut, ColumnMove, ColumnOut, HistoryOut, LaneOut, Named, NewTask, ProjectListOut, ProjectOut, ProjectPatch, TaskOut, TaskPatch
 from app.workspaces import member_workspace
@@ -237,6 +237,15 @@ def _describe(db: Session, workspace: Workspace, task: Task, field: str, value) 
         return f"definiu {value} como solicitante" if value else "tirou o solicitante"
     if field == "recurrence":
         return f"passou a repetir {recurrence.NAMES[value]}" if value else "parou de repetir"
+    if field == "points":
+        return f"definiu {value} pontos" if value else "tirou os pontos"
+    if field == "sprint_id":
+        if value is None:
+            return f'tirou do sprint "{db.get(Sprint, task.sprint_id).name}"'
+        sprint = db.get(Sprint, value)
+        if not sprint or sprint.project_id != task.project_id:
+            raise HTTPException(404, "Sprint n\u00e3o encontrado")
+        return f'colocou no sprint "{sprint.name}"'
     if field == "done":
         return "marcou como concluída" if value else "reabriu a tarefa"
     if field == "archived":
@@ -253,7 +262,7 @@ def change_task(task_id: int, data: TaskPatch, workspace: Workspace = Depends(me
     was_finished = recurrence.finished(db, task)
     for field in data.model_fields_set - {"before_id"}:
         value = getattr(data, field)
-        if value is None and field not in ("assignee_id", "due", "lane_id", "cover", "requester", "start", "recurrence"):
+        if value is None and field not in ("assignee_id", "due", "lane_id", "cover", "requester", "start", "recurrence", "points", "sprint_id"):
             continue
         if value == getattr(task, field):
             continue

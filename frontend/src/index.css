@@ -664,3 +664,28 @@ fieldset.plain:disabled textarea.title:hover { border-color: transparent; }
 .rule-form .input { height: 38px; font-size: 14px; }
 .rule-form .auth-error, .rule-form .btn { grid-column: 1 / -1; justify-self: start; }
 @media (max-width: 600px) { .rule-form { grid-template-columns: minmax(0, 1fr); } }
+/* Sprints */
+.sprint-bar { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 10px 22px; margin-bottom: 10px; padding: 10px 16px; border-radius: var(--radius-md); background: var(--color-surface); box-shadow: 0 1px 2px rgb(0 0 0 / 22%); }
+.sprint-name strong { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+.sprint-name small { color: var(--color-text-muted); }
+.sprint-goal { flex: 1; min-width: 160px; margin: 0; overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.sprint-progress { display: flex; flex-direction: column; gap: 5px; margin-left: auto; color: var(--color-text-muted); font-size: 12px; }
+.sprint-progress b { color: var(--color-primary-text); font-size: 15px; }
+.sprint-track { display: block; min-width: 240px; height: 8px; overflow: hidden; border-radius: 4px; background: var(--color-surface-hover); }
+.sprint-track > span { display: block; height: 100%; background: var(--color-done); }
+.sprint-tag { margin-left: 8px; padding: 1px 6px; border-radius: var(--radius-sm); background: var(--color-done); color: #fff; font-size: 11px; font-style: normal; }
+.rule-actions { display: flex; grid-column: 1 / -1; gap: 8px; }
+.card-points { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 18px; padding: 0 5px; border-radius: var(--radius-sm); background: var(--color-surface-hover); font-size: 11px; font-weight: 700; }
+.list-points { width: 70px; text-align: center; }
+.list-edit .chip.list-cell > span:first-child:empty { display: none; }
+@media (max-width: 700px) {
+  .sprint-goal { display: none; }
+  .sprint-progress { margin-left: 0; width: 100%; }
+  .sprint-track { min-width: 0; }
+  .list-view .list-points { display: none; }
+}
+@media (max-width: 700px) {
+  .board-bar .board-bar-end { flex-wrap: wrap; }
+  .board-bar-end .filters { flex: 1 1 100%; order: 1; }
+  .board-bar-end > .topbar-menu { margin-left: auto; }
+}
