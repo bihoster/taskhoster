@@ -121,11 +121,11 @@ export default function TaskPanel({ canEdit, canComment, canAttach, canManage, f
                   <Icon name={task.done ? 'check_circle' : 'radio_button_unchecked'} size={24} />
                 </button>
                 {/* Titulo selecionado so enquanto a tarefa nao ganhou nome */}
-                <input className="input title" aria-label="Título" key={`t${task.title}`} defaultValue={task.title} maxLength={200}
+                <textarea className="input title" rows={1} aria-label="Título" key={`t${task.title}`} defaultValue={task.title} maxLength={200}
                   autoFocus={fresh && task.title === 'Nova tarefa'} onFocus={(e) => e.target.value === 'Nova tarefa' && e.target.select()}
-                  onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+                  onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() } }}
                   onBlur={(e) => {
-                    const title = e.target.value.trim()
+                    const title = e.target.value.replace(/\s+/g, ' ').trim()
                     if (title && title !== task.title) onChange({ title })
                     else e.target.value = task.title
                   }} />

@@ -189,9 +189,9 @@ img.area-initial { object-fit: cover; }
 .viewer p { margin: 0; font-size: 12px; }
 .panel-tools { display: flex; align-items: center; gap: 4px; }
 .panel-tools .btn { display: inline-flex; align-items: center; gap: 4px; }
-.panel input.title { margin: 4px 0 10px; padding-left: 6px; border-color: transparent; background: transparent; }
-.panel input.title:hover { border-color: var(--color-border); }
-.panel input.title:focus { border-color: var(--color-accent); background: var(--color-surface); }
+.panel textarea.title { margin: 4px 0 10px; padding-left: 6px; border-color: transparent; background: transparent; }
+.panel textarea.title:hover { border-color: var(--color-border); }
+.panel textarea.title:focus { border-color: var(--color-accent); background: var(--color-surface); }
 .chip-box { position: relative; }
 .chip { display: inline-flex; align-items: center; gap: 5px; max-width: 260px; height: 30px; padding: 0 12px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
 .chip > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -226,7 +226,8 @@ img.area-initial { object-fit: cover; }
 .task-side { background: var(--color-bg); border-left: 1px solid var(--color-border); }
 .task-window h3 { display: flex; align-items: center; gap: 8px; margin: 22px 0 8px; font-size: 14px; }
 .task-title { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
-.task-title input.title.input { flex: 1; min-width: 0; margin: 0; font-size: 22px; }
+.task-title textarea.title.input:not(:focus):not(:hover) { border-color: transparent; }
+.task-title textarea.title.input { flex: 1; min-width: 0; height: auto; margin: 0; resize: none; field-sizing: content; font-size: 22px; line-height: 1.3; }
 .task-done { display: inline-flex; padding: 0; border: 0; background: transparent; color: var(--color-text-muted); cursor: pointer; }
 .task-done.on { color: var(--color-done); }
 .prop .chip { max-width: 100%; border-color: transparent; border-radius: var(--radius-sm); background: transparent; padding: 0 8px; }
@@ -441,3 +442,20 @@ button.time-name:hover { background: var(--color-surface-hover); }
 .time-name.child { padding-left: 28px; }
 .search-bar-item .badge { flex: none; white-space: nowrap; }
 .board-canvas .lanes .column-cards { max-height: none; }
+.board .card .card-badges { gap: 6px; }
+.month-head { flex-wrap: wrap; }
+/* Celular */
+@media (max-width: 700px) {
+  .board-bar-end { width: 100%; flex-wrap: nowrap; }
+  .board-bar .filters { flex: 1; min-width: 0; flex-wrap: nowrap; }
+  .board-bar .filters > .input { flex: 1; width: auto; min-width: 0; }
+  .view-tabs button { padding-inline: 8px; }
+  .view-tabs button .material-symbols-outlined { display: none; }
+  .view-panel:has(.list-view) { overflow-x: auto; }
+  .list-view thead th { position: static; }
+  .month-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+  .month-day { padding: 2px; }
+  .month-task { padding: 2px; font-size: 10px; text-overflow: clip; }
+  .time-name { width: 140px; }
+  .time-name small { display: none; }
+}
