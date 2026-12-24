@@ -14,6 +14,7 @@ import Account from './pages/Account.tsx'
 import Administration from './pages/Administration.tsx'
 import AreaBoard, { type Target } from './pages/AreaBoard.tsx'
 import Areas from './pages/Areas.tsx'
+import MyTasks from './pages/MyTasks.tsx'
 import Audit from './pages/Audit.tsx'
 import People from './pages/People.tsx'
 
@@ -111,6 +112,8 @@ export default function Workspace({ user, onUser, onLogout }: Props) {
             <div className="settings-page">
               {page === 'account' ? (
                 <Account user={user} onUser={onUser} areas={areas} />
+              ) : page === 'mine' ? (
+                <MyTasks onOpen={openTask} />
               ) : page === 'people' ? (
                 <People me={user} access={access} onSaved={loadAccess} />
               ) : page === 'areas' ? (

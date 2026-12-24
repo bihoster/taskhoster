@@ -103,6 +103,25 @@ class ProjectListOut(ProjectOut):
     tasks: int = 0
 
 
+class ProjectPatch(BaseModel):
+    name: str | None = Field(None, min_length=1, max_length=60)
+    archived: bool | None = None
+
+    trim = field_validator("name", mode="before")(_trim)
+
+
+class MyTask(BaseModel):
+    task_id: int
+    title: str
+    due: date | None
+    priority: str
+    column: str
+    workspace_id: int
+    project_id: int
+    area: str
+    project: str
+
+
 class ColumnOut(ProjectOut):
     pass
 

@@ -4,13 +4,29 @@ import { plain } from '../format.ts'
 import { useDropdownMenu } from '../hooks/useDropdownMenu.ts'
 import Icon from './Icon.tsx'
 
-type Props = { projects: Project[]; current: Project; onPick: (id: number) => void; onNew?: () => void }
+type Props = {
+  projects: Project[]
+  current: Project
+  onPick: (id: number) => void
+  onNew?: () => void
+  // So aparecem para quem pode organizar o quadro
+  onRename?: () => void
+  onArchive?: () => void
+  archived?: Project[]
+  onRestore?: (id: number) => void
+}
 
 /** Nome do projeto que abre a lista de todos, com busca. */
-export default function ProjectPicker({ projects, current, onPick, onNew }: Props) {
+export default function ProjectPicker({ projects, current, onPick, onNew, onRename, onArchive, archived = [], onRestore }: Props) {
   const { open, setOpen, containerRef, triggerRef } = useDropdownMenu()
   const [query, setQuery] = useState('')
   const found = projects.filter((p) => plain(p.name).includes(plain(query.trim())))
+
+  const action = (icon: string, label: string, run: () => void) => (
+    <button type="button" className="add add-section" onClick={() => { setOpen(false); run() }}>
+      <Icon name={icon} size={18} />{label}
+    </button>
+  )
 
   function pick(id: number) {
     setOpen(false)
@@ -38,10 +54,20 @@ export default function ProjectPicker({ projects, current, onPick, onNew }: Prop
             ))}
           </ul>
           {found.length === 0 && <p className="muted">Nenhum projeto encontrado</p>}
-          {onNew && (
-            <button type="button" className="add add-section" onClick={() => { setOpen(false); onNew() }}>
-              <Icon name="add" size={18} />Novo projeto
-            </button>
+          {onNew && action('add', 'Novo projeto', onNew)}
+          {onRename && action('edit', 'Renomear este projeto', onRename)}
+          {onArchive && action('inventory_2', 'Arquivar este projeto', onArchive)}
+          {onRestore && archived.length > 0 && (
+            <details className="project-archived">
+              <summary>Arquivados ({archived.length})</summary>
+              {archived.map((p) => (
+                <div key={p.id}>
+                  <span>{p.name}</span>
+                  <button type="button" className="btn btn-secondary btn-sm" aria-label={`Restaurar ${p.name}`}
+                    onClick={() => { setOpen(false); onRestore(p.id) }}>Restaurar</button>
+                </div>
+              ))}
+            </details>
           )}
         </div>
       )}

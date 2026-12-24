@@ -29,6 +29,17 @@ export type Workspace = {
 }
 
 export type Priority = 'Alta' | 'Média' | 'Baixa'
+export type MyTask = {
+  task_id: number
+  title: string
+  due: string | null
+  priority: string
+  column: string
+  workspace_id: number
+  project_id: number
+  area: string
+  project: string
+}
 export type Project = { id: number; name: string; tasks?: number }
 export type Column = { id: number; name: string }
 export type Lane = Column

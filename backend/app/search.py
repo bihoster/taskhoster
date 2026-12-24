@@ -26,7 +26,7 @@ def search(q: str = Query(min_length=1, max_length=100), user: User = Depends(se
         .join(Project, Project.id == Task.project_id)
         .join(Workspace, Workspace.id == Project.workspace_id)
         .join(Membership, (Membership.workspace_id == Workspace.id) & (Membership.user_id == user.id))
-        .where(found, Workspace.archived.is_not(True)).order_by(Task.id.desc()).limit(10)
+        .where(found, Workspace.archived.is_not(True), Project.archived.is_not(True)).order_by(Task.id.desc()).limit(10)
     )
     return [{"workspace_id": project.workspace_id, "project_id": project.id, "task_id": task.id,
              "title": task.title, "area": area} for task, project, area in rows]

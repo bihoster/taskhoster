@@ -473,3 +473,21 @@ fieldset.plain:disabled textarea.title:hover { border-color: transparent; }
 /* Com o dedo, arrastar de lado move a barra; para cima e para baixo continua rolando */
 .time-bar:has(.time-edge) :is(.time-body, .time-edge) { touch-action: pan-y; }
 .panel-error { margin: 0; padding: 8px 16px; border-radius: 0; }
+.project-archived { margin-top: 6px; padding: 4px 8px; font-size: 13px; }
+.project-archived summary { cursor: pointer; color: var(--color-text-muted); }
+.project-archived div { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; }
+.mine-group h2 { margin: 20px 0 8px; font-size: 14px; }
+.mine-group h2 span { color: var(--color-text-muted); font-weight: 400; }
+.mine-group ul { margin: 0; padding: 0; list-style: none; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); overflow: hidden; }
+.mine-group li + li { border-top: 1px solid var(--color-border); }
+.mine-group li button { display: grid; grid-template-columns: 62px minmax(0, 1fr) minmax(0, 1fr) 64px; gap: 12px; align-items: center; width: 100%; padding: 10px 14px; border: 0; background: transparent; color: inherit; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.mine-group li button:hover, .mine-group li button:focus-visible { background: var(--color-surface-hover); }
+.mine-group strong { font-weight: 500; overflow-wrap: anywhere; }
+.mine-group small, .mine-where { color: var(--color-text-muted); }
+.mine-due { justify-self: end; }
+@media (max-width: 700px) {
+  .mine-group li button { grid-template-columns: minmax(0, 1fr) auto; }
+  .mine-group li small { display: none; }
+  .mine-where { grid-column: 1; grid-row: 2; }
+  .mine-due { grid-column: 2; grid-row: 1; }
+}

@@ -47,6 +47,8 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
 
   const [renaming, setRenaming] = useState<BoardItem>()
   const [removing, setRemoving] = useState<BoardItem>()
+  const [projectAction, setProjectAction] = useState<'rename' | 'archive'>()
+  const [archivedProjects, setArchivedProjects] = useState<Project[]>([])
 
   const project = projects?.find((p) => p.id === projectId) ?? projects?.[0]
   // So mostra o quadro que pertence ao projeto escolhido, mesmo que uma resposta antiga chegue depois
@@ -57,6 +59,7 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
   const fail = (e: Error) => setError(e.message)
 
   const loadProjects = () => api<Project[]>(`${base}/projects`).then(setProjects).catch(fail)
+  const loadArchived = () => api<Project[]>(`${base}/projects?archived=true`).then(setArchivedProjects).catch(fail)
   const loadBoard = (id: number) =>
     api<Data>(`${base}/projects/${id}/board`).then((d) => setData({ ...d, projectId: id })).catch(fail)
   const loadHistory = (id: number) =>
@@ -73,6 +76,7 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
 
   useEffect(() => {
     loadProjects()
+    if (allowed('projeto.criar')) loadArchived()
     api<User[]>(`${base}/members`).then(setMembers).catch(fail)
   }, [])
   useEffect(() => { if (project) loadBoard(project.id) }, [project?.id])
@@ -157,6 +161,26 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
     setOpenId(null)
   }
 
+  // Arquivar ou restaurar; o restaurado ja abre
+  async function archiveProject(id: number, value: boolean) {
+    setError('')
+    try {
+      await api(`${base}/projects/${id}`, 'PATCH', { archived: value })
+      await Promise.all([loadProjects(), loadArchived()])
+      setProjectId(value ? undefined : id)
+      setOpenId(null)
+      setFilter(NO_FILTER)
+      toast(value ? 'Projeto arquivado.' : 'Projeto restaurado.')
+    } catch (e) {
+      fail(e as Error)
+    }
+  }
+
+  async function renameProject(name: string) {
+    await api(`${base}/projects/${project!.id}`, 'PATCH', { name })
+    await loadProjects()
+  }
+
   async function createColumn(name: string) {
     await api(`${base}/projects/${project!.id}/columns`, 'POST', { name })
     await loadBoard(project!.id)
@@ -220,7 +244,10 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
               <span className="board-slash" aria-hidden="true">/</span>
               <ProjectPicker projects={projects} current={project}
                 onPick={(id) => { setProjectId(id); setOpenId(null); setFilter(NO_FILTER) }}
-                onNew={allowed('projeto.criar') ? () => setNaming('project') : undefined} />
+                onNew={allowed('projeto.criar') ? () => setNaming('project') : undefined}
+                onRename={allowed('projeto.criar') ? () => setProjectAction('rename') : undefined}
+                onArchive={allowed('projeto.criar') ? () => setProjectAction('archive') : undefined}
+                archived={archivedProjects} onRestore={allowed('projeto.criar') ? (id) => void archiveProject(id, false) : undefined} />
             </>
           )}
           <div className="board-bar-end">
@@ -245,7 +272,14 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
         </div>
         <div className="board-canvas">
           {error && <p className="auth-error" role="alert">{error}</p>}
-          {!project && <p className="empty-state">Esta área ainda não tem projeto. Crie o primeiro.</p>}
+          {!project && (
+            <div className="empty-state">
+              <p>Esta área não tem projeto ativo. Crie um no botão Novo.</p>
+              {archivedProjects.map((p) => (
+                <button key={p.id} type="button" className="btn btn-secondary btn-sm" onClick={() => void archiveProject(p.id, false)}>Restaurar {p.name}</button>
+              ))}
+            </div>
+          )}
           {board && view === 'list' && <ListView tasks={visible} all={board.tasks} columns={board.columns} members={members} onOpen={setOpenId} />}
           {board && view === 'month' && <MonthView tasks={visible} doneColumn={board.columns.at(-1)?.id} onOpen={setOpenId} />}
           {board && view === 'timeline' && <Timeline tasks={visible} lanes={board.lanes} canEdit={allowed('tarefa.editar')} onOpen={setOpenId}
@@ -279,6 +313,16 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
       {renaming && (
         <NameModal title={renaming.kind === 'column' ? 'Renomear coluna' : 'Renomear raia'} label="Nome" initial={renaming.name}
           onClose={() => setRenaming(undefined)} onSave={(name) => rename(renaming, name)} />
+      )}
+      {project && projectAction === 'rename' && (
+        <NameModal title="Renomear projeto" label="Nome" initial={project.name} maxLength={60}
+          onClose={() => setProjectAction(undefined)} onSave={renameProject} />
+      )}
+      {project && projectAction === 'archive' && (
+        <ConfirmDialog title="Arquivar projeto" confirmLabel="Arquivar"
+          message={`Arquivar o projeto "${project.name}"? Ele e as tarefas somem das telas. Nada é apagado, e dá para restaurar.`}
+          onCancel={() => setProjectAction(undefined)}
+          onConfirm={() => { setProjectAction(undefined); void archiveProject(project.id, true) }} />
       )}
       {removing && (
         <ConfirmDialog title={removing.kind === 'column' ? 'Excluir coluna' : 'Excluir raia'} confirmLabel="Excluir"

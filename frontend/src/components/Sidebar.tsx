@@ -3,7 +3,7 @@ import type { Access, Workspace } from '../api.ts'
 import AreaSwitcher from './AreaSwitcher.tsx'
 import Icon from './Icon.tsx'
 
-export type Page = 'board' | 'people' | 'areas' | 'audit' | 'admin' | 'account'
+export type Page = 'board' | 'mine' | 'people' | 'areas' | 'audit' | 'admin' | 'account'
 
 type Props = {
   page: Page
@@ -19,6 +19,7 @@ type Props = {
 export default function Sidebar({ page, access, areas, areaId, onArea, onNewArea, onAreaSettings, onPage }: Props) {
   const modules: { show: boolean; page: Page; icon: string; label: string }[] = [
     { show: true, page: 'board', icon: 'view_kanban', label: 'Quadro' },
+    { show: true, page: 'mine', icon: 'task_alt', label: 'Minhas tarefas' },
     { show: can(access, 'usuarios.gerenciar') || can(access, 'permissoes.editar'), page: 'people', icon: 'group', label: 'Gerenciar usuários' },
     { show: can(access, 'areas.criar') || canSomewhere(access, 'area.participantes') || canSomewhere(access, 'area.configurar'), page: 'areas', icon: 'folder_copy', label: 'Áreas de trabalho' },
     { show: canSomewhere(access, 'auditoria.ver') || can(access, 'auditoria.ver-tudo'), page: 'audit', icon: 'fact_check', label: 'Auditoria' },

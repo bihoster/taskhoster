@@ -44,7 +44,8 @@ def _warn_due(db: Session, user: User) -> None:
         .join(Membership, (Membership.workspace_id == Project.workspace_id) & (Membership.user_id == user.id))
         .join(Workspace, Workspace.id == Project.workspace_id)
         .where(Task.assignee_id == user.id, Task.due <= today + timedelta(days=1), Task.done.is_not(True),
-               Task.archived.is_not(True), Workspace.archived.is_not(True))
+               Task.archived.is_not(True), Workspace.archived.is_not(True),
+               Project.archived.is_not(True))
     ).all()
     finished: dict[int, int] = {}
     for task in tasks:
@@ -86,7 +87,7 @@ def mine(user: User = Depends(security.current_user), db: Session = Depends(get_
         .join(Project, Project.id == Task.project_id)
         .join(Membership, (Membership.workspace_id == Project.workspace_id) & (Membership.user_id == user.id))
         .join(Workspace, Workspace.id == Project.workspace_id)
-        .where(Notification.user_id == user.id, Workspace.archived.is_not(True))
+        .where(Notification.user_id == user.id, Workspace.archived.is_not(True), Project.archived.is_not(True))
         .order_by(Notification.id.desc())
     )
     result, others, last = [], 0, {}

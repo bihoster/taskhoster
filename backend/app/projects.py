@@ -10,7 +10,7 @@ from app import access, security
 from app.db import get_db
 from app.models import Attachment, AuditLog, BoardColumn, ChecklistItem, Comment, Label, Lane, Membership, Project, Task, TaskLink, TaskLabel, User, Workspace
 from app.notifications import notify
-from app.schemas import BoardOut, ColumnMove, ColumnOut, HistoryOut, LaneOut, Named, NewTask, ProjectListOut, ProjectOut, TaskOut, TaskPatch
+from app.schemas import BoardOut, ColumnMove, ColumnOut, HistoryOut, LaneOut, Named, NewTask, ProjectListOut, ProjectOut, ProjectPatch, TaskOut, TaskPatch
 from app.workspaces import member_workspace
 
 router = APIRouter(prefix="/api/workspaces/{workspace_id}")
@@ -19,14 +19,15 @@ DEFAULT_COLUMNS = ("A fazer", "Em andamento", "Em revisão", "Concluído")
 
 def _project(db: Session, workspace: Workspace, project_id: int) -> Project:
     project = db.get(Project, project_id)
-    if not project or project.workspace_id != workspace.id:
+    if not project or project.workspace_id != workspace.id or project.archived:
         raise HTTPException(404, "Projeto não encontrado")
     return project
 
 
 def _task(db: Session, workspace: Workspace, task_id: int) -> Task:
     task = db.get(Task, task_id)
-    if not task or db.get(Project, task.project_id).workspace_id != workspace.id:
+    project = db.get(Project, task.project_id) if task else None
+    if not project or project.workspace_id != workspace.id or project.archived:
         raise HTTPException(404, "Tarefa não encontrada")
     return task
 
@@ -79,11 +80,12 @@ def _place(db: Session, task: Task, before_id: int | None) -> bool:
 
 
 @router.get("/projects", response_model=list[ProjectListOut])
-def list_projects(workspace: Workspace = Depends(member_workspace), db: Session = Depends(get_db)):
+def list_projects(archived: bool = False, workspace: Workspace = Depends(member_workspace), db: Session = Depends(get_db)):
     counts = dict(db.execute(select(Task.project_id, func.count()).join(Project, Project.id == Task.project_id)
                              .where(Project.workspace_id == workspace.id, Task.archived.is_not(True))
                              .group_by(Task.project_id)).all())
-    projects = db.scalars(select(Project).where(Project.workspace_id == workspace.id).order_by(Project.name))
+    hidden = Project.archived.is_(True) if archived else Project.archived.is_not(True)
+    projects = db.scalars(select(Project).where(Project.workspace_id == workspace.id, hidden).order_by(Project.name))
     return [ProjectListOut(id=p.id, name=p.name, tasks=counts.get(p.id, 0)) for p in projects]
 
 
@@ -96,6 +98,28 @@ def new_project(data: Named, workspace: Workspace = Depends(member_workspace),
     db.flush()
     db.add_all(BoardColumn(project_id=project.id, name=name, position=i) for i, name in enumerate(DEFAULT_COLUMNS))
     security.audit(db, user, "projeto_criado", project.name, workspace_id=workspace.id)
+    db.commit()
+    return project
+
+
+@router.patch("/projects/{project_id}", response_model=ProjectOut)
+def change_project(project_id: int, data: ProjectPatch, workspace: Workspace = Depends(member_workspace),
+                   user: User = Depends(security.current_user), db: Session = Depends(get_db)):
+    access.require(db, user, "projeto.criar", workspace.id)
+    # Nao usa _project: o arquivado precisa ser alcancado para voltar
+    project = db.get(Project, project_id)
+    if not project or project.workspace_id != workspace.id:
+        raise HTTPException(404, "Projeto não encontrado")
+    if data.name and data.name != project.name:
+        others = db.scalars(select(Project.name).where(Project.workspace_id == workspace.id, Project.id != project.id))
+        if data.name.lower() in (n.lower() for n in others):
+            raise HTTPException(409, "Já existe um projeto com este nome")
+        security.audit(db, user, "projeto_renomeado", f'"{project.name}" para "{data.name}"', workspace_id=workspace.id)
+        project.name = data.name
+    if data.archived is not None and data.archived != bool(project.archived):
+        action = "projeto_arquivado" if data.archived else "projeto_restaurado"
+        security.audit(db, user, action, project.name, workspace_id=workspace.id)
+        project.archived = data.archived
     db.commit()
     return project
 
