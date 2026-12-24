@@ -627,3 +627,30 @@ fieldset.plain:disabled textarea.title:hover { border-color: transparent; }
 .list-edit .chip.list-date.done { background: var(--color-done); }
 .list-edit .chip-pop { font-size: 13px; white-space: normal; }
 .list-edit .chip-pop .card-priority { margin: 0; }
+/* Calendario */
+.month-toggle { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
+.month-tip { font-size: 12px; }
+.month-body.with-tray { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 10px; align-items: start; }
+.month-day { min-height: 112px; }
+.month-day.weekend { background: color-mix(in srgb, var(--color-surface-hover) 60%, transparent); }
+.month-day.outside > small { opacity: .45; }
+.month-day.outside .month-task { opacity: .55; }
+.month-day.today > small { align-self: flex-start; min-width: 20px; padding: 0 5px; border-radius: var(--radius-sm); background: var(--color-accent); color: #fff; text-align: center; }
+.month-day.over, .month-tray.over { outline: 2px dashed var(--color-primary-text); outline-offset: -2px; background: var(--color-surface-hover); }
+.month-task { display: flex; flex: none; align-items: center; gap: 4px; width: 100%; min-height: 26px; padding: 2px 4px; border: 1px solid var(--color-border); background: var(--color-surface); }
+.month-task:hover { border-color: var(--color-primary-text); }
+.month-task[draggable="true"] { cursor: grab; }
+.month-title { display: -webkit-box; flex: 1; min-width: 0; overflow: hidden; overflow-wrap: anywhere; line-height: 1.25; white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.month-task .card-priority { flex: none; }
+.month-task .user-avatar { flex: none; width: 18px; height: 18px; margin: 0; font-size: 8px; }
+.month-task.late { border-color: var(--color-danger); background: color-mix(in srgb, var(--color-danger) 14%, var(--color-surface)); color: inherit; }
+.month-task.done { border-color: transparent; background: color-mix(in srgb, var(--color-done) 14%, var(--color-surface)); text-decoration: none; opacity: .75; }
+.month-task.done .card-priority { color: var(--color-done); }
+.month-task.done .month-title { text-decoration: line-through; }
+.month-tray { display: flex; flex-direction: column; gap: 4px; max-height: 620px; overflow-y: auto; padding: 8px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
+.month-tray strong { margin-bottom: 4px; font-size: 13px; }
+@media (max-width: 800px) {
+  .month-body.with-tray { grid-template-columns: minmax(0, 1fr); }
+  .month-tip { display: none; }
+  .month-grid .month-task .card-priority, .month-grid .month-task .user-avatar { display: none; }
+}

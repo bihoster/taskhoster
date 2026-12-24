@@ -23,7 +23,8 @@ test('a lista ordena pelo titulo e abre a tarefa', () => {
 test('o calendario mostra quem tem prazo e conta quem nao tem', () => {
   const open = vi.fn()
   render(<MonthView tasks={tasks} onOpen={open} />)
-  expect(screen.getByText('1 sem prazo, fora do calendário')).toBeDefined()
+  fireEvent.click(screen.getByRole('button', { name: '1 sem prazo' }))
+  expect(screen.getByRole('button', { name: 'Beta' })).toBeDefined()
   fireEvent.click(screen.getByRole('button', { name: 'Alfa' }))
   expect(open).toHaveBeenCalledWith(2)
 })
@@ -59,4 +60,14 @@ test('troca a situacao e a prioridade na propria linha, sem abrir a tarefa', () 
   fireEvent.click(screen.getByRole('option', { name: /Alta/ }))
   expect(change).toHaveBeenCalledWith(1, { priority: 'Alta' })
   expect(open).not.toHaveBeenCalled()
+})
+
+test('soltar uma tarefa sem prazo num dia define o prazo', () => {
+  const change = vi.fn()
+  render(<MonthView tasks={tasks} onOpen={() => undefined} onChange={change} />)
+  const today = new Date().toLocaleDateString('en-CA')
+  const [y, m] = today.split('-')
+  const dataTransfer = { types: ['application/x-taskhoster-due'], getData: () => '1', setData: () => undefined }
+  fireEvent.drop(screen.getByRole('group', { name: `20/${m}/${y}` }), { dataTransfer })
+  expect(change).toHaveBeenCalledWith(1, { due: `${y}-${m}-20` })
 })

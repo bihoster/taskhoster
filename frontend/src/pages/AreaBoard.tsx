@@ -307,7 +307,8 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
           {board && view === 'list' && <ListView key={board.projectId} tasks={visible} all={board.tasks} labels={board.labels} columns={board.columns} members={members} onOpen={setOpenId}
             onBulk={allowed('tarefa.editar') ? changeMany : undefined}
             onChange={allowed('tarefa.editar') ? (id, patch) => void change(id, patch) : undefined} />}
-          {board && view === 'month' && <MonthView tasks={visible} doneColumn={board.columns.at(-1)?.id} onOpen={setOpenId} />}
+          {board && view === 'month' && <MonthView key={board.projectId} tasks={visible} members={members} doneColumn={board.columns.at(-1)?.id} onOpen={setOpenId}
+            onChange={allowed('tarefa.editar') ? (id, patch) => void change(id, patch) : undefined} />}
           {board && view === 'timeline' && <Timeline tasks={visible} lanes={board.lanes} canEdit={allowed('tarefa.editar')} onOpen={setOpenId}
             onChange={(id, dates) => void change(id, dates)} />}
           {board && view === 'board' && (
