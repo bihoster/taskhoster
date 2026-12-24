@@ -1,24 +1,17 @@
-import { useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import type { Comment, Entry, User } from '../api.ts'
 import { moment, plain } from '../format.ts'
 import Icon from './Icon.tsx'
+import RichText from './RichText.tsx'
 import UserAvatar from './UserAvatar.tsx'
 
-type Props = { comments: Comment[]; history: Entry[]; members: User[]; onSend: (body: string) => Promise<boolean>; canSend: boolean }
-
-// Destaca os nomes citados. Os longos vem primeiro, para "@Ana Maria" nao parar em "@Ana"
-function highlight(body: string, members: User[]): ReactNode[] {
-  const names = members.map((m) => m.name).sort((a, b) => b.length - a.length)
-    .map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-  if (!names.length) return [body]
-  return body.split(new RegExp(`(@(?:${names.join('|')}))`, 'i'))
-    .map((part, i) => (i % 2 ? <span key={i} className="mention">{part}</span> : part))
-}
+type Props = { comments: Comment[]; history: Entry[]; members: User[]; onSend: (body: string) => Promise<boolean>; canSend: boolean; onEdit: (id: number, body: string) => Promise<boolean> }
 
 /** Conversa e historico juntos, do mais novo para o mais antigo. */
-export default function Comments({ comments, history, members, onSend, canSend }: Props) {
+export default function Comments({ comments, history, members, onSend, canSend, onEdit }: Props) {
   const [showHistory, setShowHistory] = useState(true)
   const [body, setBody] = useState('')
+  const [editing, setEditing] = useState<{ id: number; body: string }>()
   const [caret, setCaret] = useState(0)
   const [active, setActive] = useState(0)
   const [closed, setClosed] = useState(false)
@@ -66,9 +59,9 @@ export default function Comments({ comments, history, members, onSend, canSend }
 
   // O registro "comentou" repetiria o proprio comentario
   const items = [
-    ...comments.map((c) => ({ key: `c${c.id}`, at: c.at, who: c.who, body: c.body as string | null, what: '' })),
+    ...comments.map((c) => ({ key: `c${c.id}`, at: c.at, who: c.who, body: c.body as string | null, what: '', comment: c as Comment | undefined })),
     ...(showHistory ? history.filter((h) => h.what !== 'comentou') : [])
-      .map((h, i) => ({ key: `h${i}-${h.at}`, at: h.at, who: h.who, body: null, what: h.what })),
+      .map((h, i) => ({ key: `h${i}-${h.at}`, at: h.at, who: h.who, body: null, what: h.what, comment: undefined })),
   ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
   // Mudancas seguidas da mesma pessoa, em poucos minutos, viram um grupo que abre ao clicar
   const feed: (typeof items)[] = []
@@ -129,7 +122,27 @@ export default function Comments({ comments, history, members, onSend, canSend }
                 )}
               </span>
             ) : (
-              <span><strong>{item.who}</strong><small>{moment(item.at)}</small><span className="bubble">{highlight(item.body, members)}</span></span>
+              <div className="said">
+                <strong>{item.who}</strong><small>{moment(item.at)}{item.comment?.edited && ' · editado'}</small>
+                {editing && editing.id === item.comment?.id ? (
+                  <form onSubmit={async (e) => { e.preventDefault(); if (editing.body.trim() && (await onEdit(editing.id, editing.body))) setEditing(undefined) }}
+                    onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setEditing(undefined) } }}>
+                    <textarea className="input" aria-label="Editar comentário" rows={3} maxLength={5000} autoFocus value={editing.body}
+                      onChange={(e) => setEditing({ ...editing, body: e.target.value })} />
+                    <div className="form-actions">
+                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(undefined)}>Cancelar</button>
+                      <button type="submit" className="btn btn-primary btn-sm">Salvar</button>
+                    </div>
+                  </form>
+                ) : (
+                  <>
+                    <div className="bubble"><RichText text={item.body} members={members} /></div>
+                    {item.comment?.mine && canSend && (
+                      <button type="button" className="add edit-comment" onClick={() => setEditing({ id: item.comment!.id, body: item.body! })}>Editar</button>
+                    )}
+                  </>
+                )}
+              </div>
             )}
           </li>
         ))}

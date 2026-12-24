@@ -46,6 +46,8 @@ def _add_missing_columns(bind) -> None:
         for name, kind in (("registered_via", "TEXT"), ("google_linked", "BOOLEAN")):
             if name not in existing:
                 connection.exec_driver_sql(f"ALTER TABLE users ADD COLUMN {name} {kind}")
+        if "edited_at" not in {row[1] for row in connection.exec_driver_sql("PRAGMA table_info(comments)")}:
+            connection.exec_driver_sql("ALTER TABLE comments ADD COLUMN edited_at DATETIME")
         if "due_key" not in {row[1] for row in connection.exec_driver_sql("PRAGMA table_info(notifications)")}:
             connection.exec_driver_sql("ALTER TABLE notifications ADD COLUMN due_key VARCHAR(20)")
         # Aviso comum tem a chave vazia, e o SQLite nao considera vazios como repetidos

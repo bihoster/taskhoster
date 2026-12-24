@@ -38,3 +38,18 @@ def test_comentar_mencionar_e_avisar(admin):
     admin.post("/api/auth/login", json=BRUNO)
     assert admin.get("/api/notifications").json() == []
     assert admin.get(f"{base}/tasks/{task}/comments").status_code == 404
+
+
+def test_so_o_autor_edita_e_o_texto_antigo_fica(admin):
+    base, project, columns = make_project(admin)
+    bruno = admin.post("/api/users", json=BRUNO).json()["id"]
+    admin.post("/api/workspaces/1/members", json={"user_id": bruno})
+    task = admin.post(f"{base}/projects/{project}/tasks", json={"title": "A", "column_id": columns[0]}).json()["id"]
+    url = f"{base}/tasks/{task}/comments"
+    comment = admin.post(url, json={"body": "antes"}).json()["id"]
+    edited = admin.patch(f"{url}/{comment}", json={"body": "depois"}).json()
+    assert (edited["body"], edited["edited"], edited["mine"]) == ("depois", True, True)
+    assert admin.get(f"{base}/tasks/{task}/history").json()[-1]["what"] == 'editou um comentário. Antes: "antes"'
+    admin.post("/api/auth/login", json=BRUNO)
+    assert admin.patch(f"{url}/{comment}", json={"body": "outro"}).status_code == 403
+    assert admin.get(url).json()[0]["mine"] is False

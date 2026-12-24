@@ -249,6 +249,9 @@ class CommentOut(BaseModel):
     who: str
     body: str
     at: datetime
+    # So o autor pode editar
+    mine: bool
+    edited: bool
 
 
 class NotificationOut(BaseModel):

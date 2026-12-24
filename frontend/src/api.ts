@@ -63,7 +63,7 @@ export type Act = (path: string, method: string, body?: unknown) => Promise<bool
 export type Entry = { who: string; what: string; at: string }
 export type TaskChange = Partial<Omit<Task, 'id'>> & { before_id?: number | null }
 export type Attachment = { id: number; name: string; size: number }
-export type Comment = { id: number; who: string; body: string; at: string }
+export type Comment = { id: number; who: string; body: string; at: string; mine?: boolean; edited?: boolean }
 export type Notice = {
   id: number
   text: string

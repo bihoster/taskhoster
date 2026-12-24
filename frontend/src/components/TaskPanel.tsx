@@ -3,6 +3,7 @@ import type { Act, Attachment, CheckItem, Column, Comment, Entry, Label, Lane, T
 import Attachments from './Attachments.tsx'
 import Checklist from './Checklist.tsx'
 import Comments from './Comments.tsx'
+import Description from './Description.tsx'
 import Icon from './Icon.tsx'
 import Labels from './Labels.tsx'
 import Relations from './Relations.tsx'
@@ -41,7 +42,6 @@ type Props = {
 export default function TaskPanel({ canEdit, canComment, canAttach, canManage, fresh, task, columns, lanes, members, history, files, filesUrl, onClose, onChange, onUpload, comments, onComment, labels, projectId, checklist, act, onCopy, tasks, canCreate, onOpen }: Props) {
   const pressed = useRef(false)
   const [labeling, setLabeling] = useState(false)
-  const [describing, setDescribing] = useState(false)
   const [dropping, setDropping] = useState(false)
   const attachable = canAttach && !task.archived
 
@@ -68,7 +68,7 @@ export default function TaskPanel({ canEdit, canComment, canAttach, canManage, f
   // Esc fecha a janela, mas so quando nao ha menu, busca ou outra janela aberta por cima
   useEffect(() => {
     function keys(event: KeyboardEvent) {
-      if (event.key === 'Escape' && !document.querySelector('.chip-pop, .mention-options, .viewer, .label-picker, .modal-overlay, .topbar-menu-dropdown')) close()
+      if (event.key === 'Escape' && !document.querySelector('.chip-pop, .mention-options, .viewer, .label-picker, .modal-overlay, .topbar-menu-dropdown, textarea[aria-label="Editar comentário"]')) close()
     }
     document.addEventListener('keydown', keys, true)
     return () => document.removeEventListener('keydown', keys, true)
@@ -134,19 +134,7 @@ export default function TaskPanel({ canEdit, canComment, canAttach, canManage, f
                 createdBy={history.find((h) => h.what.startsWith('criou a tarefa'))?.who} />
             </fieldset>
             <Labels task={task} labels={labels} projectId={projectId} canManage={canManage} act={act} picking={labeling} onPicking={setLabeling} />
-            {task.description || describing ? (
-              <fieldset className="plain" disabled={!canEdit}>
-                <h3><Icon name="subject" size={18} />Descrição</h3>
-                <textarea className="input" aria-label="Descrição" rows={4} maxLength={10000} placeholder="Adicione uma descrição"
-                  autoFocus={describing && !task.description} key={`d${task.description}`} defaultValue={task.description}
-                  onBlur={(e) => {
-                    if (e.target.value !== task.description) onChange({ description: e.target.value })
-                    else if (!e.target.value) setDescribing(false)
-                  }} />
-              </fieldset>
-            ) : canEdit && (
-              <button type="button" className="add add-section" onClick={() => setDescribing(true)}><Icon name="subject" size={18} />Adicionar descrição</button>
-            )}
+            <Description value={task.description} canEdit={canEdit} onSave={(description) => onChange({ description })} />
             <Relations task={task} tasks={tasks} columns={columns} canEdit={canEdit} canCreate={canCreate} act={act} onOpen={onOpen} />
             <Checklist taskId={task.id} items={checklist} canEdit={canEdit} act={act} />
             <section>
@@ -167,7 +155,8 @@ export default function TaskPanel({ canEdit, canComment, canAttach, canManage, f
             </section>
           </div>
           <div className="task-side">
-            <Comments comments={comments} history={history} members={members} onSend={onComment} canSend={canComment} />
+            <Comments comments={comments} history={history} members={members} onSend={onComment} canSend={canComment}
+              onEdit={(id, body) => act(`/tasks/${task.id}/comments/${id}`, 'PATCH', { body })} />
           </div>
         </div>
       </div>

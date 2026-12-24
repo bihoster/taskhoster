@@ -391,3 +391,16 @@ button.time-name:hover { background: var(--color-surface-hover); }
 .board .card strong { padding-right: 24px; }
 .filter-panel.quick-panel { position: fixed; right: auto; width: 240px; color: var(--color-text); }
 @media (hover: none) { .quick-button { opacity: 1; } }
+.rich p { margin: 0 0 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.rich p:last-child, .rich ul:last-child, .rich ol:last-child { margin-bottom: 0; }
+.rich ul, .rich ol { margin: 0 0 6px; padding-left: 20px; }
+.rich li, .feed .rich li { display: list-item; margin: 0; }
+.rich a { color: var(--color-accent); overflow-wrap: anywhere; }
+.description { padding: 10px 12px; border: 1px solid var(--color-border); border-radius: var(--radius-md); font-size: 14px; }
+.description.editable { cursor: text; }
+.description > .add { margin-top: 6px; }
+.format-bar { display: flex; gap: 4px; margin-bottom: 6px; }
+.said { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.said .bubble { white-space: normal; }
+.said textarea { width: 100%; margin: 4px 0; }
+.edit-comment { font-size: 11px; }

@@ -204,6 +204,7 @@ class Comment(Base):
     task_id: Mapped[int] = mapped_column(ForeignKey("tasks.id"))
     author_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
     body: Mapped[str] = mapped_column(Text)
+    edited_at: Mapped[datetime | None]
     created_at: Mapped[datetime] = mapped_column(default=now)
 
 
