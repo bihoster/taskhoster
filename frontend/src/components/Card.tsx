@@ -36,26 +36,24 @@ export default function Card({ task, owner, done, labels, draggable, onOpen, onD
   return (
     <button type="button" className="card" draggable={draggable} onClick={onOpen}
       onDragStart={onDragStart} onDragEnd={onDragEnd} onDragOver={onDragOver}>
-      {tags.length > 0 && <span className="label-row">{tags.map((l) => <span key={l.id} className="label" style={{ background: l.color }}>{l.name}</span>)}</span>}
-      <strong>{task.title}</strong>
-      {(due || task.done || task.description || task.comments || task.files || task.check_total) ? (
-        <span className="card-badges">
-          {due && (
-            <span className={`card-due ${due[0]}`} title={`${due[1]}: ${day(task.due!)}`}>
-              <Icon name={due[0] === 'done' ? 'check_circle' : 'schedule'} size={14} />{day(task.due!).slice(0, 5)}
-            </span>
-          )}
-          {task.done && !due && <span className="card-due done" title="Concluída"><Icon name="check_circle" size={14} />Concluída</span>}
-          {!!task.check_total && (
-            <span className={task.check_done === task.check_total ? 'card-due done' : undefined} title="Checklist">
-              <Icon name="checklist" size={14} />{task.check_done}/{task.check_total}
-            </span>
-          )}
-          {task.description && <span title="Tem descrição"><Icon name="notes" size={14} /></span>}
-          {!!task.comments && <span title="Comentários"><Icon name="chat_bubble" size={14} />{task.comments}</span>}
-          {!!task.files && <span title="Anexos"><Icon name="attach_file" size={14} />{task.files}</span>}
-        </span>
-      ) : null}
+      <strong title={task.title}>{task.title}</strong>
+      <span className="card-labels">{tags.map((l) => <span key={l.id} className="label" title={l.name} style={{ background: l.color }}>{l.name}</span>)}</span>
+      <span className="card-badges">
+        {due && (
+          <span className={`card-due ${due[0]}`} title={`${due[1]}: ${day(task.due!)}`}>
+            <Icon name={due[0] === 'done' ? 'check_circle' : 'schedule'} size={14} />{day(task.due!).slice(0, 5)}
+          </span>
+        )}
+        {task.done && !due && <span className="card-due done" title="Concluída"><Icon name="check_circle" size={14} />Concluída</span>}
+        {!!task.check_total && (
+          <span className={task.check_done === task.check_total ? 'card-due done' : undefined} title="Checklist">
+            <Icon name="checklist" size={14} />{task.check_done}/{task.check_total}
+          </span>
+        )}
+        {task.description && <span title="Tem descrição"><Icon name="notes" size={14} /></span>}
+        {!!task.comments && <span title="Comentários"><Icon name="chat_bubble" size={14} />{task.comments}</span>}
+        {!!task.files && <span title="Anexos"><Icon name="attach_file" size={14} />{task.files}</span>}
+      </span>
       <span className="card-foot">
         <span className={`card-priority ${level}`} title={`Prioridade ${task.priority.toLowerCase()}`}>
           <Icon name={icon} size={18} />

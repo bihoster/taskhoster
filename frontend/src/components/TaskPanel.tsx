@@ -92,9 +92,10 @@ export default function TaskPanel({ canEdit, canComment, canAttach, canManage, f
                     else e.target.value = task.title
                   }} />
               </div>
-              <TaskProps task={task} columns={columns} lanes={lanes} members={members} onChange={onChange} canEdit={canEdit} onAddLabel={() => setLabeling(true)} />
+              <TaskProps task={task} columns={columns} lanes={lanes} members={members} onChange={onChange} canEdit={canEdit} labels={labels} labeling={labeling} onLabeling={setLabeling}
+                createdBy={history.find((h) => h.what.startsWith('criou a tarefa'))?.who} />
             </fieldset>
-            <Labels task={task} labels={labels} projectId={projectId} canEdit={canEdit} canManage={canManage} act={act} picking={labeling} onPicking={setLabeling} />
+            <Labels task={task} labels={labels} projectId={projectId} canManage={canManage} act={act} picking={labeling} onPicking={setLabeling} />
             <fieldset className="plain" disabled={!canEdit}>
               <h3><Icon name="subject" size={18} />Descrição</h3>
               <textarea className="input" aria-label="Descrição" rows={4} maxLength={10000} placeholder="Adicione uma descrição"

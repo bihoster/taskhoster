@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import type { Column, Lane, Task, TaskChange, User } from '../api.ts'
+import type { Column, Label, Lane, Task, TaskChange, User } from '../api.ts'
 import { day, fullDate } from '../format.ts'
 import AssigneePicker from './AssigneePicker.tsx'
 import Calendar from './Calendar.tsx'
@@ -17,42 +17,49 @@ type Props = {
   members: User[]
   onChange: (change: TaskChange) => void
   canEdit: boolean
-  onAddLabel: () => void
+  labels: Label[]
+  labeling: boolean
+  onLabeling: (open: boolean) => void
+  createdBy?: string
 }
 
 const KINDS = [['Tarefa', 'task_alt', 'task'], ['Bug', 'bug_report', 'bug'], ['História', 'auto_stories', 'story']] as const
 const PRIORITIES = [['Alta', 'keyboard_double_arrow_up', 'high'], ['Média', 'drag_handle', 'medium'], ['Baixa', 'keyboard_arrow_down', 'low']] as const
 
-/** So o que esta preenchido aparece; o resto vira botao para adicionar. */
-export default function TaskProps({ task, columns, lanes, members, onChange, canEdit, onAddLabel }: Props) {
+/** Quadro de detalhes: cada campo tem lugar fixo, e o vazio mostra a acao no proprio lugar. */
+export default function TaskProps({ task, columns, lanes, members, onChange, canEdit, labels, labeling, onLabeling, createdBy }: Props) {
   const owner = members.find((m) => m.id === task.assignee_id)
   const done = !!task.done || (columns.length > 1 && columns[columns.length - 1].id === task.column_id)
   const [state, stateName] = task.due ? dueState(task.due, done) : ['', 'Prazo']
 
   const hasOwner = task.assignee_id !== null
   const hasLane = task.lane_id !== null
+  const chosen = labels.filter((l) => task.label_ids?.includes(l.id))
+  // Sem permissao de editar nao faz sentido convidar a preencher
+  const invite = (action: string) => (canEdit ? action : '—')
+  const plus = canEdit ? <Icon name="add" size={16} /> : undefined
 
   const assignee = (
-    <Chip label="Responsável" value={owner?.name ?? (hasOwner ? 'Fora da área' : 'Vazio')} text={hasOwner ? undefined : 'Responsável'} empty={!hasOwner}
-      icon={owner ? <UserAvatar name={owner.name} /> : <Icon name={hasOwner ? 'person' : 'add'} size={16} />}>
+    <Chip label="Responsável" value={owner?.name ?? (hasOwner ? 'Fora da área' : 'Vazio')} text={hasOwner ? undefined : invite('Atribuir')} empty={!hasOwner}
+      icon={owner ? <UserAvatar name={owner.name} /> : hasOwner ? <Icon name="person" size={16} /> : plus}>
       {(close) => <AssigneePicker members={members} value={task.assignee_id}
         onPick={(assignee_id) => { close(); if (assignee_id !== task.assignee_id) onChange({ assignee_id }) }} />}
     </Chip>
   )
   const due = (
-    <Chip label="Prazo" value={task.due ? `${day(task.due)}${state ? ` · ${stateName}` : ''}` : 'Vazio'} text={task.due ? undefined : 'Prazo'}
-      empty={!task.due} tone={state} icon={<Icon name={task.due ? 'event' : 'add'} size={16} />}>
+    <Chip label="Prazo" value={task.due ? `${day(task.due)}${state ? ` · ${stateName}` : ''}` : 'Vazio'} text={task.due ? undefined : invite('Definir')}
+      empty={!task.due} tone={state} icon={task.due ? <Icon name="event" size={16} /> : plus}>
       {(close) => <Calendar value={task.due} onPick={(date) => { close(); if (date !== task.due) onChange({ due: date }) }} />}
     </Chip>
   )
   const lane = (
-    <ChipMenu label="Raia" value={task.lane_id} onChange={(lane_id) => onChange({ lane_id })} empty={!hasLane} text={hasLane ? undefined : 'Raia'}
-      icon={hasLane ? undefined : <Icon name="add" size={16} />}
+    <ChipMenu label="Raia" value={task.lane_id} onChange={(lane_id) => onChange({ lane_id })} empty={!hasLane} text={hasLane ? undefined : invite('Definir')}
+      icon={hasLane ? undefined : plus}
       options={[{ value: null as number | null, label: 'Sem raia' }, ...lanes.map((l) => ({ value: l.id as number | null, label: l.name }))]} />
   )
   const requester = (
-    <Chip label="Solicitante" value={task.requester ?? 'Vazio'} text={task.requester ? undefined : 'Solicitante'} empty={!task.requester}
-      icon={task.requester ? <UserAvatar name={task.requester} /> : <Icon name="add" size={16} />}>
+    <Chip label="Solicitante" value={task.requester ?? 'Vazio'} text={task.requester ? undefined : invite('Informar')} empty={!task.requester}
+      icon={task.requester ? <UserAvatar name={task.requester} /> : plus}>
       {(close) => <RequesterPicker members={members} value={task.requester ?? null}
         onPick={(name) => { close(); if (name !== (task.requester ?? null)) onChange({ requester: name }) }} />}
     </Chip>
@@ -63,28 +70,30 @@ export default function TaskProps({ task, columns, lanes, members, onChange, can
   )
   return (
     <>
-      <div className="props">
-        {row('Situação', <ChipMenu label="Situação" tone="status" value={task.column_id} onChange={(column_id) => onChange({ column_id })}
-          options={columns.map((c) => ({ value: c.id, label: c.name }))} />)}
-        {row('Prioridade', <ChipMenu label="Prioridade" value={task.priority} onChange={(priority) => onChange({ priority })}
-          options={PRIORITIES.map(([value, icon, level]) => ({ value, label: value, icon: <span className={`card-priority ${level}`}><Icon name={icon} size={16} /></span> }))} />)}
-        {row('Tipo', <ChipMenu label="Tipo" value={task.kind ?? 'Tarefa'} onChange={(kind) => onChange({ kind })}
-          options={KINDS.map(([value, icon, tone]) => ({ value, label: value, icon: <span className={`card-kind ${tone}`}><Icon name={icon} size={16} /></span> }))} />)}
-        {hasOwner && row('Responsável', assignee)}
-        {task.due && row('Prazo', due)}
-        {hasLane && lanes.length > 0 && row('Raia', lane)}
-        {task.requester && row('Solicitante', requester)}
-        {task.created_at && row('Criada em', <span className="prop-fixed">{fullDate(task.created_at)}</span>)}
-      </div>
-      {canEdit && (
-        <div className="prop-add">
-          {!hasOwner && assignee}
-          {!task.requester && requester}
-          {!task.due && due}
-          <button type="button" className="chip empty" onClick={onAddLabel}><Icon name="add" size={16} /><span>Etiqueta</span></button>
-          {!hasLane && lanes.length > 0 && lane}
+      <div className="details" role="group" aria-label="Detalhes">
+        <div>
+          {row('Situação', <ChipMenu label="Situação" tone="status" value={task.column_id} onChange={(column_id) => onChange({ column_id })}
+            options={columns.map((c) => ({ value: c.id, label: c.name }))} />)}
+          {row('Prioridade', <ChipMenu label="Prioridade" value={task.priority} onChange={(priority) => onChange({ priority })}
+            options={PRIORITIES.map(([value, icon, level]) => ({ value, label: value, icon: <span className={`card-priority ${level}`}><Icon name={icon} size={16} /></span> }))} />)}
+          {row('Tipo', <ChipMenu label="Tipo" value={task.kind ?? 'Tarefa'} onChange={(kind) => onChange({ kind })}
+            options={KINDS.map(([value, icon, tone]) => ({ value, label: value, icon: <span className={`card-kind ${tone}`}><Icon name={icon} size={16} /></span> }))} />)}
+          {lanes.length > 0 && row('Raia', lane)}
         </div>
-      )}
+        <div>
+          {row('Responsável', assignee)}
+          {row('Solicitante', requester)}
+          {row('Prazo', due)}
+          {row('Etiquetas', (
+            <button type="button" className={chosen.length ? 'chip labels' : 'chip empty'} aria-expanded={labeling}
+              aria-label={`Etiquetas: ${chosen.map((l) => l.name).join(', ') || 'Vazio'}`} onClick={() => onLabeling(!labeling)}>
+              {chosen.length === 0 && plus}
+              {chosen.length === 0 ? <span>{invite('Adicionar')}</span> : chosen.map((l) => <span key={l.id} className="label" style={{ background: l.color }}>{l.name}</span>)}
+            </button>
+          ))}
+        </div>
+      </div>
+      {task.created_at && <p className="created">Criada {createdBy ? `por ${createdBy} ` : ''}em {fullDate(task.created_at)}</p>}
     </>
   )
 }

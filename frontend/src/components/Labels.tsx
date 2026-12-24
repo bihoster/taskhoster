@@ -5,9 +5,9 @@ import { COLORS } from './IconPicker.tsx'
 import Icon from './Icon.tsx'
 import Swatches from './Swatches.tsx'
 
-type Props = { task: Task; labels: Label[]; projectId: number; canEdit: boolean; canManage: boolean; act: Act; picking: boolean; onPicking: (open: boolean) => void }
+type Props = { task: Task; labels: Label[]; projectId: number; canManage: boolean; act: Act; picking: boolean; onPicking: (open: boolean) => void }
 
-export default function Labels({ task, labels, projectId, canEdit, canManage, act, picking, onPicking }: Props) {
+export default function Labels({ task, labels, projectId, canManage, act, picking, onPicking }: Props) {
   // Etiqueta em edicao; id zero e uma nova
   const [form, setForm] = useState<Label>()
   const [removing, setRemoving] = useState<Label>()
@@ -21,25 +21,14 @@ export default function Labels({ task, labels, projectId, canEdit, canManage, ac
     if (await act(form!.id ? `${base}/${form!.id}` : base, form!.id ? 'PATCH' : 'POST', body)) setForm(undefined)
   }
 
-  // Sem etiqueta marcada nem escolha aberta, a secao nem aparece
-  if (!picking && !labels.some((l) => chosen.includes(l.id))) return null
+  if (!picking) return null
 
   return (
-    <section onKeyDown={(e) => { if (e.key === 'Escape' && picking) { e.stopPropagation(); onPicking(false); setForm(undefined) } }}>
-      <h3><Icon name="label" size={18} />Etiquetas</h3>
-      <div className="label-row">
-        {labels.filter((l) => chosen.includes(l.id)).map((l) => <span key={l.id} className="label" style={{ background: l.color }}>{l.name}</span>)}
-        {canEdit && (
-          <button type="button" className="btn btn-ghost btn-sm" aria-expanded={picking} onClick={() => { onPicking(!picking); setForm(undefined) }}>
-            <Icon name={picking ? 'expand_less' : 'add'} size={16} />{picking ? 'Fechar' : 'Etiqueta'}
-          </button>
-        )}
-      </div>
-      {picking && (
-        <div className="label-picker">
-          {labels.map((l) => (
+    <section onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onPicking(false); setForm(undefined) } }}>
+      <div className="label-picker">
+          {labels.map((l, i) => (
             <div key={l.id} className="label-option">
-              <button type="button" className="label" style={{ background: l.color }} aria-pressed={chosen.includes(l.id)}
+              <button type="button" className="label" style={{ background: l.color }} aria-pressed={chosen.includes(l.id)} autoFocus={i === 0}
                 onClick={() => void act(`/tasks/${task.id}/labels/${l.id}`, chosen.includes(l.id) ? 'DELETE' : 'PUT')}>
                 {l.name}{chosen.includes(l.id) && <Icon name="check" size={16} />}
               </button>
@@ -60,12 +49,14 @@ export default function Labels({ task, labels, projectId, canEdit, canManage, ac
               </div>
             </form>
           ) : (
-            <button type="button" className="add" onClick={() => setForm({ id: 0, name: '', color: COLORS[labels.length % COLORS.length][0] })}>
+            <button type="button" className="add" autoFocus={labels.length === 0} onClick={() => setForm({ id: 0, name: '', color: COLORS[labels.length % COLORS.length][0] })}>
               <Icon name="add" size={16} />Criar etiqueta
             </button>
           )}
         </div>
-      )}
+      <button type="button" className="add" onClick={() => { onPicking(false); setForm(undefined) }}>
+        <Icon name="expand_less" size={16} />Fechar etiquetas
+      </button>
       {removing && (
         <ConfirmDialog title="Excluir etiqueta" confirmLabel="Excluir" message={`Excluir "${removing.name}"? Ela sai de todos os cartões deste projeto.`}
           onCancel={() => setRemoving(undefined)}
