@@ -465,3 +465,4 @@ button.time-name:hover { background: var(--color-surface-hover); }
 .notice-group summary > .material-symbols-outlined:last-child { transition: transform .15s; }
 .notice-group[open] summary > .material-symbols-outlined:last-child { transform: rotate(180deg); }
 .notice-group > button.notice { padding-left: 34px; }
+.chip-pop.flip { left: auto; right: 0; }

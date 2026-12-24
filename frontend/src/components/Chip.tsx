@@ -18,6 +18,15 @@ export default function Chip({ label, value, text, icon, empty, tone, children }
   const { open, setOpen, containerRef, triggerRef } = useDropdownMenu()
   const close = () => { setOpen(false); triggerRef.current?.focus() }
 
+  // Se o menu passar da borda direita, abre alinhado pela direita
+  function place(el: HTMLDivElement | null) {
+    if (!el) return
+    el.classList.remove('flip')
+    const edge = el.closest('.task-main')?.getBoundingClientRect().right ?? window.innerWidth
+    if (el.getBoundingClientRect().right > edge) el.classList.add('flip')
+    el.scrollIntoView?.({ block: 'nearest' })
+  }
+
   // Setas andam pelas opcoes
   function keys(event: KeyboardEvent<HTMLDivElement>) {
     const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0
@@ -36,7 +45,7 @@ export default function Chip({ label, value, text, icon, empty, tone, children }
         {icon}<span>{text ?? value}</span>
       </button>
       {/* Perto do fim da janela, rola ate o menu aparecer inteiro */}
-      {open && <div className="chip-pop" ref={(el) => el?.scrollIntoView?.({ block: 'nearest' })}>{children(close)}</div>}
+      {open && <div className="chip-pop" ref={place}>{children(close)}</div>}
     </div>
   )
 }
