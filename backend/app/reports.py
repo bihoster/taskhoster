@@ -1,11 +1,14 @@
-"""Entregas, atrasos e carga por pessoa, so das areas de que a pessoa participa.
+"""Entregas, atrasos e carga, com filtro por periodo, area, projeto e pessoas.
 
-Sem a permissao de ver a equipe numa area, so entram as tarefas da propria pessoa naquela area."""
+So entram as areas de que a pessoa participa. Sem a permissao de ver a equipe numa area, so entram
+as tarefas da propria pessoa naquela area.
 
-from datetime import datetime, timedelta, timezone
+O periodo vale para o que foi criado e entregue. Abertas e atrasadas sao a situacao de agora."""
 
-from fastapi import APIRouter, Depends
-from sqlalchemy import func, select
+from datetime import date, datetime, timedelta, timezone
+
+from fastapi import APIRouter, Depends, Query
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import access, security
@@ -14,66 +17,169 @@ from app.db import get_db
 from app.models import BoardColumn, Membership, Project, Task, User, Workspace
 
 router = APIRouter(prefix="/api/reports")
-WEEKS = 8
+NOBODY = "Sem respons\u00e1vel"
+
+
+def _bucket_start(day: date, size: str) -> date:
+    if size == "month":
+        return day.replace(day=1)
+    return day - timedelta(days=day.weekday()) if size == "week" else day
+
+
+def _next(day: date, size: str) -> date:
+    if size == "month":
+        return (day.replace(day=28) + timedelta(days=4)).replace(day=1)
+    return day + timedelta(days=7 if size == "week" else 1)
 
 
 @router.get("")
-def report(workspace_id: int | None = None, user: User = Depends(security.current_user), db: Session = Depends(get_db)):
+def report(date_from: date | None = None, date_to: date | None = None,
+           workspace_id: list[int] = Query(default=[]), project_id: list[int] = Query(default=[]),
+           person_id: list[int] = Query(default=[]),  # 0 e "sem responsavel"
+           user: User = Depends(security.current_user), db: Session = Depends(get_db)):
     zone = zone_of(db)[1]
     today = datetime.now(zone).date()
-    monday = today - timedelta(days=today.weekday())
-    weeks = {monday - timedelta(weeks=i): 0 for i in reversed(range(WEEKS))}
 
-    query = (select(Task, Project.workspace_id)
-             .join(Project, Project.id == Task.project_id)
-             .join(Workspace, Workspace.id == Project.workspace_id)
-             .join(Membership, (Membership.workspace_id == Workspace.id) & (Membership.user_id == user.id))
-             .where(Workspace.archived.is_not(True), Project.archived.is_not(True)))
-    if workspace_id is not None:
-        # Area de que nao participa simplesmente nao traz nada
-        query = query.where(Workspace.id == workspace_id)
-    # Quem esta na ultima coluna do projeto ja terminou
-    positions = select(BoardColumn.project_id, func.max(BoardColumn.position).label("position")) \
-        .where(BoardColumn.removed.is_not(True)).group_by(BoardColumn.project_id).subquery()
-    last = set(db.scalars(select(BoardColumn.id).join(
-        positions, (positions.c.project_id == BoardColumn.project_id) & (positions.c.position == BoardColumn.position))
-        .where(BoardColumn.removed.is_not(True))))
+    def local(moment: datetime) -> date:
+        return moment.replace(tzinfo=timezone.utc).astimezone(zone).date()
 
-    names = dict(db.execute(select(User.id, User.name)).all())
-    mine = select(Membership.workspace_id).where(Membership.user_id == user.id)
-    if workspace_id is not None:
-        mine = mine.where(Membership.workspace_id == workspace_id)
-    areas = set(db.scalars(mine))
+    areas = dict(db.execute(select(Workspace.id, Workspace.name)
+                            .join(Membership, (Membership.workspace_id == Workspace.id) & (Membership.user_id == user.id))
+                            .where(Workspace.archived.is_not(True))).all())
     team = {a for a in areas if access.can(db, user, "relatorios.equipe", a)}
+    projects = {p.id: p for p in db.scalars(select(Project).where(Project.workspace_id.in_(areas),
+                                                                  Project.archived.is_not(True)).order_by(Project.name))}
+    columns = {c.id: c for c in db.scalars(select(BoardColumn).where(BoardColumn.project_id.in_(projects),
+                                                                     BoardColumn.removed.is_not(True))
+                                           .order_by(BoardColumn.position))}
+    # Quem esta na ultima coluna do projeto ja terminou
+    last = {c.project_id: c.id for c in columns.values()}
+    names = dict(db.execute(select(User.id, User.name)).all())
 
-    load: dict[int | None, dict] = {}
-    totals = {"delivered": 0, "delivered_before": 0, "late": 0, "soon": 0, "later": 0, "no_due": 0}
+    visible = [task for task in db.scalars(select(Task).where(Task.project_id.in_(projects)).order_by(Task.id))
+               if projects[task.project_id].workspace_id in team or task.assignee_id == user.id]
+    # As opcoes de pessoa nao encolhem quando um filtro e aplicado
+    everyone = {task.assignee_id or 0 for task in visible}
+    for a, u in db.execute(select(Membership.workspace_id, Membership.user_id).where(Membership.workspace_id.in_(team))):
+        everyone.add(u)
+    if not team:
+        everyone = {user.id}
 
-    def person(task: Task) -> dict:
-        return load.setdefault(task.assignee_id, {"name": names.get(task.assignee_id, "Sem respons\u00e1vel"),
-                                                  "open": 0, "late": 0, "delivered": 0})
+    areas_wanted, projects_wanted, people_wanted = set(workspace_id), set(project_id), set(person_id)
+    tasks = [t for t in visible
+             if (not areas_wanted or projects[t.project_id].workspace_id in areas_wanted)
+             and (not projects_wanted or t.project_id in projects_wanted)
+             and (not people_wanted or (t.assignee_id or 0) in people_wanted)]
 
-    for task, area in db.execute(query):
-        if area not in team and task.assignee_id != user.id:
+    def within(day: date) -> bool:
+        return (not date_from or day >= date_from) and (not date_to or day <= date_to)
+
+    # Periodo anterior do mesmo tamanho, para comparar
+    before = None
+    if date_from:
+        span = ((date_to or today) - date_from).days + 1
+        if 0 < span <= (date_from - date.min).days:
+            before = (date_from - timedelta(days=span), date_from - timedelta(days=1))
+
+    summary = dict.fromkeys(("delivered", "on_time", "delivered_late", "created", "open", "late", "soon", "later", "no_due"), 0)
+    summary["delivered_before"] = 0 if before else None
+    per_person: dict[int, dict] = {}
+    per_project: dict[int, dict] = {}
+    open_by_column: dict[str, int] = {}
+    delivered_days, created_days, rows = [], [], []
+
+    for task in tasks:
+        project = projects[task.project_id]
+        finished = task.done or task.column_id == last.get(task.project_id)
+        if not finished and task.archived:
             continue
-        if task.done or task.column_id in last:
-            if not task.done_at:
-                continue
-            day = task.done_at.replace(tzinfo=timezone.utc).astimezone(zone).date()
-            week = day - timedelta(days=day.weekday())
-            if week in weeks:
-                weeks[week] += 1
-            if day > today - timedelta(days=7):
-                totals["delivered"] += 1
-                person(task)["delivered"] += 1
-            elif day > today - timedelta(days=14):
-                totals["delivered_before"] += 1
-        elif not task.archived:
-            row = person(task)
-            row["open"] += 1
+        person = per_person.setdefault(task.assignee_id or 0, {
+            "id": task.assignee_id or 0, "name": names.get(task.assignee_id, NOBODY),
+            "open": 0, "late": 0, "delivered": 0, "on_time": 0, "delivered_late": 0})
+        # O andamento do projeto conta tudo, independente do periodo
+        progress = per_project.setdefault(task.project_id, {
+            "id": project.id, "name": project.name, "area": areas[project.workspace_id],
+            "total": 0, "done": 0, "open": 0, "late": 0, "delivered": 0})
+        progress["total"] += 1
+        created = local(task.created_at)
+        if within(created):
+            summary["created"] += 1
+            created_days.append(created)
+
+        done_day, status = None, None
+        if finished:
+            progress["done"] += 1
+            done_day = local(task.done_at) if task.done_at else None
+            if done_day and before and before[0] <= done_day <= before[1]:
+                summary["delivered_before"] += 1
+            if done_day and within(done_day):
+                status = "done"
+                summary["delivered"] += 1
+                person["delivered"] += 1
+                progress["delivered"] += 1
+                delivered_days.append(done_day)
+                if task.due:
+                    on_time = done_day <= task.due
+                    status = "done" if on_time else "done_late"
+                    summary["on_time" if on_time else "delivered_late"] += 1
+                    person["on_time" if on_time else "delivered_late"] += 1
+        else:
             when = "no_due" if not task.due else "late" if task.due < today else "soon" if task.due <= today + timedelta(days=7) else "later"
-            totals[when] += 1
-            row["late"] += when == "late"
-    people = sorted(load.values(), key=lambda p: (-p["open"], -p["delivered"], p["name"]))
-    return {**totals, "open": sum(p["open"] for p in people), "team": bool(team), "partial": bool(team) and team != areas,
-            "weeks": [{"start": start, "done": done} for start, done in weeks.items()], "people": people}
+            status = when
+            summary["open"] += 1
+            summary[when] += 1
+            person["open"] += 1
+            progress["open"] += 1
+            if when == "late":
+                person["late"] += 1
+                progress["late"] += 1
+            if task.column_id in columns:
+                name = columns[task.column_id].name
+                open_by_column[name] = open_by_column.get(name, 0) + 1
+        if status:
+            rows.append({"task_id": task.id, "title": task.title, "priority": task.priority, "status": status,
+                         "workspace_id": project.workspace_id, "project_id": project.id,
+                         "area": areas[project.workspace_id], "project": project.name,
+                         "column": columns[task.column_id].name if task.column_id in columns else "",
+                         "assignee": names.get(task.assignee_id, NOBODY), "due": task.due, "done_day": done_day})
+
+    # O grafico vai do primeiro dia com dado (ou do inicio pedido) ate hoje
+    known = delivered_days + created_days
+    end = min(date_to or today, today)
+    start = max(date_from or date.max, min(known, default=end)) if date_from else min(known, default=end)
+    if date_from and (end - date_from).days <= 92:
+        start = date_from
+    start = min(start, end)
+    length = (end - start).days + 1
+    size = "day" if length <= 31 else "week" if length <= 182 else "month"
+    buckets = {}
+    point = _bucket_start(start, size)
+    while point <= end:
+        buckets[point] = {"start": point, "delivered": 0, "created": 0}
+        point = _next(point, size)
+    for key, days in (("delivered", delivered_days), ("created", created_days)):
+        for day in days:
+            found = buckets.get(_bucket_start(day, size))
+            if found:
+                found[key] += 1
+
+    # O que pede atencao vem primeiro; dentro de cada situacao, o prazo mais antigo
+    rank = ("late", "soon", "later", "no_due", "done_late", "done")
+    rows.sort(key=lambda r: (rank.index(r["status"]), r["due"] or date.max, r["task_id"]))
+
+    order = {c.name: c.position for c in columns.values()}
+    return {
+        "team": bool(team), "partial": bool(team) and team != set(areas), "today": today,
+        "options": {
+            "areas": [{"id": i, "name": n} for i, n in sorted(areas.items(), key=lambda a: a[1])],
+            "projects": [{"id": p.id, "name": p.name, "area_id": p.workspace_id, "area": areas[p.workspace_id]}
+                         for p in projects.values()],
+            "people": sorted(({"id": i, "name": names.get(i, NOBODY)} for i in everyone), key=lambda p: p["name"]),
+        },
+        "summary": summary, "bucket": size, "series": list(buckets.values()),
+        "columns": [{"name": n, "open": v} for n, v in sorted(open_by_column.items(), key=lambda c: order[c[0]])],
+        "projects": sorted(per_project.values(), key=lambda p: (-p["late"], -p["open"], p["name"])),
+        "people": sorted((p for p in per_person.values() if p["open"] or p["delivered"]),
+                         key=lambda p: (-p["open"], -p["delivered"], p["name"])),
+        "tasks": rows,
+    }

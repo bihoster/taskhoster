@@ -29,19 +29,50 @@ export type Workspace = {
 }
 
 export type Priority = 'Alta' | 'Média' | 'Baixa'
+export type ReportPerson = { id: number; name: string; open: number; late: number; delivered: number; on_time: number; delivered_late: number }
+export type ReportProject = { id: number; name: string; area: string; total: number; done: number; open: number; late: number; delivered: number }
+export type ReportTask = {
+  task_id: number
+  title: string
+  priority: string
+  status: 'done' | 'done_late' | 'late' | 'soon' | 'later' | 'no_due'
+  workspace_id: number
+  project_id: number
+  area: string
+  project: string
+  column: string
+  assignee: string
+  due: string | null
+  done_day: string | null
+}
 export type Report = {
-  delivered: number
-  delivered_before: number
-  open: number
-  late: number
-  soon: number
-  later: number
-  no_due: number
   // Ve a equipe; `partial` quando e so em parte das areas somadas
   team: boolean
   partial: boolean
-  weeks: { start: string; done: number }[]
-  people: { name: string; open: number; late: number; delivered: number }[]
+  today: string
+  options: {
+    areas: { id: number; name: string }[]
+    projects: { id: number; name: string; area_id: number; area: string }[]
+    people: { id: number; name: string }[]
+  }
+  summary: {
+    delivered: number
+    delivered_before: number | null
+    on_time: number
+    delivered_late: number
+    created: number
+    open: number
+    late: number
+    soon: number
+    later: number
+    no_due: number
+  }
+  bucket: 'day' | 'week' | 'month'
+  series: { start: string; delivered: number; created: number }[]
+  columns: { name: string; open: number }[]
+  projects: ReportProject[]
+  people: ReportPerson[]
+  tasks: ReportTask[]
 }
 export type MyTask = {
   task_id: number

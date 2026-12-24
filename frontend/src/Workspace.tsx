@@ -116,7 +116,7 @@ export default function Workspace({ user, onUser, onLogout }: Props) {
               ) : page === 'mine' ? (
                 <MyTasks onOpen={openTask} />
               ) : page === 'reports' ? (
-                <Reports areas={areas} />
+                <Reports onOpen={openTask} />
               ) : page === 'people' ? (
                 <People me={user} access={access} onSaved={loadAccess} />
               ) : page === 'areas' ? (
