@@ -67,6 +67,16 @@ AREAS = [
         "Compras do trimestre": ([], [
             "Renovar licenças", "Cotar notebooks", "Repor material de limpeza", "Revisar contrato da internet",
             "Conferir notas pendentes", "Inventário dos equipamentos"])}),
+    # Muitos projetos numa area so, para ver como a tela se comporta
+    ("Dados e BI", "Painéis, cargas e pedidos de dados", "monitoring", "#6b3fa0", 6, {name: ([], titles.split(";")) for name, titles in {
+        "Painel de vendas": "Levantar indicadores com o comercial;Modelar a tabela de vendas;Meta por região;Total não bate com o relatório;Filtro de período;Publicar para a equipe;Revisar visual no celular",
+        "Painel financeiro": "Fluxo de caixa mensal;Comparar previsto e realizado;Detalhe por centro de custo;Atualização falha na segunda;Permissão por diretoria;Exportar para planilha;Documentar as medidas",
+        "Painel de atendimento": "Tempo médio de resposta;Chamados por canal;Meta de satisfação;Gráfico não atualiza;Página de detalhe;Treinar a supervisão",
+        "Painel de operações": "Prazo de entrega;Estoque parado;Alerta de atraso;Cadastro duplicado;Mapa por cidade;Validar com o gerente",
+        "Painel de pessoas": "Quadro de funcionários;Rotatividade;Férias a vencer;Ocultar dados pessoais;Horas extras;Revisar acessos",
+        "Cargas de dados": "Carga diária das vendas;Aviso quando a carga falhar;Limpar tabelas antigas;Reduzir o tempo da carga;Nova fonte do sistema de chamados;Documentar o fluxo",
+        "Pedidos avulsos": "Lista de clientes inativos;Relatório para a diretoria;Conferir número da apresentação;Planilha de comissões;Base para pesquisa;Comparativo com o ano passado",
+    }.items()}),
 ]
 
 SUBTASKS = ["Levantar informações", "Fazer a primeira versão", "Revisar com a equipe", "Ajustar o que voltar", "Aprovar e publicar"]
@@ -160,13 +170,16 @@ def fill_task(db, area, task, created, creator, team, column_index, columns):
         log(later(created), creator, "tarefa_alterada", f"TH-{task.id}", area, task, "anexou anotacoes.txt")
 
 
-def seed(db) -> str:
+def seed(db, areas) -> str | None:
     admins = list(db.scalars(select(User).where(User.is_admin, User.active)))
-    password = secrets.token_urlsafe(12)
-    people = make_people(db, security.hash_password(password))
-    active = people[:-1]
+    password = None
+    people = list(db.scalars(select(User).where(User.name.in_(PEOPLE), User.email.like("%@example.com")).order_by(User.id)))
+    if not people:
+        password = secrets.token_urlsafe(12)
+        people = make_people(db, security.hash_password(password))
+    active = [p for p in people if p.active]
     offset = 0
-    for name, description, symbol, color, size, projects in AREAS:
+    for name, description, symbol, color, size, projects in areas:
         # Algumas pessoas participam de mais de uma área
         team = [active[(offset + i) % len(active)] for i in range(size)]
         offset += size - 2
@@ -248,17 +261,20 @@ def make_project(db, area, name, lane_names, titles, team, lead, admins):
 def main():
     init_db()
     with SessionLocal() as db:
-        if db.scalar(select(Workspace).where(Workspace.name.in_([a[0] for a in AREAS]))):
-            sys.exit("Já existe uma área com um dos nomes da demonstração. Nada foi mudado.")
+        existing = set(db.scalars(select(Workspace.name)))
+        areas = [a for a in AREAS if a[0] not in existing]
+        if not areas:
+            sys.exit("As áreas da demonstração já existem. Nada foi mudado.")
         source = DATA_DIR / "taskhoster.db"
         backup = DATA_DIR / f"antes-da-demo-{NOW:%Y%m%d-%H%M%S}.db"
         shutil.copy2(source, backup)
-        password = seed(db)
+        password = seed(db, areas)
         # O histórico é lido na ordem de gravação, então entra do mais antigo ao mais novo
         db.add_all(sorted(events, key=lambda e: e.at))
         db.commit()
-    (DATA_DIR / "demo-senha.txt").write_text(f"Senha de todas as contas @example.com: {password}\n", encoding="utf-8")
-    print(f"{len(PEOPLE)} pessoas, {len(AREAS)} áreas, {len(events)} registros no histórico. Cópia anterior: {backup.name}")
+    if password:
+        (DATA_DIR / "demo-senha.txt").write_text(f"Senha de todas as contas @example.com: {password}\n", encoding="utf-8")
+    print(f"{len(areas)} áreas novas, {len(events)} registros no histórico. Cópia anterior: {backup.name}")
 
 
 if __name__ == "__main__":
