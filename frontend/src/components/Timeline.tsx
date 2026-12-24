@@ -100,12 +100,12 @@ export default function Timeline({ tasks, lanes, canEdit, onOpen, onChange }: Pr
               style={{ left: (s[0] - first) * width, width: (s[1] - s[0] + 1) * width }}>
               <button type="button" className="time-body" aria-label={`${task.title}: de ${day(iso(s[0]))} a ${day(iso(s[1]))}`}
                 title={`${day(iso(s[0]))} a ${day(iso(s[1]))}`}
-                onPointerDown={(e) => press(e, task, 'move')} onPointerMove={move} onPointerUp={() => release(task)}
+                onPointerDown={(e) => press(e, task, 'move')} onPointerMove={move} onPointerUp={() => release(task)} onPointerCancel={() => setDrag(undefined)}
                 // Teclado nao gera evento de ponteiro
                 onClick={(e) => (!canEdit || e.detail === 0) && onOpen(task.id)} />
               {canEdit && (['start', 'end'] as const).map((edge) => (
                 <span key={edge} className={`time-edge ${edge}`} onPointerDown={(e) => press(e, task, edge)}
-                  onPointerMove={move} onPointerUp={() => release(task)} />
+                  onPointerMove={move} onPointerUp={() => release(task)} onPointerCancel={() => setDrag(undefined)} />
               ))}
             </div>
           )}

@@ -470,3 +470,6 @@ button.time-name:hover { background: var(--color-surface-hover); }
 fieldset.plain:disabled :is(button, textarea) { cursor: default; }
 fieldset.plain:disabled .task-done { opacity: .4; }
 fieldset.plain:disabled textarea.title:hover { border-color: transparent; }
+/* Com o dedo, arrastar de lado move a barra; para cima e para baixo continua rolando */
+.time-bar:has(.time-edge) :is(.time-body, .time-edge) { touch-action: pan-y; }
+.panel-error { margin: 0; padding: 8px 16px; border-radius: 0; }

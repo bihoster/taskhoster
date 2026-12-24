@@ -289,13 +289,13 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
           onConfirm={() => { const item = removing; setRemoving(undefined); save(() => api(itemPath(item), 'DELETE')) }} />
       )}
       {open && board && (
-        <TaskPanel key={open.id} fresh={open.id === freshId} canEdit={allowed('tarefa.editar')} canComment={allowed('tarefa.comentar')} canAttach={allowed('tarefa.anexar')}
+        <TaskPanel key={open.id} error={error} fresh={open.id === freshId} canEdit={allowed('tarefa.editar')} canComment={allowed('tarefa.comentar')} canAttach={allowed('tarefa.anexar')}
           tasks={board.tasks} canCreate={allowed('tarefa.criar')} onOpen={setOpenId}
           task={open} columns={board.columns} lanes={board.lanes} members={members}
           history={history?.taskId === open.id ? history.entries : []}
           files={files?.taskId === open.id ? files.items : []}
           filesUrl={`/api${base}/tasks/${open.id}/attachments`}
-          onClose={() => closeTask(open.id)} onChange={(patch) => void update(open.id, patch)}
+          onClose={() => { setError(''); closeTask(open.id) }} onChange={(patch) => void update(open.id, patch)}
           labels={board.labels ?? []} projectId={board.projectId} canManage={allowed('projeto.criar')} act={act}
           checklist={checklist?.taskId === open.id ? checklist.items : []}
           onCopy={allowed('tarefa.criar') ? () => void copy(open.id) : undefined}

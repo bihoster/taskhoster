@@ -37,9 +37,10 @@ type Props = {
   tasks: Task[]
   canCreate: boolean
   onOpen: (id: number) => void
+  error?: string
 }
 
-export default function TaskPanel({ canEdit, canComment, canAttach, canManage, fresh, task, columns, lanes, members, history, files, filesUrl, onClose, onChange, onUpload, comments, onComment, labels, projectId, checklist, act, onCopy, tasks, canCreate, onOpen }: Props) {
+export default function TaskPanel({ canEdit, canComment, canAttach, canManage, fresh, task, columns, lanes, members, history, files, filesUrl, onClose, onChange, onUpload, comments, onComment, labels, projectId, checklist, act, onCopy, tasks, canCreate, onOpen, error }: Props) {
   const pressed = useRef(false)
   const [labeling, setLabeling] = useState(false)
   const [dropping, setDropping] = useState(false)
@@ -114,6 +115,7 @@ export default function TaskPanel({ canEdit, canComment, canAttach, canManage, f
         {!canEdit && !canComment && (
           <p className="panel-readonly" role="status"><Icon name="visibility" size={16} />Somente leitura: você pode ver esta tarefa, mas não alterar.</p>
         )}
+        {error && <p className="auth-error panel-error" role="alert">{error}</p>}
         <div className="task-columns">
           <div className="task-main">
             <fieldset className="plain" disabled={!canEdit}>
