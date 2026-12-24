@@ -36,3 +36,14 @@ test('a barra vai do inicio ao prazo', () => {
   const [a, b] = span({ ...task(3, 'A', '2027-01-10'), start: '2027-02-01' })!
   expect(b - a).toBe(0)
 })
+
+test('altera so as tarefas marcadas', () => {
+  const bulk = vi.fn(async () => undefined)
+  const task = (id: number) => ({ id, column_id: 1, lane_id: null, title: `T${id}`, description: '', assignee_id: null, due: null, priority: 'Média' as const })
+  render(<ListView tasks={[task(1), task(2)] as never} columns={[{ id: 1, name: 'A fazer' }, { id: 2, name: 'Feito' }]} members={[]}
+    onOpen={() => undefined} onBulk={bulk} />)
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Marcar TH-2' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Mudar situação: Situação' }))
+  fireEvent.click(screen.getByRole('option', { name: 'Feito' }))
+  expect(bulk).toHaveBeenCalledWith([2], { column_id: 2 })
+})

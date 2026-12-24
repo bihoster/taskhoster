@@ -109,6 +109,22 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
 
   const act = (path: string, method: string, body?: unknown) => save(() => api(base + path, method, body))
 
+  // Uma alteracao por tarefa, para cada uma ficar no historico e na auditoria
+  async function changeMany(ids: number[], patch: TaskChange) {
+    let done = 0
+    const ok = await save(async () => {
+      for (const id of ids) {
+        try {
+          await api(`${base}/tasks/${id}`, 'PATCH', patch)
+        } catch (e) {
+          throw new Error(`TH-${id}: ${(e as Error).message}. Alteradas ${done} de ${ids.length}.`)
+        }
+        done += 1
+      }
+    })
+    if (ok) toast(ids.length === 1 ? '1 tarefa alterada.' : `${ids.length} tarefas alteradas.`)
+  }
+
   // Marca na tela antes da resposta, como no arrasto
   function setDone(id: number, done: boolean) {
     setData((d) => d && { ...d, tasks: d.tasks.map((t) => (t.id === id ? { ...t, done } : t)) })
@@ -280,7 +296,8 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
               ))}
             </div>
           )}
-          {board && view === 'list' && <ListView tasks={visible} all={board.tasks} columns={board.columns} members={members} onOpen={setOpenId} />}
+          {board && view === 'list' && <ListView key={board.projectId} tasks={visible} all={board.tasks} columns={board.columns} members={members} onOpen={setOpenId}
+            onBulk={allowed('tarefa.editar') ? changeMany : undefined} />}
           {board && view === 'month' && <MonthView tasks={visible} doneColumn={board.columns.at(-1)?.id} onOpen={setOpenId} />}
           {board && view === 'timeline' && <Timeline tasks={visible} lanes={board.lanes} canEdit={allowed('tarefa.editar')} onOpen={setOpenId}
             onChange={(id, dates) => void change(id, dates)} />}
