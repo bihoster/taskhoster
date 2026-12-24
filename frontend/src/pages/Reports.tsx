@@ -4,6 +4,7 @@ import { BarList, Donut, LineChart } from '../components/audit/charts.tsx'
 import Icon from '../components/Icon.tsx'
 import MultiSelect from '../components/MultiSelect.tsx'
 import PageTitle from '../components/PageTitle.tsx'
+import SavedFilters from '../components/SavedFilters.tsx'
 import UserAvatar from '../components/UserAvatar.tsx'
 import { day } from '../format.ts'
 import { PERIOD_OPTIONS, periodRange, type AuditPeriod } from '../utils/auditPeriod.ts'
@@ -136,6 +137,8 @@ export default function Reports({ onOpen }: { onOpen: (task: ReportTask) => void
         ? 'Os seus números. Para ver a equipe é preciso a permissão “Ver relatórios da equipe”.'
         : report?.partial ? 'Da equipe onde você tem permissão; nas outras áreas, só os seus.'
           : 'Filtre por período, área, projeto ou pessoas. Clique num número para ver as tarefas.'}>Relatórios</PageTitle>
+
+      <SavedFilters current={filters} canSave={dirty} onApply={(next) => { set({ ...START, ...next }); setFocus('') }} />
 
       <div className="audit-filters">
         <div className="audit-selects">

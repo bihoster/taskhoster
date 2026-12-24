@@ -573,3 +573,12 @@ fieldset.plain:disabled textarea.title:hover { border-color: transparent; }
   .report-tasks td:first-child { width: 100%; min-width: 0; }
   .report-tasks td:nth-child(2), .report-tasks td:nth-child(6) { display: none; }
 }
+.saved-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
+.saved-filters:empty { display: none; }
+.saved-filters form { display: flex; flex-wrap: wrap; gap: 8px; }
+.saved-filters .input { width: 220px; height: 36px; }
+.saved-filters .btn { display: inline-flex; align-items: center; gap: 6px; }
+.saved-title { display: inline-flex; align-items: center; gap: 4px; color: var(--color-text-muted); font-size: 12px; font-weight: 700; text-transform: uppercase; }
+.saved-item { padding: 7px 12px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
+.saved-item:hover { border-color: var(--color-primary-text); }
+.saved-item[aria-pressed="true"] { border-color: var(--color-primary-text); color: var(--color-primary-text); font-weight: 700; box-shadow: 0 0 0 1px var(--color-primary-text); }

@@ -5,16 +5,19 @@ as tarefas da propria pessoa naquela area.
 
 O periodo vale para o que foi criado e entregue. Abertas e atrasadas sao a situacao de agora."""
 
+import json
 from datetime import date, datetime, timedelta, timezone
+from typing import Literal
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import access, security
 from app.appearance import zone_of
 from app.db import get_db
-from app.models import BoardColumn, Membership, Project, Task, User, Workspace
+from app.models import BoardColumn, Membership, Project, SavedFilter, Task, User, Workspace
 
 router = APIRouter(prefix="/api/reports")
 NOBODY = "Sem respons\u00e1vel"
@@ -183,3 +186,59 @@ def report(date_from: date | None = None, date_to: date | None = None,
                          key=lambda p: (-p["open"], -p["delivered"], p["name"])),
         "tasks": rows,
     }
+
+
+Ids = list[str]
+
+
+class Chosen(BaseModel):
+    period: Literal["today", "7d", "30d", "90d", "all", "custom"]
+    start: str = Field("", alias="from", max_length=10)
+    end: str = Field("", alias="to", max_length=10)
+    areas: Ids = Field([], max_length=200)
+    projects: Ids = Field([], max_length=500)
+    people: Ids = Field([], max_length=500)
+
+
+class NewFilter(BaseModel):
+    name: str = Field(min_length=1, max_length=40)
+    filters: Chosen
+
+
+def _out(saved: SavedFilter) -> dict:
+    return {"id": saved.id, "name": saved.name, "filters": json.loads(saved.filters)}
+
+
+@router.get("/filters")
+def saved_filters(user: User = Depends(security.current_user), db: Session = Depends(get_db)):
+    found = db.scalars(select(SavedFilter).where(SavedFilter.user_id == user.id))
+    return [_out(s) for s in sorted(found, key=lambda s: s.name.lower())]
+
+
+@router.post("/filters", status_code=201)
+def save_filter(data: NewFilter, user: User = Depends(security.current_user), db: Session = Depends(get_db)):
+    """Salvar de novo com o mesmo nome troca o que estava guardado."""
+    name = data.name.strip()
+    if not name:
+        raise HTTPException(422, "D\u00ea um nome ao filtro")
+    mine = list(db.scalars(select(SavedFilter).where(SavedFilter.user_id == user.id)))
+    saved = next((s for s in mine if s.name.lower() == name.lower()), None)
+    if not saved:
+        if len(mine) >= 30:
+            raise HTTPException(409, "Limite de 30 filtros salvos; exclua algum antes")
+        saved = SavedFilter(user_id=user.id)
+        db.add(saved)
+    saved.name, saved.filters = name, data.filters.model_dump_json(by_alias=True)
+    security.audit(db, user, "filtro_salvo", name)
+    db.commit()
+    return _out(saved)
+
+
+@router.delete("/filters/{filter_id}", status_code=204)
+def delete_filter(filter_id: int, user: User = Depends(security.current_user), db: Session = Depends(get_db)):
+    saved = db.get(SavedFilter, filter_id)
+    if not saved or saved.user_id != user.id:
+        raise HTTPException(404, "Filtro n\u00e3o encontrado")
+    security.audit(db, user, "filtro_excluido", saved.name)
+    db.delete(saved)
+    db.commit()

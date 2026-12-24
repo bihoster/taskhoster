@@ -326,3 +326,15 @@ class PasswordReset(Base):
     token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
     expires_at: Mapped[datetime]
+
+
+class SavedFilter(Base):
+    """Filtro de relatorio que a pessoa guardou com um nome. So ela ve."""
+
+    __tablename__ = "saved_filters"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    name: Mapped[str] = mapped_column(String(40))
+    # O que estava escolhido na tela, em JSON
+    filters: Mapped[str] = mapped_column(Text)

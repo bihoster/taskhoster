@@ -98,3 +98,26 @@ def test_filtra_por_periodo_projeto_e_pessoas(admin):
     # Fora do periodo nao ha entrega, mas o que esta aberto continua aparecendo
     assert (old["summary"]["delivered"], old["summary"]["open"], old["bucket"]) == (0, 1, "day")
     assert get("date_from=0001-01-01&date_to=9999-12-31")["summary"]["delivered"] == 2
+
+
+def test_filtro_salvo_e_so_de_quem_salvou(admin):
+    chosen = {"period": "7d", "from": "", "to": "", "areas": ["1"], "projects": [], "people": ["0", "1"]}
+    first = admin.post("/api/reports/filters", json={"name": "Equipe", "filters": chosen}).json()
+    again = admin.post("/api/reports/filters", json={"name": " equipe ", "filters": {**chosen, "period": "30d"}}).json()
+    assert again["id"] == first["id"]
+    assert [(f["name"], f["filters"]["period"], f["filters"]["from"]) for f in admin.get("/api/reports/filters").json()] == [("equipe", "30d", "")]
+    assert admin.post("/api/reports/filters", json={"name": "  ", "filters": chosen}).status_code == 422
+    assert admin.post("/api/reports/filters", json={"name": "x", "filters": {**chosen, "period": "ontem"}}).status_code == 422
+
+    admin.post("/api/users", json=BRUNO)
+    admin.post("/api/auth/logout")
+    admin.post("/api/auth/login", json={"email": BRUNO["email"], "password": BRUNO["password"]})
+    assert admin.get("/api/reports/filters").json() == []
+    assert admin.delete(f"/api/reports/filters/{first['id']}").status_code == 404
+
+    admin.post("/api/auth/logout")
+    admin.post("/api/auth/login", json={"email": ADMIN["email"], "password": ADMIN["password"]})
+    assert admin.delete(f"/api/reports/filters/{first['id']}").status_code == 204
+    assert admin.get("/api/reports/filters").json() == []
+    actions = [row["action"] for row in admin.get("/api/audit/search").json()["items"]]
+    assert actions.count("filtro_salvo") == 2 and "filtro_excluido" in actions
