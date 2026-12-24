@@ -201,6 +201,8 @@ class Notification(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
     task_id: Mapped[int] = mapped_column(ForeignKey("tasks.id"))
     text: Mapped[str] = mapped_column(String(300))
+    # So nos avisos de prazo: impede avisar duas vezes a mesma coisa
+    due_key: Mapped[str | None] = mapped_column(String(20))
     read: Mapped[bool] = mapped_column(default=False)
     created_at: Mapped[datetime] = mapped_column(default=now)
 

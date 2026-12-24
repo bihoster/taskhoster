@@ -1,15 +1,17 @@
 """Avisos dentro do sistema. Cada pessoa ve so os seus, e so de areas de que ainda participa."""
 
 import re
-from datetime import timezone
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends
 from sqlalchemy import select, update
+from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.orm import Session
 
 from app import mailer, security
+from app.appearance import zone_of
 from app.db import get_db
-from app.models import Membership, Notification, Project, Task, User, Workspace
+from app.models import BoardColumn, Membership, Notification, Project, Task, User, Workspace
 from app.schemas import NotificationOut
 
 router = APIRouter(prefix="/api/notifications")
@@ -34,8 +36,36 @@ def notify(db: Session, person: User, actor: User, task: Task, text: str, email:
         db.add(Notification(user_id=person.id, task_id=task.id, text=f"{actor.name} {text}"[:300]))
 
 
+def _warn_due(db: Session, user: User) -> None:
+    """Cria os avisos de prazo das tarefas da pessoa. Roda quando ela consulta o sino, sem precisar de agendador."""
+    today = datetime.now(zone_of(db)[1]).date()
+    tasks = db.scalars(
+        select(Task).join(Project, Project.id == Task.project_id)
+        .join(Membership, (Membership.workspace_id == Project.workspace_id) & (Membership.user_id == user.id))
+        .join(Workspace, Workspace.id == Project.workspace_id)
+        .where(Task.assignee_id == user.id, Task.due <= today + timedelta(days=1), Task.done.is_not(True),
+               Task.archived.is_not(True), Workspace.archived.is_not(True))
+    ).all()
+    finished: dict[int, int] = {}
+    for task in tasks:
+        if task.project_id not in finished:
+            finished[task.project_id] = db.scalar(
+                select(BoardColumn.id).where(BoardColumn.project_id == task.project_id, BoardColumn.removed.is_not(True))
+                .order_by(BoardColumn.position.desc()).limit(1))
+        # Quem esta na ultima coluna ja terminou
+        if task.column_id == finished[task.project_id]:
+            continue
+        late = task.due < today
+        when = f"está atrasada desde {task.due:%d/%m}" if late else "vence hoje" if task.due == today else "vence amanhã"
+        db.execute(insert(Notification).on_conflict_do_nothing().values(
+            user_id=user.id, task_id=task.id, due_key=f"{'late' if late else 'soon'}:{task.due.isoformat()}",
+            text=f'TH-{task.id} "{task.title}" {when}'[:300]))
+    db.commit()
+
+
 @router.get("", response_model=list[NotificationOut])
 def mine(user: User = Depends(security.current_user), db: Session = Depends(get_db)):
+    _warn_due(db, user)
     rows = db.execute(
         select(Notification, Project)
         .join(Task, Task.id == Notification.task_id)

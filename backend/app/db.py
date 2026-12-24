@@ -46,6 +46,10 @@ def _add_missing_columns(bind) -> None:
         for name, kind in (("registered_via", "TEXT"), ("google_linked", "BOOLEAN")):
             if name not in existing:
                 connection.exec_driver_sql(f"ALTER TABLE users ADD COLUMN {name} {kind}")
+        if "due_key" not in {row[1] for row in connection.exec_driver_sql("PRAGMA table_info(notifications)")}:
+            connection.exec_driver_sql("ALTER TABLE notifications ADD COLUMN due_key VARCHAR(20)")
+        # Aviso comum tem a chave vazia, e o SQLite nao considera vazios como repetidos
+        connection.exec_driver_sql("CREATE UNIQUE INDEX IF NOT EXISTS notification_due ON notifications (user_id, task_id, due_key)")
         existing = {row[1] for row in connection.exec_driver_sql("PRAGMA table_info(appearance)")}
         for name, kind in (("site_url", "TEXT"), ("support_email", "TEXT"), ("timezone", "TEXT"), ("force_https", "BOOLEAN"),
                            ("login_layout", "TEXT"), ("login_image", "TEXT"), ("texts", "TEXT"),
