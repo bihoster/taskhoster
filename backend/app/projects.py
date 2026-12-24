@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app import access, recurrence, security
+from app import access, recurrence, rules, security
 from app.db import get_db
 from app.models import Attachment, AuditLog, BoardColumn, ChecklistItem, Comment, Label, Lane, Membership, Project, Task, TaskLink, TaskLabel, User, Workspace, now
 from app.notifications import notify
@@ -200,6 +200,7 @@ def new_task(project_id: int, data: NewTask, workspace: Workspace = Depends(memb
         task.done_at = now()
     security.audit(db, user, "tarefa_criada", f"TH-{task.id}", workspace_id=workspace.id, task_id=task.id,
                    detail=f'criou a tarefa em "{column.name}"')
+    rules.apply(db, user, workspace.id, task)
     db.commit()
     return task
 
@@ -283,6 +284,9 @@ def change_task(task_id: int, data: TaskPatch, workspace: Workspace = Depends(me
         if task.recurrence and not task.archived:
             first = _live(db, BoardColumn, task.project_id)[0]
             recurrence.create_next(db, user, workspace.id, task, first.id, _next_position(db, task.project_id))
+    # Depois da repeticao, para a proxima nascer sem o que a regra muda ao concluir
+    if place[0] != task.column_id:
+        rules.apply(db, user, workspace.id, task, skip=data.model_fields_set)
     db.commit()
     return task
 

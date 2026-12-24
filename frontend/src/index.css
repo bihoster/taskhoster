@@ -654,3 +654,13 @@ fieldset.plain:disabled textarea.title:hover { border-color: transparent; }
   .month-tip { display: none; }
   .month-grid .month-task .card-priority, .month-grid .month-task .user-avatar { display: none; }
 }
+.rule-list { margin: 0 0 14px; padding: 0; list-style: none; border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+.rule-list li { display: flex; align-items: center; gap: 10px; padding: 10px 12px; }
+.rule-list li + li { border-top: 1px solid var(--color-border); }
+.rule-list li > span:nth-child(2) { flex: 1; min-width: 0; font-size: 13px; }
+.rule-list small { display: block; color: var(--color-text-muted); }
+.rule-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 14px; border-radius: var(--radius-md); background: var(--color-surface-hover); }
+.rule-form label { display: flex; flex-direction: column; gap: 4px; color: var(--color-text-muted); font-size: 12px; font-weight: 600; }
+.rule-form .input { height: 38px; font-size: 14px; }
+.rule-form .auth-error, .rule-form .btn { grid-column: 1 / -1; justify-self: start; }
+@media (max-width: 600px) { .rule-form { grid-template-columns: minmax(0, 1fr); } }

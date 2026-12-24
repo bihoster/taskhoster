@@ -16,7 +16,7 @@ AREA_KEYS = {
     "tarefa.editar": ("Editar tarefas", "Mudar título, situação, responsável, prazo e prioridade"),
     "tarefa.comentar": ("Comentar", "Escrever comentários e mencionar pessoas"),
     "tarefa.anexar": ("Anexar arquivos", "Enviar anexos para as tarefas"),
-    "projeto.criar": ("Organizar o quadro", "Criar projetos; criar, renomear e excluir colunas e raias"),
+    "projeto.criar": ("Organizar o quadro", "Criar projetos; criar, renomear e excluir colunas e raias; definir automações"),
     "area.participantes": ("Gerenciar participantes", "Incluir e remover pessoas da área"),
     "area.configurar": ("Configurar a área", "Mudar nome, descrição, cor e ícone, e arquivar"),
     "relatorios.equipe": ("Ver relatórios da equipe", "Ver a carga, os atrasos e as entregas de todos da área, e não só os próprios"),

@@ -149,3 +149,4 @@ export type Person = { id: number; name: string; email: string }
 export type PermissionItem = { key: string; label: string; description: string; scope: 'area' | 'system' }
 export type GrantRow = { key: string; workspace_id: number | null }
 export type Grants = { direct: GrantRow[]; inherited: (GrantRow & { group: string })[] }
+export type Rule = { id: number; column_id: number; assignee_id: number | null; priority: Task['priority'] | null; due_days: number | null }

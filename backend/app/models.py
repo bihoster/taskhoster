@@ -338,3 +338,16 @@ class SavedFilter(Base):
     name: Mapped[str] = mapped_column(String(40))
     # O que estava escolhido na tela, em JSON
     filters: Mapped[str] = mapped_column(Text)
+
+
+class Automation(Base):
+    """Uma regra por coluna: o que muda sozinho quando a tarefa entra nela."""
+
+    __tablename__ = "automations"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    column_id: Mapped[int] = mapped_column(ForeignKey("columns.id"), unique=True)
+    assignee_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    priority: Mapped[str | None] = mapped_column(String(10))
+    # Prazo: hoje mais tantos dias
+    due_days: Mapped[int | None]

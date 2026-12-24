@@ -18,6 +18,7 @@ from app.email_routes import router as email_router
 from app.signup import router as signup_router
 from app.search import router as search_router
 from app.reports import router as reports_router
+from app.automations import router as automations_router
 from app.my_tasks import router as my_tasks_router
 from app.projects import router as projects_router
 from app.cards import router as cards_router
@@ -50,6 +51,7 @@ app.include_router(audit_router)
 app.include_router(account_router)
 app.include_router(search_router)
 app.include_router(reports_router)
+app.include_router(automations_router)
 app.include_router(my_tasks_router)
 
 

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { can } from '../access.ts'
-import { api, type Access, type Attachment, type CheckItem, type Column, type Comment, type Entry, type Label, type Lane, type Project, type Task, type TaskChange, type User, type Workspace } from '../api.ts'
+import { api, type Access, type Attachment, type CheckItem, type Column, type Comment, type Entry, type Label, type Lane, type Project, type Rule, type Task, type TaskChange, type User, type Workspace } from '../api.ts'
+import Automations from '../components/Automations.tsx'
 import Board, { type BoardItem } from '../components/Board.tsx'
 import ConfirmDialog from '../components/ConfirmDialog.tsx'
 import Filters, { filterTasks, NO_FILTER } from '../components/Filters.tsx'
@@ -34,6 +35,8 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
   const [error, setError] = useState('')
   const [checklist, setChecklist] = useState<{ taskId: number; items: CheckItem[] }>()
   const [showArchived, setShowArchived] = useState(false)
+  const [rules, setRules] = useState<Rule[]>([])
+  const [showRules, setShowRules] = useState(false)
   const [filter, setFilter] = useState(NO_FILTER)
   // A visao escolhida fica guardada neste navegador
   const [view, setView] = useState(() => localStorage.getItem('th_view') ?? 'board')
@@ -80,6 +83,9 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
     api<User[]>(`${base}/members`).then(setMembers).catch(fail)
   }, [])
   useEffect(() => { if (project) loadBoard(project.id) }, [project?.id])
+  const rulesPath = `${base}/projects/${project?.id}/automations`
+  const loadRules = () => api<Rule[]>(rulesPath).then(setRules).catch(fail)
+  useEffect(() => { setRules([]); if (project) loadRules() }, [project?.id])
   const live = board?.tasks.filter((t) => !t.archived).length
   useEffect(() => { if (live !== undefined) loadProjects() }, [live])
   useEffect(() => {
@@ -112,6 +118,7 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
     const repeats = !!task?.recurrence && !task.done && task.column_id !== last && (patch.done || patch.column_id === last)
     const ok = await save(() => api(`${base}/tasks/${id}`, 'PATCH', patch))
     if (ok && repeats) toast('A próxima repetição foi criada.')
+    else if (ok && patch.column_id !== task?.column_id && rules.some((r) => r.column_id === patch.column_id)) toast('Automação aplicada.')
     return ok
   }
 
@@ -280,6 +287,11 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
                 <Icon name="inventory_2" size={16} />Arquivadas ({archived.length})
               </button>
             )}
+            {board && allowed('projeto.criar') && (
+              <button type="button" className="board-project" onClick={() => setShowRules(true)}>
+                <Icon name="bolt" size={16} />Automações{rules.length > 0 && ` (${rules.length})`}
+              </button>
+            )}
             {board && <Filters filter={filter} onChange={setFilter} userId={userId} members={members} labels={board.labels ?? []} />}
             <NewMenu options={[
               ...(board?.columns.length && allowed('tarefa.criar')
@@ -318,6 +330,11 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
           )}
         </div>
       </div>
+      {showRules && board && (
+        <Automations columns={board.columns} members={members} rules={rules} onClose={() => setShowRules(false)}
+          onSave={async (rule) => { await api(rulesPath, 'PUT', rule); await loadRules() }}
+          onDelete={async (id) => { await api(`${rulesPath}/${id}`, 'DELETE'); await loadRules() }} />
+      )}
       {showArchived && (
         <Modal title="Tarefas arquivadas" onClose={() => setShowArchived(false)}>
           <ul className="archived-list">
