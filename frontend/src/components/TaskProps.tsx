@@ -23,6 +23,7 @@ type Props = {
   createdBy?: string
 }
 
+const REPEATS = [[null, 'Não repete'], ['diaria', 'Todo dia'], ['semanal', 'Toda semana'], ['quinzenal', 'A cada 15 dias'], ['mensal', 'Todo mês']] as const
 const KINDS = [['Tarefa', 'task_alt', 'task'], ['Bug', 'bug_report', 'bug'], ['História', 'auto_stories', 'story']] as const
 const PRIORITIES = [['Alta', 'keyboard_double_arrow_up', 'high'], ['Média', 'drag_handle', 'medium'], ['Baixa', 'keyboard_arrow_down', 'low']] as const
 
@@ -91,6 +92,9 @@ export default function TaskProps({ task, columns, lanes, members, onChange, can
           {row('Solicitante', requester)}
           {row('Início', start)}
           {row('Prazo', due)}
+          {row('Repete', <ChipMenu label="Repete" value={task.recurrence ?? null} onChange={(recurrence) => onChange({ recurrence })}
+            icon={task.recurrence ? <Icon name="repeat" size={16} /> : undefined} empty={!task.recurrence}
+            options={REPEATS.map(([value, label]) => ({ value: value as string | null, label }))} />)}
           {row('Etiquetas', (
             <button type="button" className={chosen.length ? 'chip labels' : 'chip empty'} aria-expanded={labeling}
               aria-label={`Etiquetas: ${chosen.map((l) => l.name).join(', ') || 'Vazio'}`} onClick={() => onLabeling(!labeling)}>

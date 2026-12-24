@@ -154,6 +154,8 @@ class TaskPatch(BaseModel):
     cover: str | None = Field(default=None, pattern="^#[0-9a-f]{6}$")
     done: bool | None = None
     archived: bool | None = None
+    # Vazio para de repetir
+    recurrence: Literal["diaria", "semanal", "quinzenal", "mensal"] | None = None
     # Vazio tira o solicitante
     requester: str | None = Field(default=None, max_length=80)
 
@@ -191,6 +193,7 @@ class TaskOut(BaseModel):
     start: date | None = None
     parent_id: int | None = None
     depends: list[int] = []
+    recurrence: str | None = None
     created_at: datetime
 
     # O banco guarda em UTC sem marcar o fuso

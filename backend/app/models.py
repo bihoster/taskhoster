@@ -137,6 +137,8 @@ class Task(Base):
     done: Mapped[bool] = mapped_column(default=False)
     archived: Mapped[bool] = mapped_column(default=False)
     description: Mapped[str] = mapped_column(Text, default="")
+    # diaria, semanal, quinzenal ou mensal; ao concluir, nasce a proxima
+    recurrence: Mapped[str | None] = mapped_column(String(10))
     assignee_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     # Preenchido so nas subtarefas
     parent_id: Mapped[int | None] = mapped_column(ForeignKey("tasks.id"))

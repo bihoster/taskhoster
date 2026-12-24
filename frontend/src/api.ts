@@ -45,6 +45,7 @@ export type Column = { id: number; name: string }
 export type Lane = Column
 export type Task = {
   id: number
+  recurrence?: string | null
   column_id: number
   lane_id: number | null
   title: string

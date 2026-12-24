@@ -235,6 +235,7 @@ img.area-initial { object-fit: cover; }
 .prop .chip.status { background: color-mix(in srgb, var(--color-accent) 18%, transparent); }
 .prop .chip.late { background: var(--color-danger); }
 .prop .chip.soon { background: var(--color-warning); }
+.prop .chip.done { background: var(--color-done); }
 .prop .chip .avatar, .prop .chip .user-avatar { margin: 0; }
 .activity-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
 .task-window .activity-head h3 { margin: 0; }
@@ -495,3 +496,4 @@ fieldset.plain:disabled textarea.title:hover { border-color: transparent; }
 .list-mark { width: 34px; text-align: center; }
 .list-mark input { width: 16px; height: 16px; accent-color: var(--color-primary); cursor: pointer; }
 .list-view tr.marked { background: color-mix(in srgb, var(--color-accent) 10%, transparent); }
+.card-repeat { display: inline-flex; color: var(--color-text-muted); }

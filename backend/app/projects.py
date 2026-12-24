@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app import access, security
+from app import access, recurrence, security
 from app.db import get_db
 from app.models import Attachment, AuditLog, BoardColumn, ChecklistItem, Comment, Label, Lane, Membership, Project, Task, TaskLink, TaskLabel, User, Workspace
 from app.notifications import notify
@@ -232,6 +232,8 @@ def _describe(db: Session, workspace: Workspace, task: Task, field: str, value) 
         return "mudou a capa" if value else "tirou a capa"
     if field == "requester":
         return f"definiu {value} como solicitante" if value else "tirou o solicitante"
+    if field == "recurrence":
+        return f"passou a repetir {recurrence.NAMES[value]}" if value else "parou de repetir"
     if field == "done":
         return "marcou como concluída" if value else "reabriu a tarefa"
     if field == "archived":
@@ -245,9 +247,10 @@ def change_task(task_id: int, data: TaskPatch, workspace: Workspace = Depends(me
     access.require(db, user, "tarefa.editar", workspace.id)
     task = _task(db, workspace, task_id)
     place = (task.column_id, task.lane_id)
+    was_finished = recurrence.finished(db, task)
     for field in data.model_fields_set - {"before_id"}:
         value = getattr(data, field)
-        if value is None and field not in ("assignee_id", "due", "lane_id", "cover", "requester", "start"):
+        if value is None and field not in ("assignee_id", "due", "lane_id", "cover", "requester", "start", "recurrence"):
             continue
         if value == getattr(task, field):
             continue
@@ -272,6 +275,11 @@ def change_task(task_id: int, data: TaskPatch, workspace: Workspace = Depends(me
         if _place(db, task, data.before_id) and not moved:
             security.audit(db, user, "tarefa_alterada", f"TH-{task.id}", workspace_id=workspace.id, task_id=task.id,
                            detail=f'mudou a ordem na coluna "{db.get(BoardColumn, task.column_id).name}"')
+    if task.recurrence and not was_finished and not task.archived:
+        db.flush()
+        if recurrence.finished(db, task):
+            first = _live(db, BoardColumn, task.project_id)[0]
+            recurrence.create_next(db, user, workspace.id, task, first.id, _next_position(db, task.project_id))
     db.commit()
     return task
 

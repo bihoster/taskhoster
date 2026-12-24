@@ -105,7 +105,15 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
     return ok
   }
 
-  const change = (id: number, patch: TaskChange) => save(() => api(`${base}/tasks/${id}`, 'PATCH', patch))
+  async function change(id: number, patch: TaskChange) {
+    const task = board?.tasks.find((t) => t.id === id)
+    const last = board?.columns.at(-1)?.id
+    // Concluir uma que se repete faz nascer outra: avisa para ninguem estranhar
+    const repeats = !!task?.recurrence && !task.done && task.column_id !== last && (patch.done || patch.column_id === last)
+    const ok = await save(() => api(`${base}/tasks/${id}`, 'PATCH', patch))
+    if (ok && repeats) toast('A próxima repetição foi criada.')
+    return ok
+  }
 
   const act = (path: string, method: string, body?: unknown) => save(() => api(base + path, method, body))
 
