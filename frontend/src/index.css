@@ -280,3 +280,6 @@ img.area-initial { object-fit: cover; }
 /* Sem isto o texto em uma linha so alarga a coluna */
 .column { width: 280px; min-width: 0; }
 .column .card-slot, .column .card-wrap, .column .card { min-width: 0; }
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 16px; }
+.filters .input { width: 220px; height: 30px; margin: 0; font-size: 13px; }
+.filters .chip.on { border-color: transparent; background: var(--color-primary); color: #fff; }

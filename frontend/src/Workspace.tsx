@@ -120,7 +120,7 @@ export default function Workspace({ user, onUser, onLogout }: Props) {
               ) : !area ? (
                 loaded && <ScreenView style={{ minHeight: 0 }} logo={brand.logo_url} code="Oi" texts={screenTexts('no_access', brand)} onAction={onLogout} />
               ) : (
-                <AreaBoard key={`${area.id}-${target?.seq ?? 0}`} area={area} target={target} access={access} />
+                <AreaBoard key={`${area.id}-${target?.seq ?? 0}`} area={area} target={target} access={access} userId={user.id} />
               )}
             </div>
           </div>

@@ -3,6 +3,7 @@ import { can } from '../access.ts'
 import { api, type Access, type Attachment, type CheckItem, type Column, type Comment, type Entry, type Label, type Lane, type Project, type Task, type TaskChange, type User, type Workspace } from '../api.ts'
 import Board, { type BoardItem } from '../components/Board.tsx'
 import ConfirmDialog from '../components/ConfirmDialog.tsx'
+import Filters, { filterTasks, NO_FILTER } from '../components/Filters.tsx'
 import Icon from '../components/Icon.tsx'
 import Modal from '../components/Modal.tsx'
 import NameModal from '../components/NameModal.tsx'
@@ -15,7 +16,7 @@ type Data = { columns: Column[]; lanes: Lane[]; labels?: Label[]; tasks: Task[] 
 
 export type Target = { projectId: number; taskId: number; seq: number }
 
-export default function AreaBoard({ area, target, access }: { area: Workspace; target?: Target; access: Access }) {
+export default function AreaBoard({ area, target, access, userId }: { area: Workspace; target?: Target; access: Access; userId: number }) {
   const allowed = (key: string) => can(access, key, area.id)
   const base = `/workspaces/${area.id}`
   const [projects, setProjects] = useState<Project[] | null>(null)
@@ -29,6 +30,7 @@ export default function AreaBoard({ area, target, access }: { area: Workspace; t
   const [error, setError] = useState('')
   const [checklist, setChecklist] = useState<{ taskId: number; items: CheckItem[] }>()
   const [showArchived, setShowArchived] = useState(false)
+  const [filter, setFilter] = useState(NO_FILTER)
   const toast = useToast()
   const [naming, setNaming] = useState<'task' | 'project' | 'column' | 'lane'>()
   const [cell, setCell] = useState<{ columnId: number; laneId: number | null }>()
@@ -190,7 +192,7 @@ export default function AreaBoard({ area, target, access }: { area: Workspace; t
         <div className="settings-tabs">
           {projects.map((p) => (
             <button key={p.id} className={p.id === project?.id ? 'settings-tab settings-tab-active' : 'settings-tab'}
-              onClick={() => { setProjectId(p.id); setOpenId(null) }}>{p.name}</button>
+              onClick={() => { setProjectId(p.id); setOpenId(null); setFilter(NO_FILTER) }}>{p.name}</button>
           ))}
         </div>
         <NewMenu options={[
@@ -225,9 +227,10 @@ export default function AreaBoard({ area, target, access }: { area: Workspace; t
           {archived.length === 0 && <p className="muted">Nenhuma tarefa arquivada.</p>}
         </Modal>
       )}
+      {board && <Filters filter={filter} onChange={setFilter} userId={userId} members={members} labels={board.labels ?? []} />}
       {!project && <p className="empty-state">Esta área ainda não tem projeto. Crie o primeiro.</p>}
       {board && (
-        <Board canManage={allowed('projeto.criar')} onRename={setRenaming} onDelete={setRemoving} canAdd={allowed('tarefa.criar')} canMove={allowed('tarefa.editar')} columns={board.columns} lanes={board.lanes} tasks={board.tasks.filter((t) => !t.archived)} labels={board.labels ?? []} onDone={setDone} members={members} onOpen={setOpenId}
+        <Board canManage={allowed('projeto.criar')} onRename={setRenaming} onDelete={setRemoving} canAdd={allowed('tarefa.criar')} canMove={allowed('tarefa.editar')} columns={board.columns} lanes={board.lanes} tasks={filterTasks(board.tasks.filter((t) => !t.archived), filter, board.columns.at(-1)?.id)} labels={board.labels ?? []} onDone={setDone} members={members} onOpen={setOpenId}
           onMove={moveTask} onMoveColumn={moveColumn}
           onAdd={startTask} />
       )}
