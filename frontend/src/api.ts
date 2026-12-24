@@ -155,3 +155,8 @@ export type Rule = { id: number; column_id: number; assignee_id: number | null; 
 export type SprintResult = { planned_tasks: number; done_tasks: number; planned_points: number; done_points: number }
 export type Sprint = { id: number; name: string; goal: string; start: string; end: string; active: boolean; closed_at?: string | null; result?: SprintResult | null }
 export const POINTS = [1, 2, 3, 5, 8, 13]
+export type SprintReportRow = {
+  id: number; name: string; goal: string; start: string; end: string; closed: string | null; project: string; area: string
+  planned_tasks: number; done_tasks: number; planned_points: number; done_points: number; unsized: number
+  days: { day: string; ideal: number; left: number | null }[]
+}

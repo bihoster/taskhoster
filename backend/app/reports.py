@@ -14,10 +14,10 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import access, security, xlsx
+from app import access, security, sprints, xlsx
 from app.appearance import zone_of
 from app.db import get_db
-from app.models import BoardColumn, Membership, Project, SavedFilter, Task, User, Workspace
+from app.models import BoardColumn, Membership, Project, SavedFilter, Sprint, Task, User, Workspace
 
 router = APIRouter(prefix="/api/reports")
 NOBODY = "Sem respons\u00e1vel"
@@ -188,6 +188,66 @@ def report(date_from: date | None = None, date_to: date | None = None,
     }
 
 
+def _burndown(sprint: Sprint, items: list[dict], today: date, closed: date | None) -> list[dict]:
+    """Pontos que faltavam em cada dia, ao lado de um ritmo constante ate o fim."""
+    total = sum(i["points"] for i in items)
+    until = closed or today
+    # Concluida sem data conhecida so e descontada no ultimo dia
+    finished = [(date.fromisoformat(i["done_day"]) if i["done_day"] else until, i["points"]) for i in items if i["done"]]
+    length = (sprint.end - sprint.start).days
+    last = max(sprint.end, closed) if closed else sprint.end
+    days = []
+    for step in range((last - sprint.start).days + 1):
+        day = sprint.start + timedelta(days=step)
+        ideal = total * max(0, length - step) / length if length else 0
+        left = total - sum(points for at, points in finished if at <= day) if day <= until else None
+        days.append({"day": day, "ideal": round(ideal, 1), "left": left})
+    return days
+
+
+@router.get("/sprints")
+def sprint_report(date_from: date | None = None, date_to: date | None = None,
+                  workspace_id: list[int] = Query(default=[]), project_id: list[int] = Query(default=[]),
+                  person_id: list[int] = Query(default=[]),
+                  user: User = Depends(security.current_user), db: Session = Depends(get_db)):
+    """Planejado e entregue dos sprints ativos e encerrados que cruzam o periodo."""
+    zone = zone_of(db)[1]
+    today = datetime.now(zone).date()
+    areas = dict(db.execute(select(Workspace.id, Workspace.name)
+                            .join(Membership, (Membership.workspace_id == Workspace.id) & (Membership.user_id == user.id))
+                            .where(Workspace.archived.is_not(True))).all())
+    team = {a for a in areas if access.can(db, user, "relatorios.equipe", a)}
+    found = db.execute(select(Sprint, Project).join(Project, Project.id == Sprint.project_id)
+                       .where(Project.workspace_id.in_(areas), Project.archived.is_not(True))
+                       .order_by(Sprint.start.desc(), Sprint.id.desc())).all()
+    out = []
+    for sprint, project in found:
+        if workspace_id and project.workspace_id not in workspace_id or project_id and project.id not in project_id:
+            continue
+        if not (sprint.active or sprint.closed_at):
+            continue
+        if date_from and sprint.end < date_from or date_to and sprint.start > date_to:
+            continue
+        items = json.loads(sprint.result)["tasks"] if sprint.result else sprints.snapshot(db, sprint, zone)[0]
+        # A pessoa de cada tarefa e a responsavel atual
+        owners = dict(db.execute(select(Task.id, Task.assignee_id).where(Task.id.in_([i["task_id"] for i in items]))).all())
+        if project.workspace_id not in team:
+            items = [i for i in items if owners.get(i["task_id"]) == user.id]
+        if person_id:
+            items = [i for i in items if (owners.get(i["task_id"]) or 0) in person_id]
+        if not items:
+            continue
+        closed = sprint.closed_at.replace(tzinfo=timezone.utc).astimezone(zone).date() if sprint.closed_at else None
+        done = [i for i in items if i["done"]]
+        out.append({"id": sprint.id, "name": sprint.name, "goal": sprint.goal, "start": sprint.start, "end": sprint.end,
+                    "closed": closed, "project": project.name, "area": areas[project.workspace_id],
+                    "planned_tasks": len(items), "done_tasks": len(done),
+                    "planned_points": sum(i["points"] for i in items), "done_points": sum(i["points"] for i in done),
+                    "unsized": sum(1 for i in items if not i["points"]),
+                    "days": _burndown(sprint, items, today, closed)})
+    return out
+
+
 Ids = list[str]
 
 
@@ -266,6 +326,8 @@ def export(date_from: date | None = None, date_to: date | None = None,
 
     period = f"{date_from:%d/%m/%Y}" if date_from else "in\u00edcio"
     period += f" a {date_to or found['today']:%d/%m/%Y}"
+    cycles = sprint_report(date_from=date_from, date_to=date_to, workspace_id=workspace_id, project_id=project_id,
+                           person_id=person_id, user=user, db=db)
     content = xlsx.workbook([
         ("Resumo", [
             ["Item", "Valor"],
@@ -285,6 +347,10 @@ def export(date_from: date | None = None, date_to: date | None = None,
                       "Prazo", "Entregue em"]]
             + [[f"TH-{t['task_id']}", t["title"], t["area"], t["project"], t["column"], t["assignee"], t["priority"],
                 STATUS[t["status"]], t["due"], t["done_day"]] for t in found["tasks"]]),
+        ("Sprints", [["Sprint", "Projeto", "\u00c1rea", "In\u00edcio", "Fim", "Encerrado em", "Pontos planejados",
+                      "Pontos entregues", "Tarefas planejadas", "Tarefas entregues"]]
+            + [[c["name"], c["project"], c["area"], c["start"], c["end"], c["closed"], c["planned_points"],
+                c["done_points"], c["planned_tasks"], c["done_tasks"]] for c in cycles]),
     ])
     security.audit(db, user, "relatorio_exportado", f"{period}, {len(found['tasks'])} tarefas")
     db.commit()

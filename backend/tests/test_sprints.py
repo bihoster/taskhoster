@@ -1,3 +1,5 @@
+from datetime import date, timedelta
+
 from tests.test_projects import make_project
 
 
@@ -64,3 +66,30 @@ def test_encerrar_guarda_os_numeros_e_move_o_que_sobrou(admin):
     admin.post(f"{url}/{second}/close", json={})
     board = admin.get(f"{base}/projects/{project}/board").json()
     assert next(t["sprint_id"] for t in board["tasks"] if t["id"] == open_task) is None
+
+
+def test_relatorio_do_sprint(admin):
+    base, project, columns = make_project(admin)
+    today = date.today()
+    body = {"name": "Sprint 1", "goal": "", "start": str(today - timedelta(days=4)), "end": str(today + timedelta(days=5))}
+    url = f"{base}/projects/{project}/sprints"
+    sprint = admin.post(url, json=body).json()["id"]
+    assert admin.post(url, json={**body, "name": "Longo", "end": str(today + timedelta(days=500))}).status_code == 422
+    for title, points, column in (("A", 5, columns[-1]), ("B", 3, columns[0])):
+        task = admin.post(f"{base}/projects/{project}/tasks", json={"title": title, "column_id": columns[0]}).json()["id"]
+        admin.patch(f"{base}/tasks/{task}", json={"sprint_id": sprint, "points": points, "column_id": column})
+
+    open_report = admin.get("/api/reports/sprints").json()[0]
+    assert (open_report["planned_points"], open_report["done_points"], open_report["closed"]) == (8, 5, None)
+    days = open_report["days"]
+    assert len(days) == 10 and (days[0]["ideal"], days[-1]["ideal"]) == (8, 0)
+    assert days[-1]["left"] is None
+    assert [d["left"] for d in days if d["left"] is not None][-1] == 3
+
+    admin.post(f"{url}/{sprint}/close", json={})
+    closed = admin.get("/api/reports/sprints").json()[0]
+    # O numero do encerramento fica, mesmo com a tarefa de volta para a fila
+    assert (closed["planned_points"], closed["done_points"]) == (8, 5) and closed["closed"]
+    assert admin.get(f"/api/reports/sprints?date_to={today - timedelta(days=30)}").json() == []
+    assert admin.get("/api/reports/sprints?person_id=999").json() == []
+    assert admin.get("/api/reports/export").status_code == 200

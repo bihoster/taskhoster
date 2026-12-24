@@ -4,6 +4,7 @@ import { BarList, Donut, LineChart } from '../components/audit/charts.tsx'
 import Icon from '../components/Icon.tsx'
 import MultiSelect from '../components/MultiSelect.tsx'
 import PageTitle from '../components/PageTitle.tsx'
+import SprintReport from '../components/SprintReport.tsx'
 import SavedFilters from '../components/SavedFilters.tsx'
 import UserAvatar from '../components/UserAvatar.tsx'
 import { day } from '../format.ts'
@@ -210,6 +211,8 @@ export default function Reports({ onOpen }: { onOpen: (task: ReportTask) => void
                 ]} />
             </section>
           </div>
+
+          <SprintReport query={search(filters)} />
 
           <div className="report-panels">
             <section className="audit-panel">

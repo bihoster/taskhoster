@@ -54,6 +54,8 @@ def _check(data: SprintIn, others: list[Sprint]) -> None:
         raise HTTPException(422, "D\u00ea um nome ao sprint")
     if data.end < data.start:
         raise HTTPException(422, "O fim precisa ser depois do in\u00edcio")
+    if (data.end - data.start).days > 365:
+        raise HTTPException(422, "Um sprint vai at\u00e9 um ano")
     if any(s.name.lower() == data.name.lower() for s in others):
         raise HTTPException(409, "J\u00e1 existe um sprint com este nome")
 
@@ -63,6 +65,22 @@ def _open(sprint: Sprint) -> Sprint:
     if sprint.closed_at:
         raise HTTPException(409, "Este sprint j\u00e1 foi encerrado")
     return sprint
+
+
+def snapshot(db: Session, sprint: Sprint, zone) -> tuple[list[dict], list[Task]]:
+    """O que o sprint tem agora: os itens contados e as tarefas que ainda nao terminaram."""
+    items, leftover = [], []
+    for task in db.scalars(select(Task).where(Task.sprint_id == sprint.id).order_by(Task.id)):
+        done = recurrence.finished(db, task)
+        # Arquivada sem terminar foi abandonada: nao conta e nao anda
+        if task.archived and not done:
+            continue
+        done_day = task.done_at.replace(tzinfo=timezone.utc).astimezone(zone).date() if done and task.done_at else None
+        items.append({"task_id": task.id, "points": task.points or 0, "done": done,
+                      "done_day": done_day.isoformat() if done_day else None})
+        if not done:
+            leftover.append(task)
+    return items, leftover
 
 
 def _find(db: Session, project_id: int, sprint_id: int) -> Sprint:
@@ -144,18 +162,7 @@ def close_sprint(project_id: int, sprint_id: int, data: Closing, workspace: Work
     if target and target.id == sprint.id:
         raise HTTPException(422, "Escolha outro sprint para o que sobrou")
 
-    zone = zone_of(db)[1]
-    items, leftover = [], []
-    for task in db.scalars(select(Task).where(Task.sprint_id == sprint.id).order_by(Task.id)):
-        done = recurrence.finished(db, task)
-        # Arquivada sem terminar foi abandonada: nao conta e nao anda
-        if task.archived and not done:
-            continue
-        done_day = task.done_at.replace(tzinfo=timezone.utc).astimezone(zone).date() if done and task.done_at else None
-        items.append({"task_id": task.id, "points": task.points or 0, "done": done,
-                      "done_day": done_day.isoformat() if done_day else None})
-        if not done:
-            leftover.append(task)
+    items, leftover = snapshot(db, sprint, zone_of(db)[1])
 
     for task in leftover:
         task.sprint_id = target.id if target else None
