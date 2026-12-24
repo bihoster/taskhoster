@@ -19,6 +19,7 @@ AREA_KEYS = {
     "projeto.criar": ("Organizar o quadro", "Criar projetos; criar, renomear e excluir colunas e raias"),
     "area.participantes": ("Gerenciar participantes", "Incluir e remover pessoas da área"),
     "area.configurar": ("Configurar a área", "Mudar nome, descrição, cor e ícone, e arquivar"),
+    "relatorios.equipe": ("Ver relatórios da equipe", "Ver a carga, os atrasos e as entregas de todos da área, e não só os próprios"),
     "auditoria.ver": ("Ver a auditoria da área", "Consultar quem fez o quê nesta área"),
     "auditoria.reverter": ("Reverter ações", "Desfazer mudanças pela auditoria"),
 }

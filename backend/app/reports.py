@@ -1,4 +1,6 @@
-"""Entregas, atrasos e carga por pessoa, so das areas de que a pessoa participa."""
+"""Entregas, atrasos e carga por pessoa, so das areas de que a pessoa participa.
+
+Sem a permissao de ver a equipe numa area, so entram as tarefas da propria pessoa naquela area."""
 
 from datetime import datetime, timedelta, timezone
 
@@ -6,7 +8,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app import security
+from app import access, security
 from app.appearance import zone_of
 from app.db import get_db
 from app.models import BoardColumn, Membership, Project, Task, User, Workspace
@@ -22,7 +24,7 @@ def report(workspace_id: int | None = None, user: User = Depends(security.curren
     monday = today - timedelta(days=today.weekday())
     weeks = {monday - timedelta(weeks=i): 0 for i in reversed(range(WEEKS))}
 
-    query = (select(Task)
+    query = (select(Task, Project.workspace_id)
              .join(Project, Project.id == Task.project_id)
              .join(Workspace, Workspace.id == Project.workspace_id)
              .join(Membership, (Membership.workspace_id == Workspace.id) & (Membership.user_id == user.id))
@@ -38,9 +40,22 @@ def report(workspace_id: int | None = None, user: User = Depends(security.curren
         .where(BoardColumn.removed.is_not(True))))
 
     names = dict(db.execute(select(User.id, User.name)).all())
+    mine = select(Membership.workspace_id).where(Membership.user_id == user.id)
+    if workspace_id is not None:
+        mine = mine.where(Membership.workspace_id == workspace_id)
+    areas = set(db.scalars(mine))
+    team = {a for a in areas if access.can(db, user, "relatorios.equipe", a)}
+
     load: dict[int | None, dict] = {}
-    delivered = 0
-    for task in db.scalars(query):
+    totals = {"delivered": 0, "delivered_before": 0, "late": 0, "soon": 0, "later": 0, "no_due": 0}
+
+    def person(task: Task) -> dict:
+        return load.setdefault(task.assignee_id, {"name": names.get(task.assignee_id, "Sem respons\u00e1vel"),
+                                                  "open": 0, "late": 0, "delivered": 0})
+
+    for task, area in db.execute(query):
+        if area not in team and task.assignee_id != user.id:
+            continue
         if task.done or task.column_id in last:
             if not task.done_at:
                 continue
@@ -48,11 +63,17 @@ def report(workspace_id: int | None = None, user: User = Depends(security.curren
             week = day - timedelta(days=day.weekday())
             if week in weeks:
                 weeks[week] += 1
-            delivered += day > today - timedelta(days=7)
+            if day > today - timedelta(days=7):
+                totals["delivered"] += 1
+                person(task)["delivered"] += 1
+            elif day > today - timedelta(days=14):
+                totals["delivered_before"] += 1
         elif not task.archived:
-            person = load.setdefault(task.assignee_id, {"name": names.get(task.assignee_id, "Sem responsável"), "open": 0, "late": 0})
-            person["open"] += 1
-            person["late"] += bool(task.due and task.due < today)
-    people = sorted(load.values(), key=lambda p: (-p["open"], p["name"]))
-    return {"delivered": delivered, "open": sum(p["open"] for p in people), "late": sum(p["late"] for p in people),
+            row = person(task)
+            row["open"] += 1
+            when = "no_due" if not task.due else "late" if task.due < today else "soon" if task.due <= today + timedelta(days=7) else "later"
+            totals[when] += 1
+            row["late"] += when == "late"
+    people = sorted(load.values(), key=lambda p: (-p["open"], -p["delivered"], p["name"]))
+    return {**totals, "open": sum(p["open"] for p in people), "team": bool(team), "partial": bool(team) and team != areas,
             "weeks": [{"start": start, "done": done} for start, done in weeks.items()], "people": people}

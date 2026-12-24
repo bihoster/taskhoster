@@ -1,5 +1,6 @@
 from datetime import date, timedelta
 
+from tests.conftest import ADMIN
 from tests.test_auth import BRUNO
 from tests.test_projects import make_project
 
@@ -41,3 +42,26 @@ def test_area_alheia_fica_de_fora(admin):
     admin.post("/api/auth/login", json={"email": BRUNO["email"], "password": BRUNO["password"]})
     assert admin.get(f"/api/reports?workspace_id={other}").json()["open"] == 0
     assert admin.get("/api/reports").json()["open"] == 0
+
+
+def test_sem_a_permissao_ve_so_os_proprios_numeros(admin):
+    base, project, columns = make_project(admin)
+    bruno = admin.post("/api/users", json=BRUNO).json()["id"]
+    admin.post("/api/workspaces/1/members", json={"user_id": bruno})
+    for assignee in (bruno, 1, None):
+        task = admin.post(f"{base}/projects/{project}/tasks", json={"title": "T", "column_id": columns[0]}).json()["id"]
+        admin.patch(f"{base}/tasks/{task}", json={"assignee_id": assignee})
+
+    def as_bruno():
+        admin.post("/api/auth/logout")
+        admin.post("/api/auth/login", json={"email": BRUNO["email"], "password": BRUNO["password"]})
+        return admin.get("/api/reports").json()
+
+    found = as_bruno()
+    assert (found["team"], found["open"], [p["name"] for p in found["people"]]) == (False, 1, [BRUNO["name"]])
+
+    admin.post("/api/auth/logout")
+    admin.post("/api/auth/login", json={"email": ADMIN["email"], "password": ADMIN["password"]})
+    admin.put(f"/api/permissions/user/{bruno}", json={"keys": ["relatorios.equipe"]})
+    found = as_bruno()
+    assert (found["team"], found["open"], len(found["people"])) == (True, 3, 3)

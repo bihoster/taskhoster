@@ -31,10 +31,17 @@ export type Workspace = {
 export type Priority = 'Alta' | 'Média' | 'Baixa'
 export type Report = {
   delivered: number
+  delivered_before: number
   open: number
   late: number
+  soon: number
+  later: number
+  no_due: number
+  // Ve a equipe; `partial` quando e so em parte das areas somadas
+  team: boolean
+  partial: boolean
   weeks: { start: string; done: number }[]
-  people: { name: string; open: number; late: number }[]
+  people: { name: string; open: number; late: number; delivered: number }[]
 }
 export type MyTask = {
   task_id: number
