@@ -37,6 +37,22 @@ type Props = {
 export default function TaskPanel({ canEdit, canComment, canAttach, canManage, fresh, task, columns, lanes, members, history, files, filesUrl, onClose, onChange, onUpload, comments, onComment, labels, projectId, checklist, act, onCopy }: Props) {
   const pressed = useRef(false)
   const [labeling, setLabeling] = useState(false)
+  const [dropping, setDropping] = useState(false)
+  const attachable = canAttach && !task.archived
+
+  // Colar uma imagem anexa; colar texto continua como sempre
+  useEffect(() => {
+    function paste(event: ClipboardEvent) {
+      const pasted = [...(event.clipboardData?.files ?? [])]
+      if (!attachable || !pasted.length) return
+      event.preventDefault()
+      // Toda imagem colada chega como image.png; a hora no nome distingue uma da outra
+      const stamp = new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '')
+      pasted.forEach((file, i) => onUpload(file.name === 'image.png' ? new File([file], `colado-${stamp}-${i + 1}.png`, { type: file.type }) : file))
+    }
+    document.addEventListener('paste', paste)
+    return () => document.removeEventListener('paste', paste)
+  })
 
   // Fechar tira o foco antes, para o que estava sendo digitado ser gravado
   function close() {
@@ -56,7 +72,21 @@ export default function TaskPanel({ canEdit, canComment, canAttach, canManage, f
   return (
     <div className="task-overlay" onMouseDown={(e) => { pressed.current = e.target === e.currentTarget }}
       onClick={(e) => pressed.current && e.target === e.currentTarget && close()}>
-      <div className="task-window panel" role="dialog" aria-modal="true" aria-label={`Tarefa TH-${task.id}`}>
+      <div className={dropping ? 'task-window panel dropping' : 'task-window panel'} role="dialog" aria-modal="true" aria-label={`Tarefa TH-${task.id}`}
+        onDragOver={(e) => {
+          if (!e.dataTransfer.types.includes('Files')) return
+          // Sem isto o navegador abriria o arquivo no lugar do app
+          e.preventDefault()
+          if (attachable) setDropping(true)
+        }}
+        onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDropping(false) }}
+        onDrop={(e) => {
+          if (!e.dataTransfer.files.length) return
+          e.preventDefault()
+          setDropping(false)
+          if (attachable) [...e.dataTransfer.files].forEach(onUpload)
+        }}>
+        {dropping && <div className="drop-hint"><Icon name="upload_file" size={28} />Solte para anexar</div>}
         <header>
           <small>TH-{task.id} em {columns.find((c) => c.id === task.column_id)?.name}</small>
           <div className="panel-tools">
@@ -116,7 +146,7 @@ export default function TaskPanel({ canEdit, canComment, canAttach, canManage, f
                       e.target.value = ''
                     }} />
                 </label>
-                <p className="hint">Até 10 MB. Um anexo enviado não pode ser removido.</p>
+                <p className="hint">Arraste para cá ou cole com Ctrl+V. Até 10 MB. Um anexo enviado não pode ser removido.</p>
               </>)}
             </section>
           </div>
