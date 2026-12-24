@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app import access, recurrence, security
 from app.db import get_db
-from app.models import Attachment, AuditLog, BoardColumn, ChecklistItem, Comment, Label, Lane, Membership, Project, Task, TaskLink, TaskLabel, User, Workspace
+from app.models import Attachment, AuditLog, BoardColumn, ChecklistItem, Comment, Label, Lane, Membership, Project, Task, TaskLink, TaskLabel, User, Workspace, now
 from app.notifications import notify
 from app.schemas import BoardOut, ColumnMove, ColumnOut, HistoryOut, LaneOut, Named, NewTask, ProjectListOut, ProjectOut, ProjectPatch, TaskOut, TaskPatch
 from app.workspaces import member_workspace
@@ -196,6 +196,8 @@ def new_task(project_id: int, data: NewTask, workspace: Workspace = Depends(memb
                 position=_next_position(db, project.id))
     db.add(task)
     db.flush()
+    if recurrence.finished(db, task):
+        task.done_at = now()
     security.audit(db, user, "tarefa_criada", f"TH-{task.id}", workspace_id=workspace.id, task_id=task.id,
                    detail=f'criou a tarefa em "{column.name}"')
     db.commit()
@@ -275,9 +277,10 @@ def change_task(task_id: int, data: TaskPatch, workspace: Workspace = Depends(me
         if _place(db, task, data.before_id) and not moved:
             security.audit(db, user, "tarefa_alterada", f"TH-{task.id}", workspace_id=workspace.id, task_id=task.id,
                            detail=f'mudou a ordem na coluna "{db.get(BoardColumn, task.column_id).name}"')
-    if task.recurrence and not was_finished and not task.archived:
-        db.flush()
-        if recurrence.finished(db, task):
+    db.flush()
+    if not was_finished and recurrence.finished(db, task):
+        task.done_at = now()
+        if task.recurrence and not task.archived:
             first = _live(db, BoardColumn, task.project_id)[0]
             recurrence.create_next(db, user, workspace.id, task, first.id, _next_position(db, task.project_id))
     db.commit()

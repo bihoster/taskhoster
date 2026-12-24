@@ -17,6 +17,7 @@ import Areas from './pages/Areas.tsx'
 import MyTasks from './pages/MyTasks.tsx'
 import Audit from './pages/Audit.tsx'
 import People from './pages/People.tsx'
+import Reports from './pages/Reports.tsx'
 
 type Props = { user: User; onUser: (user: User) => void; onLogout: () => void }
 
@@ -114,6 +115,8 @@ export default function Workspace({ user, onUser, onLogout }: Props) {
                 <Account user={user} onUser={onUser} areas={areas} />
               ) : page === 'mine' ? (
                 <MyTasks onOpen={openTask} />
+              ) : page === 'reports' ? (
+                <Reports areas={areas} />
               ) : page === 'people' ? (
                 <People me={user} access={access} onSaved={loadAccess} />
               ) : page === 'areas' ? (

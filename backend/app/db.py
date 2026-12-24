@@ -64,11 +64,28 @@ def _add_missing_columns(bind) -> None:
                 connection.exec_driver_sql(f"ALTER TABLE appearance ADD COLUMN {name} {kind}")
 
 
+def _fill_done_at(bind) -> None:
+    """Coluna nova: recupera pelo historico quando cada tarefa antiga foi concluida."""
+    last = "(SELECT name FROM columns c WHERE c.project_id = tasks.project_id AND c.removed IS NOT 1 ORDER BY position DESC LIMIT 1)"
+    with bind.begin() as connection:
+        if "done_at" in {row[1] for row in connection.exec_driver_sql("PRAGMA table_info(tasks)")}:
+            return
+        connection.exec_driver_sql("ALTER TABLE tasks ADD COLUMN done_at DATETIME")
+        connection.exec_driver_sql(
+            "UPDATE tasks SET done_at = (SELECT MAX(a.at) FROM audit_log a WHERE a.task_id = tasks.id AND ("
+            "a.detail = 'marcou como concluída' "
+            f"OR a.detail LIKE 'moveu de %para \"' || {last} || '\"' "
+            f"OR a.detail = 'criou a tarefa em \"' || {last} || '\"')) "
+            "WHERE tasks.id IS NOT NULL"
+        )
+
+
 def init_db(bind=engine) -> None:
     from app import access  # importa aqui para nao fechar um ciclo com os modelos
 
     Base.metadata.create_all(bind)
     _add_missing_columns(bind)
+    _fill_done_at(bind)
     with Session(bind) as session:
         access.seed(session)
     # O banco recusa mudar a auditoria, mesmo que um codigo futuro tente

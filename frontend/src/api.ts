@@ -29,6 +29,13 @@ export type Workspace = {
 }
 
 export type Priority = 'Alta' | 'Média' | 'Baixa'
+export type Report = {
+  delivered: number
+  open: number
+  late: number
+  weeks: { start: string; done: number }[]
+  people: { name: string; open: number; late: number }[]
+}
 export type MyTask = {
   task_id: number
   title: string
