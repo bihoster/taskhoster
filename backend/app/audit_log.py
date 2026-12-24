@@ -40,7 +40,7 @@ ACTIONS = {
     "relatorio_exportado": ("Exportou relat\u00f3rio", "report"),
     "automacao_salva": ("Salvou automa\u00e7\u00e3o", "automation"), "automacao_excluida": ("Excluiu automa\u00e7\u00e3o", "automation"),
     "sprint_criado": ("Criou sprint", "sprint"), "sprint_alterado": ("Alterou sprint", "sprint"),
-    "sprint_excluido": ("Excluiu sprint", "sprint"),
+    "sprint_excluido": ("Excluiu sprint", "sprint"), "sprint_encerrado": ("Encerrou sprint", "sprint"),
     "coluna_criada": ("Criou coluna", "column"), "raia_criada": ("Criou raia", "lane"),
     "coluna_renomeada": ("Renomeou coluna", "column"), "coluna_movida": ("Moveu coluna", "column"), "coluna_excluida": ("Excluiu coluna", "column"),
     "raia_renomeada": ("Renomeou raia", "lane"), "raia_excluida": ("Excluiu raia", "lane"),
@@ -59,7 +59,7 @@ ENTITIES = {"user": "Usuário", "session": "Acesso", "area": "Área", "project":
             "task": "Tarefa", "comment": "Comentário", "attachment": "Anexo", "group": "Grupo", "settings": "Configuração",
             "permission": "Permissão", "filter": "Filtro", "sprint": "Sprint", "automation": "Automa\u00e7\u00e3o", "report": "Relat\u00f3rio"}
 # Acoes em que o alvo ou o texto revelam o que ha dentro da area
-CONTENT = {"sprint_criado", "sprint_alterado", "sprint_excluido", "automacao_salva", "automacao_excluida", "projeto_criado", "projeto_renomeado", "projeto_arquivado", "projeto_restaurado", "coluna_criada", "raia_criada", "coluna_renomeada", "coluna_movida", "coluna_excluida", "raia_renomeada",
+CONTENT = {"sprint_encerrado", "sprint_criado", "sprint_alterado", "sprint_excluido", "automacao_salva", "automacao_excluida", "projeto_criado", "projeto_renomeado", "projeto_arquivado", "projeto_restaurado", "coluna_criada", "raia_criada", "coluna_renomeada", "coluna_movida", "coluna_excluida", "raia_renomeada",
            "raia_excluida", "tarefa_criada", "etiqueta_criada", "etiqueta_alterada", "etiqueta_excluida", "tarefa_alterada", "comentario", "anexo_enviado"}
 
 

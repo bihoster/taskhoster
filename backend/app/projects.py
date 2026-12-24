@@ -245,6 +245,8 @@ def _describe(db: Session, workspace: Workspace, task: Task, field: str, value) 
         sprint = db.get(Sprint, value)
         if not sprint or sprint.project_id != task.project_id:
             raise HTTPException(404, "Sprint n\u00e3o encontrado")
+        if sprint.closed_at:
+            raise HTTPException(409, "Este sprint j\u00e1 foi encerrado")
         return f'colocou no sprint "{sprint.name}"'
     if field == "done":
         return "marcou como concluída" if value else "reabriu a tarefa"

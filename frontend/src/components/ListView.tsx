@@ -84,7 +84,7 @@ export default function ListView({ tasks, columns, members, onOpen, all = tasks,
             <Chip label="Mudar sprint" value="Sprint">
               {(close) => (
                 <div role="listbox" aria-label="Sprint">
-                  {[{ id: null, name: 'Fora de sprint' }, ...sprints].map((s) => (
+                  {[{ id: null, name: 'Fora de sprint' }, ...sprints.filter((s) => !s.closed_at)].map((s) => (
                     <button key={s.id ?? 0} type="button" role="option" aria-selected={false} className="chip-option"
                       onClick={() => { close(); void apply({ sprint_id: s.id }) }}><span>{s.name}</span></button>
                   ))}

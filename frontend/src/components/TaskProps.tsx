@@ -88,7 +88,7 @@ export default function TaskProps({ task, columns, lanes, members, onChange, can
             options={KINDS.map(([value, icon, tone]) => ({ value, label: value, icon: <span className={`card-kind ${tone}`}><Icon name={icon} size={16} /></span> }))} />)}
           {lanes.length > 0 && row('Raia', lane)}
           {sprints.length > 0 && row('Sprint', <ChipMenu label="Sprint" value={task.sprint_id ?? null} onChange={(sprint_id) => onChange({ sprint_id })}
-            empty={!task.sprint_id} options={[{ value: null as number | null, label: 'Fora de sprint' }, ...sprints.map((s) => ({ value: s.id as number | null, label: s.name }))]} />)}
+            empty={!task.sprint_id} options={[{ value: null as number | null, label: 'Fora de sprint' }, ...sprints.filter((s) => !s.closed_at || s.id === task.sprint_id).map((s) => ({ value: s.id as number | null, label: s.name }))]} />)}
           {sprints.length > 0 && row('Pontos', <ChipMenu label="Pontos" value={task.points ?? null} onChange={(points) => onChange({ points })}
             empty={!task.points} options={[{ value: null as number | null, label: 'Sem pontos' }, ...POINTS.map((n) => ({ value: n as number | null, label: String(n) }))]} />)}
         </div>

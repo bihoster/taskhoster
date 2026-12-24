@@ -12,7 +12,7 @@ import Timeline from '../components/Timeline.tsx'
 import Modal from '../components/Modal.tsx'
 import NameModal from '../components/NameModal.tsx'
 import NewMenu from '../components/NewMenu.tsx'
-import Sprints, { SprintBar } from '../components/Sprints.tsx'
+import Sprints, { CloseSprint, SprintBar } from '../components/Sprints.tsx'
 import ProjectPicker from '../components/ProjectPicker.tsx'
 import ViewTabs from '../components/ViewTabs.tsx'
 import TaskPanel from '../components/TaskPanel.tsx'
@@ -40,6 +40,7 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
   const [showRules, setShowRules] = useState(false)
   const [sprints, setSprints] = useState<Sprint[]>([])
   const [showSprints, setShowSprints] = useState(false)
+  const [closing, setClosing] = useState(false)
   const [onlySprint, setOnlySprint] = useState(() => localStorage.getItem('th_only_sprint') === '1')
   const [filter, setFilter] = useState(NO_FILTER)
   // A visao escolhida fica guardada neste navegador
@@ -336,7 +337,8 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
               ))}
             </div>
           )}
-          {board && sprint && <SprintBar sprint={sprint} tasks={board.tasks} doneColumn={board.columns.at(-1)?.id} only={onlySprint} onOnly={chooseOnly} />}
+          {board && sprint && <SprintBar sprint={sprint} tasks={board.tasks} doneColumn={board.columns.at(-1)?.id} only={onlySprint} onOnly={chooseOnly}
+            onClose={allowed('projeto.criar') ? () => setClosing(true) : undefined} />}
           {board && view === 'list' && <ListView sprints={sprints} key={board.projectId} tasks={visible} all={board.tasks} labels={board.labels} columns={board.columns} members={members} onOpen={setOpenId}
             onBulk={allowed('tarefa.editar') ? changeMany : undefined}
             onChange={allowed('tarefa.editar') ? (id, patch) => void change(id, patch) : undefined} />}
@@ -360,6 +362,15 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
         <Sprints sprints={sprints} onClose={() => setShowSprints(false)}
           onSave={async ({ id, ...draft }) => { await api(id ? `${sprintsPath}/${id}` : sprintsPath, id ? 'PATCH' : 'POST', draft); await loadSprints() }}
           onDelete={async (id) => { await api(`${sprintsPath}/${id}`, 'DELETE'); await Promise.all([loadSprints(), loadBoard(project!.id)]) }} />
+      )}
+      {closing && sprint && board && (
+        <CloseSprint sprint={sprint} sprints={sprints} tasks={board.tasks} doneColumn={board.columns.at(-1)?.id} onClose={() => setClosing(false)}
+          onConfirm={async (move_to) => {
+            await api(`${sprintsPath}/${sprint.id}/close`, 'POST', { move_to })
+            await Promise.all([loadSprints(), loadBoard(project!.id)])
+            setClosing(false)
+            toast(`${sprint.name} encerrado.`)
+          }} />
       )}
       {showArchived && (
         <Modal title="Tarefas arquivadas" onClose={() => setShowArchived(false)}>

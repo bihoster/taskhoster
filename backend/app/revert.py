@@ -59,7 +59,7 @@ def revert(db: Session, actor: User, log_id: int) -> str:
             lane = db.get(Lane, before)
             if not lane or lane.project_id != task.project_id or lane.removed:
                 raise HTTPException(409, CHANGED)
-        if field == "sprint_id" and before is not None and not db.get(Sprint, before):
+        if field == "sprint_id" and before is not None and (not db.get(Sprint, before) or db.get(Sprint, before).closed_at):
             raise HTTPException(409, CHANGED)
         if field == "assignee_id" and before is not None:
             area = db.get(Project, task.project_id).workspace_id

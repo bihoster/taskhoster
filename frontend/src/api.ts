@@ -152,5 +152,6 @@ export type PermissionItem = { key: string; label: string; description: string; 
 export type GrantRow = { key: string; workspace_id: number | null }
 export type Grants = { direct: GrantRow[]; inherited: (GrantRow & { group: string })[] }
 export type Rule = { id: number; column_id: number; assignee_id: number | null; priority: Task['priority'] | null; due_days: number | null }
-export type Sprint = { id: number; name: string; goal: string; start: string; end: string; active: boolean }
+export type SprintResult = { planned_tasks: number; done_tasks: number; planned_points: number; done_points: number }
+export type Sprint = { id: number; name: string; goal: string; start: string; end: string; active: boolean; closed_at?: string | null; result?: SprintResult | null }
 export const POINTS = [1, 2, 3, 5, 8, 13]

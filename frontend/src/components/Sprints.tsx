@@ -14,13 +14,73 @@ function left(sprint: Sprint) {
   return rest === 0 ? 'último dia' : `faltam ${rest} ${rest === 1 ? 'dia' : 'dias'}`
 }
 
-/** Resumo do sprint ativo em cima do quadro. */
-export function SprintBar({ sprint, tasks, doneColumn, only, onOnly }: {
-  sprint: Sprint; tasks: Task[]; doneColumn?: number; only: boolean; onOnly: (only: boolean) => void
+const isDone = (t: Task, doneColumn?: number) => !!t.done || t.column_id === doneColumn
+// Arquivada sem terminar foi abandonada e nao conta
+const inSprint = (tasks: Task[], id: number, doneColumn?: number) =>
+  tasks.filter((t) => t.sprint_id === id && (!t.archived || isDone(t, doneColumn)))
+const sum = (list: Task[]) => list.reduce((total, t) => total + (t.points ?? 0), 0)
+
+/** Confere o que foi feito e decide o destino do que sobrou. */
+export function CloseSprint({ sprint, sprints, tasks, doneColumn, onConfirm, onClose }: {
+  sprint: Sprint; sprints: Sprint[]; tasks: Task[]; doneColumn?: number
+  onConfirm: (moveTo: number | null) => Promise<unknown>; onClose: () => void
 }) {
-  const mine = tasks.filter((t) => t.sprint_id === sprint.id && !(t.archived && !t.done && t.column_id !== doneColumn))
-  const done = mine.filter((t) => t.done || t.column_id === doneColumn)
-  const sum = (list: Task[]) => list.reduce((total, t) => total + (t.points ?? 0), 0)
+  const others = sprints.filter((s) => s.id !== sprint.id && !s.closed_at)
+  const [moveTo, setMoveTo] = useState(String(others[0]?.id ?? ''))
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const mine = inSprint(tasks, sprint.id, doneColumn)
+  const done = mine.filter((t) => isDone(t, doneColumn))
+  const pending = mine.filter((t) => !isDone(t, doneColumn))
+
+  async function confirm() {
+    setBusy(true)
+    setError('')
+    try {
+      await onConfirm(moveTo ? Number(moveTo) : null)
+    } catch (e) {
+      setError((e as Error).message)
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Modal title={`Encerrar ${sprint.name}`} onClose={onClose}>
+      <div className="close-numbers">
+        <span><b>{done.length}</b>{done.length === 1 ? 'concluída' : 'concluídas'} · {sum(done)} pontos</span>
+        <span><b>{pending.length}</b>sem terminar · {sum(pending)} pontos</span>
+      </div>
+      {pending.length > 0 && (
+        <>
+          <ul className="close-list">
+            {pending.map((t) => <li key={t.id}><small>TH-{t.id}</small><span>{t.title}</span><em>{t.points ?? '-'}</em></li>)}
+          </ul>
+          <label className="close-target">O que não terminou
+            <select className="input" value={moveTo} onChange={(e) => setMoveTo(e.target.value)}>
+              {others.map((s) => <option key={s.id} value={s.id}>Vai para {s.name}</option>)}
+              <option value="">Volta para a fila, fora de sprint</option>
+            </select>
+          </label>
+        </>
+      )}
+      <p className="muted">Os números ficam guardados. Um sprint encerrado não pode ser reaberto.</p>
+      {error && <p className="auth-error" role="alert">{error}</p>}
+      <div className="rule-actions">
+        <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void confirm()}>Encerrar sprint</button>
+        <button type="button" className="btn btn-ghost" onClick={onClose}>Cancelar</button>
+      </div>
+    </Modal>
+  )
+}
+
+/** Resumo do sprint ativo em cima do quadro. */
+export function SprintBar({ sprint, tasks, doneColumn, only, onOnly, onClose }: {
+  sprint: Sprint; tasks: Task[]; doneColumn?: number; only: boolean; onOnly: (only: boolean) => void
+  // So quem organiza o quadro encerra
+  onClose?: () => void
+}) {
+  const mine = inSprint(tasks, sprint.id, doneColumn)
+  const done = mine.filter((t) => isDone(t, doneColumn))
   const [total, finished] = [sum(mine), sum(done)]
   const unsized = mine.filter((t) => !t.points).length
 
@@ -41,6 +101,7 @@ export function SprintBar({ sprint, tasks, doneColumn, only, onOnly }: {
         <button type="button" aria-pressed={!only} onClick={() => onOnly(false)}>Todas</button>
         <button type="button" aria-pressed={only} onClick={() => onOnly(true)}>Só este sprint</button>
       </div>
+      {onClose && <button type="button" className="btn btn-secondary btn-sm" onClick={onClose}>Encerrar sprint</button>}
     </section>
   )
 }
@@ -90,13 +151,18 @@ export default function Sprints({ sprints, onSave, onDelete, onClose }: Props) {
               <span>
                 <strong>{s.name}{s.active && <em className="sprint-tag">Ativo</em>}</strong>
                 <small>{day(s.start)} a {day(s.end)}{s.goal && ` · ${s.goal}`}</small>
+                {s.result && <small>Encerrado: {s.result.done_points} de {s.result.planned_points} pontos · {s.result.done_tasks} de {s.result.planned_tasks} tarefas</small>}
               </span>
-              {!s.active && <button type="button" className="btn btn-ghost btn-sm" onClick={() => void run(() => onSave({ ...s, active: true }))}>Ativar</button>}
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setDraft({ id: s.id, name: s.name, goal: s.goal, start: s.start, end: s.end })}>Editar</button>
-              <button type="button" className="btn btn-ghost btn-sm" onBlur={() => setRemoving(undefined)}
-                onClick={() => (removing === s.id ? void run(() => onDelete(s.id)) : setRemoving(s.id))}>
-                {removing === s.id ? 'Confirmar exclusão' : 'Excluir'}
-              </button>
+              {!s.closed_at && (
+                <>
+                  {!s.active && <button type="button" className="btn btn-ghost btn-sm" onClick={() => void run(() => onSave({ ...s, active: true }))}>Ativar</button>}
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => setDraft({ id: s.id, name: s.name, goal: s.goal, start: s.start, end: s.end })}>Editar</button>
+                  <button type="button" className="btn btn-ghost btn-sm" onBlur={() => setRemoving(undefined)}
+                    onClick={() => (removing === s.id ? void run(() => onDelete(s.id)) : setRemoving(s.id))}>
+                    {removing === s.id ? 'Confirmar exclusão' : 'Excluir'}
+                  </button>
+                </>
+              )}
             </li>
           ))}
         </ul>

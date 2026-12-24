@@ -366,3 +366,6 @@ class Sprint(Base):
     start: Mapped[date]
     end: Mapped[date]
     active: Mapped[bool] = mapped_column(default=False)
+    closed_at: Mapped[datetime | None]
+    # Como estava no encerramento, em JSON, porque depois as tarefas mudam
+    result: Mapped[str | None] = mapped_column(Text)

@@ -28,3 +28,39 @@ def test_sprint_pontos_e_tarefas(admin):
     assert admin.delete(f"{url}/{first['id']}").status_code == 204
     board = admin.get(f"{base}/projects/{project}/board").json()
     assert [(t["sprint_id"], t["points"]) for t in board["tasks"]] == [(None, 5)]
+
+
+def test_encerrar_guarda_os_numeros_e_move_o_que_sobrou(admin):
+    base, project, columns = make_project(admin)
+    url = f"{base}/projects/{project}/sprints"
+    body = {"goal": "", "start": "2027-01-04", "end": "2027-01-15"}
+    first = admin.post(url, json={**body, "name": "Sprint 1"}).json()["id"]
+    second = admin.post(url, json={**body, "name": "Sprint 2"}).json()["id"]
+
+    def task(title, points):
+        created = admin.post(f"{base}/projects/{project}/tasks", json={"title": title, "column_id": columns[0]}).json()["id"]
+        admin.patch(f"{base}/tasks/{created}", json={"sprint_id": first, "points": points})
+        return created
+
+    done, open_task, gone = task("Feita", 5), task("Aberta", 3), task("Abandonada", 8)
+    admin.patch(f"{base}/tasks/{done}", json={"column_id": columns[-1]})
+    admin.patch(f"{base}/tasks/{gone}", json={"archived": True})
+
+    assert admin.post(f"{url}/{first}/close", json={"move_to": first}).status_code == 422
+    closed = admin.post(f"{url}/{first}/close", json={"move_to": second}).json()
+    assert closed["result"] == {"planned_tasks": 2, "done_tasks": 1, "planned_points": 8, "done_points": 5}
+    assert closed["closed_at"] and not closed["active"]
+    tasks = {t["id"]: t["sprint_id"] for t in admin.get(f"{base}/projects/{project}/board").json()["tasks"]}
+    assert (tasks[done], tasks[open_task], tasks[gone]) == (first, second, first)
+    assert [s["active"] for s in admin.get(url).json()] == [False, True]
+
+    # Encerrado nao muda mais
+    assert admin.post(f"{url}/{first}/close", json={}).status_code == 409
+    assert admin.delete(f"{url}/{first}").status_code == 409
+    assert admin.patch(f"{url}/{first}", json={**body, "name": "Outro", "active": True}).status_code == 409
+    assert admin.patch(f"{base}/tasks/{open_task}", json={"sprint_id": first}).status_code == 409
+
+    # Sem destino, o que sobrou volta para a fila
+    admin.post(f"{url}/{second}/close", json={})
+    board = admin.get(f"{base}/projects/{project}/board").json()
+    assert next(t["sprint_id"] for t in board["tasks"] if t["id"] == open_task) is None
