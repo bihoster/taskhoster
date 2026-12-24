@@ -24,7 +24,8 @@ export default function Workspace({ user, onUser, onLogout }: Props) {
   const [areas, setAreas] = useState<Area[]>([])
   // So mostra o aviso de "sem area" depois que a lista chegou
   const [loaded, setLoaded] = useState(false)
-  const [chosenId, setChosenId] = useState<number>()
+  // A area escolhida continua a mesma depois de recarregar
+  const [chosenId, setChosenId] = useState<number | undefined>(() => Number(localStorage.getItem('th_area')) || undefined)
   const [access, setAccess] = useState<Access>(NO_ACCESS)
   const [page, setPage] = useState<Page>('board')
   const [areaModal, setAreaModal] = useState<'new' | 'settings'>()
@@ -39,6 +40,7 @@ export default function Workspace({ user, onUser, onLogout }: Props) {
   // As permissoes so escondem botoes; quem barra de verdade e o servidor
   const loadAccess = () => api<Access>('/access/me').then(setAccess).catch(() => setAccess(NO_ACCESS))
   useEffect(() => { loadAreas(); loadAccess() }, [])
+  useEffect(() => { if (chosenId) localStorage.setItem('th_area', String(chosenId)) }, [chosenId])
 
   function go(next: Page) {
     setTarget(undefined)

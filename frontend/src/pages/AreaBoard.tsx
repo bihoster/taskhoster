@@ -24,7 +24,7 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
   const allowed = (key: string) => can(access, key, area.id)
   const base = `/workspaces/${area.id}`
   const [projects, setProjects] = useState<Project[] | null>(null)
-  const [projectId, setProjectId] = useState<number | undefined>(target?.projectId)
+  const [projectId, setProjectId] = useState<number | undefined>(() => target?.projectId ?? (Number(localStorage.getItem(`th_project_${area.id}`)) || undefined))
   const [data, setData] = useState<Data & { projectId: number }>()
   const [members, setMembers] = useState<User[]>([])
   const [openId, setOpenId] = useState<number | null>(target?.taskId ?? null)
@@ -51,6 +51,7 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
   const project = projects?.find((p) => p.id === projectId) ?? projects?.[0]
   // So mostra o quadro que pertence ao projeto escolhido, mesmo que uma resposta antiga chegue depois
   const board = data && data.projectId === project?.id ? data : undefined
+  useEffect(() => { if (project) localStorage.setItem(`th_project_${area.id}`, String(project.id)) }, [area.id, project?.id])
   const open = board?.tasks.find((t) => t.id === openId)
   const archived = board?.tasks.filter((t) => t.archived) ?? []
   const fail = (e: Error) => setError(e.message)

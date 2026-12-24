@@ -40,6 +40,8 @@ export default function SearchBar({ onOpen }: { onOpen: (result: SearchResult) =
   }
 
   function keys(event: KeyboardEvent) {
+    // Esc limpa o que foi digitado
+    if (event.key === 'Escape') return setQuery('')
     if (!open || !results.length) return
     if (event.key === 'ArrowDown') setActive((i) => (i + 1) % results.length)
     else if (event.key === 'ArrowUp') setActive((i) => (i - 1 + results.length) % results.length)
