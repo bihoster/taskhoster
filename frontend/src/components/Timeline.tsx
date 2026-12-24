@@ -80,7 +80,7 @@ export default function Timeline({ tasks, lanes, canEdit, onOpen, onChange }: Pr
     return (
       <div key={task.id} className="time-row">
         <button type="button" className="time-name" title={task.title} onClick={() => onOpen(task.id)}>
-          <small>TH-{task.id}</small>{task.title}
+          <small>TH-{task.id}</small><span>{task.title}</span>
         </button>
         <div className="time-track" style={{ width: total * width }}
           onClick={(e) => {
@@ -131,7 +131,7 @@ export default function Timeline({ tasks, lanes, canEdit, onOpen, onChange }: Pr
             const inGroup = group.id === undefined ? tasks : tasks.filter((t) => t.lane_id === group.id)
             return (
               <div key={group.id ?? 'sem'}>
-                {group.name && <div className="time-group">{group.name} <span>{inGroup.length}</span></div>}
+                {group.name && <div className="time-group"><strong>{group.name} <span>{inGroup.length}</span></strong></div>}
                 {inGroup.map(row)}
               </div>
             )
