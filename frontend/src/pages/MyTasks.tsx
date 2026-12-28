@@ -5,7 +5,7 @@ import Icon from '../components/Icon.tsx'
 import PageTitle from '../components/PageTitle.tsx'
 import MyBoards from '../components/MyBoards.tsx'
 import { useToast } from '../toast.ts'
-import { day } from '../format.ts'
+import { day, shortDay } from '../format.ts'
 import { keep, useAutoRefresh } from '../hooks/useAutoRefresh.ts'
 
 // Data de hoje no relogio da pessoa, no mesmo formato do prazo
@@ -105,7 +105,7 @@ export default function MyTasks({ onOpen, areas, access, onBoard }: Props) {
                     <span className="home-where">{where(t)}</span>
                     <strong>{t.title}</strong>
                     <span className="card-badges">
-                      {t.due && <span className={`card-due ${dueState(t.due, false)[0]}`}><Icon name="schedule" size={14} />{day(t.due).slice(0, 5)}</span>}
+                      {t.due && <span className={`card-due ${dueState(t.due, false)[0]}`}><Icon name="schedule" size={14} />{shortDay(t.due)}</span>}
                       <span className={`card-priority ${PRIORITY[t.priority]?.[1]}`} title={`Prioridade ${t.priority.toLowerCase()}`}>
                         <Icon name={PRIORITY[t.priority]?.[0] ?? 'drag_handle'} size={16} />
                       </span>

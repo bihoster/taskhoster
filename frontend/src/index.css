@@ -872,14 +872,7 @@ fieldset.plain:disabled textarea.title:hover { border-color: transparent; }
 .board-menu header { margin-bottom: 8px; }
 .board-menu .topbar-menu-item.divided { margin-top: 6px; border-top: 1px solid var(--color-border); border-radius: 0; padding-top: 12px; }
 /* Barra lateral */
-.sidebar-areas { display: flex; align-items: center; justify-content: space-between; }
-.sidebar-area summary { display: flex; align-items: center; gap: 8px; padding: 7px 8px; border-radius: var(--radius-md); font-size: 13px; font-weight: 600; list-style: none; cursor: pointer; }
-.sidebar-area summary::-webkit-details-marker { display: none; }
-.sidebar-area summary:hover { background: var(--color-surface-hover); }
-.sidebar-area-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sidebar-area summary > .material-symbols-outlined:last-child { margin-left: auto; transition: transform .15s; }
-.sidebar-area[open] summary > .material-symbols-outlined:last-child { transform: rotate(180deg); }
-button.sidebar-sub { padding-left: 34px; font-size: 13px; }
+button.sidebar-sub { padding-left: 20px; font-size: 13px; }
 /* Estrela nos blocos de quadro */
 .home-tile-box { position: relative; display: flex; }
 .home-tile-box .home-tile { flex: 1; }
@@ -905,3 +898,13 @@ button.sidebar-sub { padding-left: 34px; font-size: 13px; }
 .task-add-option > span:first-child { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
 .task-add-option strong, .task-add-option small { display: block; }
 .task-add-option small { color: var(--color-text-muted); font-size: 12px; }
+/* Area escolhida na lista suspensa, com o que ha dentro dela */
+.area-switcher { display: block; }
+.area-switcher-label { display: block; font-size: 12px; color: var(--color-text-muted); margin-bottom: 4px; }
+.area-switcher-trigger { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 8px; border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-surface); color: inherit; font: inherit; cursor: pointer; }
+.area-switcher-trigger:hover { background: var(--color-surface-hover); }
+.area-switcher-name { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.area-switcher-menu.topbar-menu-dropdown { left: 0; right: 0; }
+.area-switcher-list { max-height: 260px; overflow-y: auto; }
+.area-switcher-create { border-top: 1px solid var(--color-border); }
+.sidebar-area { margin-top: 6px; }

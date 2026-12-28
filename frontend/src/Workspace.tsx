@@ -40,6 +40,8 @@ export default function Workspace({ user, onUser, onLogout }: Props) {
   // Tarefa pedida por um aviso ou pela busca; `seq` remonta o quadro mesmo se ja for a mesma area
   const [target, setTarget] = useState<Target>()
   const area = areas.find((a) => a.id === chosenId) ?? areas[0]
+  // Na pagina de quadros: so os de uma area, quando veio do menu dela
+  const [boardsArea, setBoardsArea] = useState<number>()
 
   const loadAreas = () => api<Area[]>('/workspaces').then(setAreas).catch(() => setAreas([])).finally(() => setLoaded(true))
   // As permissoes so escondem botoes; quem barra de verdade e o servidor
@@ -49,6 +51,7 @@ export default function Workspace({ user, onUser, onLogout }: Props) {
 
   function go(next: Page) {
     setTarget(undefined)
+    setBoardsArea(undefined)
     show(next)
   }
 
@@ -123,7 +126,7 @@ export default function Workspace({ user, onUser, onLogout }: Props) {
         {!collapsed && <div className="app-body-overlay" onClick={() => setCollapsed(true)} />}
         {!collapsed && (
           <Sidebar page={page} access={access} areas={areas} areaId={area?.id} onPage={go}
-            onArea={(id) => { setChosenId(id); go('board') }} onNewArea={() => setAreaModal({})} onAreaSettings={(id, tab) => setAreaModal({ id, tab })} />
+            onArea={(id) => { setChosenId(id); go('boards'); setBoardsArea(id) }} onNewArea={() => setAreaModal({})} onAreaSettings={(id, tab) => setAreaModal({ id, tab })} />
         )}
         <main className="main">
           <div className="main-content">
@@ -135,7 +138,7 @@ export default function Workspace({ user, onUser, onLogout }: Props) {
               ) : page === 'boards' ? (
                 <>
                   <PageTitle icon="view_kanban">Quadros</PageTitle>
-                  <MyBoards areas={areas} access={access} onOpen={openBoard} search />
+                  <MyBoards key={boardsArea ?? 'all'} areas={boardsArea ? areas.filter((a) => a.id === boardsArea) : areas} access={access} onOpen={openBoard} search />
                 </>
               ) : page === 'reports' ? (
                 <Reports onOpen={openTask} />

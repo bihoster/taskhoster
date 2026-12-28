@@ -1,6 +1,6 @@
 import { can, canSomewhere } from '../access.ts'
 import type { Access, Workspace } from '../api.ts'
-import AreaIcon from './AreaIcon.tsx'
+import AreaSwitcher from './AreaSwitcher.tsx'
 import Icon from './Icon.tsx'
 
 export type Page = 'board' | 'mine' | 'boards' | 'reports' | 'people' | 'areas' | 'audit' | 'admin' | 'account'
@@ -10,7 +10,7 @@ type Props = {
   access: Access
   areas: Workspace[]
   areaId: number | undefined
-  /** Quadros de uma area */
+  /** Escolhe a area e mostra os quadros dela */
   onArea: (id: number) => void
   onNewArea: () => void
   onAreaSettings: (id: number, tab: 'general' | 'people') => void
@@ -47,20 +47,14 @@ export default function Sidebar({ page, access, areas, areaId, onArea, onNewArea
         <div className="sidebar-section">{links(main)}</div>
         {(areas.length > 0 || can(access, 'areas.criar')) && (
           <div className="sidebar-section">
-            <p className="sidebar-section-title sidebar-areas">
-              Áreas de trabalho
-              {can(access, 'areas.criar') && (
-                <button type="button" className="add" aria-label="Criar área de trabalho" title="Criar área de trabalho" onClick={onNewArea}><Icon name="add" size={18} /></button>
-              )}
-            </p>
-            {areas.map((a) => (
-              <details key={a.id} className="sidebar-area" open={a.id === areaId}>
-                <summary><AreaIcon area={a} /><span className="sidebar-area-name">{a.name}</span><Icon name="expand_more" size={18} /></summary>
-                {sub('view_kanban', 'Quadros', () => onArea(a.id))}
-                {can(access, 'area.participantes', a.id) && sub('group', 'Membros', () => onAreaSettings(a.id, 'people'))}
-                {can(access, 'area.configurar', a.id) && sub('settings', 'Configurações', () => onAreaSettings(a.id, 'general'))}
-              </details>
-            ))}
+            <AreaSwitcher areas={areas} areaId={areaId} onArea={onArea} onCreate={can(access, 'areas.criar') ? onNewArea : undefined} />
+            {areaId !== undefined && (
+              <div className="sidebar-area" role="group" aria-label="Nesta área">
+                {sub('view_kanban', 'Quadros', () => onArea(areaId))}
+                {can(access, 'area.participantes', areaId) && sub('group', 'Membros', () => onAreaSettings(areaId, 'people'))}
+                {can(access, 'area.configurar', areaId) && sub('settings', 'Configurações', () => onAreaSettings(areaId, 'general'))}
+              </div>
+            )}
           </div>
         )}
         <div className="sidebar-section">{links(modules)}</div>
