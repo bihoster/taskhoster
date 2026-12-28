@@ -78,3 +78,17 @@ def test_conta_desativada_nao_entra(client):
 def test_sem_a_chave_o_cabecalho_nao_vale(client, monkeypatch):
     monkeypatch.delenv("BIHOSTER_IDENTITY_KEY")
     assert client.get("/api/auth/me", headers=signed()).status_code == 401
+
+
+def test_lista_os_outros_servicos_que_vem_na_identidade(client):
+    def with_apps(apps):
+        encode = lambda raw: base64.urlsafe_b64encode(raw).decode().rstrip("=")
+        body = encode(json.dumps({"email": "ana@example.com", "name": "Ana", "admin": True, "exp": time.time() + 60,
+                                  "apps": apps}).encode())
+        return {"X-BH-Identity": f"{body}.{encode(hmac.new(KEY.encode(), body.encode(), hashlib.sha256).digest())}"}
+
+    good = {"name": "n8n", "url": "https://n8n.example.com", "icon": "hub", "tab": False}
+    bad = {"name": "x", "url": "javascript:alert(1)"}
+    assert client.get("/api/apps", headers=with_apps([good, bad, "solto"])).json() == [good]
+    assert client.get("/api/apps", headers=signed()).json() == []
+    assert client.get("/api/apps").status_code == 401

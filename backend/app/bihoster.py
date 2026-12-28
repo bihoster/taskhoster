@@ -32,6 +32,16 @@ def _decode(text: str) -> bytes:
     return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
 
 
+def _apps(items) -> list[dict]:
+    """Os outros servicos da pessoa. BIHoster antigo nao manda a lista, e item estranho fica de fora."""
+    found = []
+    for item in items if isinstance(items, list) else []:
+        if isinstance(item, dict) and str(item.get("url", "")).startswith("https://"):
+            found.append({"name": str(item.get("name", ""))[:80], "url": str(item["url"])[:300],
+                          "icon": str(item.get("icon") or "")[:40], "tab": item.get("tab") is not False})
+    return found[:20]
+
+
 def read(value: str | None) -> dict | None:
     """Os dados da pessoa, ou None para qualquer problema: sem chave, assinatura errada, vencido ou mal formado."""
     if not enabled() or not value or value.count(".") != 1:
@@ -45,6 +55,6 @@ def read(value: str | None) -> dict | None:
         if data["exp"] + CLOCK_SKEW < time.time() or "@" not in data["email"]:
             return None
         return {"email": str(data["email"]).strip().lower()[:254], "name": str(data["name"]).strip()[:120],
-                "admin": data["admin"] is True}
+                "admin": data["admin"] is True, "apps": _apps(data.get("apps"))}
     except (ValueError, KeyError, TypeError):
         return None

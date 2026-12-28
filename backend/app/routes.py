@@ -29,6 +29,13 @@ def _create(db: Session, data: NewUser, is_admin: bool) -> User:
     return user
 
 
+@router.get("/apps")
+def my_apps(request: Request, user: User = Depends(security.current_user)) -> list[dict]:
+    """Os outros servicos do portal que a pessoa abre, para o menu de modulos. Fora do BIHoster nao ha nenhum."""
+    identity = bihoster.read(request.headers.get(bihoster.HEADER))
+    return identity["apps"] if identity else []
+
+
 @router.get("/auth/setup")
 def setup_needed(db: Session = Depends(get_db)) -> dict[str, bool | str | None]:
     # Pelo BIHoster nao ha primeiro administrador a criar aqui
