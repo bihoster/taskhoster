@@ -39,7 +39,7 @@ export default function Card({ task, owner, done, labels, subtasks, blocked, par
   const kind = task.kind && task.kind !== 'Tarefa' ? KIND[task.kind] : null
   const chips = tags.map((l) => <span key={l.id} className="label" title={l.name} style={{ background: l.color }}>{l.name}</span>)
   return (
-    <button type="button" className="card" draggable={draggable} onClick={onOpen}
+    <button type="button" className="card" data-task={task.id} draggable={draggable} onClick={onOpen}
       onDragStart={onDragStart} onDragEnd={onDragEnd} onDragOver={onDragOver}>
       {/* Na subtarefa a faixa sobe e leva o nome da principal, sem mudar a altura do cartao */}
       {parent && (

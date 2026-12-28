@@ -123,10 +123,20 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
     if (!found || asked !== version.current || saving.current || isEditing()) return
     const next = { ...found, projectId: id }
     if (data?.projectId !== id || JSON.stringify(data) === JSON.stringify(next)) return
+    const before = new Map(data.tasks.map((t) => [t.id, JSON.stringify(t)]))
     setData(next)
+    setChanged(next.tasks.filter((t) => before.get(t.id) !== JSON.stringify(t)).map((t) => t.id))
     if (openId !== null) void Promise.all([loadHistory(openId), loadFiles(openId), loadComments(openId), loadChecklist(openId)])
   }
   useAutoRefresh(() => void refresh())
+
+  // Tarefas que chegaram mudadas ficam contornadas por alguns segundos
+  const [changed, setChanged] = useState<number[]>([])
+  useEffect(() => {
+    if (!changed.length) return
+    const timer = setTimeout(() => setChanged([]), 4000)
+    return () => clearTimeout(timer)
+  }, [changed])
 
   async function save(action: () => Promise<unknown>) {
     untouched.current = undefined
@@ -307,6 +317,7 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
   return (
     <>
       <div className="board-screen">
+        {changed.length > 0 && <style>{`${changed.map((id) => `[data-task="${id}"]`).join()} { animation: remote-change 4s ease-out; }`}</style>}
         <div className="board-bar">
           <h1>{area.name}</h1>
           {project && (

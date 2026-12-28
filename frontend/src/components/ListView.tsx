@@ -123,7 +123,7 @@ export default function ListView({ tasks, columns, members, onOpen, all = tasks,
             const due = t.due ? dueState(t.due, done) : null
             const tags = labels.filter((l) => t.label_ids?.includes(l.id))
             return (
-              <tr key={t.id} onClick={() => onOpen(t.id)} className={chosen.includes(t.id) ? 'marked' : undefined}>
+              <tr key={t.id} data-task={t.id} onClick={() => onOpen(t.id)} className={chosen.includes(t.id) ? 'marked' : undefined}>
                 {onBulk && (
                   <td className="list-mark" onClick={(e) => e.stopPropagation()}>
                     <input type="checkbox" aria-label={`Marcar TH-${t.id}`} checked={marked.includes(t.id)} onChange={() => mark(t.id)} />

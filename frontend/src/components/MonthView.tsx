@@ -60,7 +60,7 @@ export default function MonthView({ tasks, members = [], doneColumn, onOpen, onC
     const owner = members.find((m) => m.id === t.assignee_id)?.name
     const [icon, level] = PRIORITY[t.priority]
     return (
-      <button key={t.id} type="button" className={`month-task ${state}`} aria-label={t.title} draggable={!!onChange}
+      <button key={t.id} data-task={t.id} type="button" className={`month-task ${state}`} aria-label={t.title} draggable={!!onChange}
         title={`TH-${t.id} ${t.title}${owner ? ` - ${owner}` : ''}`} onClick={() => onOpen(t.id)}
         onDragStart={(e) => { e.dataTransfer.setData(DRAG, String(t.id)); e.dataTransfer.effectAllowed = 'move' }}>
         <span className={`card-priority ${level}`}><Icon name={done ? 'check_circle' : icon} size={14} /></span>

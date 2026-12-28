@@ -85,7 +85,7 @@ export default function Timeline({ tasks, lanes, canEdit, onOpen, onChange }: Pr
   const row = (task: Task) => {
     const s = shown(task)
     return (
-      <div key={task.id} className="time-row">
+      <div key={task.id} data-task={task.id} className="time-row">
         <button type="button" className={task.parent_id ? 'time-name child' : 'time-name'} title={task.title} onClick={() => onOpen(task.id)}>
           <small>TH-{task.id}</small><span>{task.title}</span>
         </button>
