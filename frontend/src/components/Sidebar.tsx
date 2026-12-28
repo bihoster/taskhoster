@@ -3,7 +3,7 @@ import type { Access, Workspace } from '../api.ts'
 import AreaSwitcher from './AreaSwitcher.tsx'
 import Icon from './Icon.tsx'
 
-export type Page = 'board' | 'mine' | 'boards' | 'reports' | 'people' | 'areas' | 'audit' | 'admin' | 'account'
+export type Page = 'board' | 'mine' | 'boards' | 'reports' | 'people' | 'audit' | 'admin' | 'account'
 
 type Props = {
   page: Page
@@ -13,18 +13,19 @@ type Props = {
   /** Escolhe a area e mostra os quadros dela */
   onArea: (id: number) => void
   onNewArea: () => void
+  /** Avisa que uma area arquivada voltou */
+  onRestored: () => unknown
   onAreaSettings: (id: number, tab: 'general' | 'people') => void
   onPage: (page: Page) => void
 }
 
-export default function Sidebar({ page, access, areas, areaId, onArea, onNewArea, onAreaSettings, onPage }: Props) {
+export default function Sidebar({ page, access, areas, areaId, onArea, onNewArea, onRestored, onAreaSettings, onPage }: Props) {
   const main: { show: boolean; page: Page; icon: string; label: string }[] = [
     { show: true, page: 'mine', icon: 'home', label: 'Início' },
   ]
   const modules: typeof main = [
     { show: areas.length > 0, page: 'reports', icon: 'bar_chart', label: 'Relatórios' },
     { show: can(access, 'usuarios.gerenciar') || can(access, 'permissoes.editar'), page: 'people', icon: 'group', label: 'Gerenciar usuários' },
-    { show: can(access, 'areas.criar') || canSomewhere(access, 'area.participantes') || canSomewhere(access, 'area.configurar'), page: 'areas', icon: 'folder_copy', label: 'Gerenciar áreas' },
     { show: canSomewhere(access, 'auditoria.ver') || can(access, 'auditoria.ver-tudo'), page: 'audit', icon: 'fact_check', label: 'Auditoria' },
     { show: can(access, 'sistema.administrar'), page: 'admin', icon: 'admin_panel_settings', label: 'Administração' },
   ]
@@ -46,7 +47,8 @@ export default function Sidebar({ page, access, areas, areaId, onArea, onNewArea
         <div className="sidebar-section">{links(main)}</div>
         {(areas.length > 0 || can(access, 'areas.criar')) && (
           <div className="sidebar-section">
-            <AreaSwitcher areas={areas} areaId={areaId} onArea={onArea} onCreate={can(access, 'areas.criar') ? onNewArea : undefined} />
+            <AreaSwitcher areas={areas} areaId={areaId} onArea={onArea} onCreate={can(access, 'areas.criar') ? onNewArea : undefined}
+              canRestore={(id) => can(access, 'area.configurar', id)} onRestored={onRestored} />
             {areaId !== undefined && (
               <div className="sidebar-area" role="group" aria-label="Nesta área">
                 {sub('view_kanban', 'Quadros', () => onArea(areaId), page === 'boards')}

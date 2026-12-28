@@ -16,7 +16,6 @@ import Sidebar, { type Page } from './components/Sidebar.tsx'
 import Account from './pages/Account.tsx'
 import Administration from './pages/Administration.tsx'
 import AreaBoard, { type Target } from './pages/AreaBoard.tsx'
-import Areas from './pages/Areas.tsx'
 import MyTasks from './pages/MyTasks.tsx'
 import Audit from './pages/Audit.tsx'
 import People from './pages/People.tsx'
@@ -126,7 +125,7 @@ export default function Workspace({ user, onUser, onLogout }: Props) {
         {!collapsed && <div className="app-body-overlay" onClick={() => setCollapsed(true)} />}
         {!collapsed && (
           <Sidebar page={page} access={access} areas={areas} areaId={area?.id} onPage={go}
-            onArea={(id) => { setChosenId(id); go('boards'); setBoardsArea(id) }} onNewArea={() => setAreaModal({})} onAreaSettings={(id, tab) => setAreaModal({ id, tab })} />
+            onArea={(id) => { setChosenId(id); go('boards'); setBoardsArea(id) }} onNewArea={() => setAreaModal({})} onRestored={() => Promise.all([loadAreas(), loadAccess()])} onAreaSettings={(id, tab) => setAreaModal({ id, tab })} />
         )}
         <main className="main">
           <div className="main-content">
@@ -144,8 +143,6 @@ export default function Workspace({ user, onUser, onLogout }: Props) {
                 <Reports onOpen={openTask} />
               ) : page === 'people' ? (
                 <People me={user} access={access} onSaved={loadAccess} />
-              ) : page === 'areas' ? (
-                <Areas access={access} onChange={() => Promise.all([loadAreas(), loadAccess()])} />
               ) : page === 'audit' ? (
                 <Audit canEditDashboard={can(access, 'auditoria.painel')} />
               ) : page === 'admin' ? (
