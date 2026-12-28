@@ -91,7 +91,9 @@ def _follow_portal(db: Session, user: User, identity: dict) -> None:
 
 def _from_bihoster(request: Request, db: Session) -> User:
     """Quem chega pelo portao. Na primeira visita a conta e criada; o BIHoster diz quem e administrador."""
-    from app.workspaces import create_workspace  # importa aqui para nao fechar um ciclo
+    # importa aqui para nao fechar um ciclo
+    from app.appearance import follow_portal as follow_brand
+    from app.workspaces import create_workspace
 
     identity = bihoster.read(request.headers.get(bihoster.HEADER))
     if identity is None:
@@ -121,6 +123,8 @@ def _from_bihoster(request: Request, db: Session) -> User:
     if not user.active:
         raise HTTPException(403, "Sua conta está desativada")
     _follow_portal(db, user, identity)
+    with _arrival_lock:
+        follow_brand(db, user, identity["brand"])
     return user
 
 

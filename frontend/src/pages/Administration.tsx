@@ -59,7 +59,7 @@ function useModalSave(onClose: () => void) {
 }
 
 /** Nome do site, endereco, e-mail de suporte e fuso horario */
-function AppModal({ brand, onClose }: ModalProps) {
+function AppModal({ brand, onClose, portal }: ModalProps & { portal?: string | null }) {
   const saved = {
     company_name: brand.company_name, site_url: brand.site_url ?? '',
     support_email: brand.support_email ?? '', timezone: brand.timezone,
@@ -70,13 +70,13 @@ function AppModal({ brand, onClose }: ModalProps) {
   const dirty = (Object.keys(saved) as (keyof typeof saved)[]).some((k) => form[k] !== saved[k])
 
   return (
-    <SettingsEditModal title="Dados do aplicativo" description="Informações gerais desta instância do sistema." wide
+    <SettingsEditModal title={portal ? 'Endereço e suporte' : 'Dados do aplicativo'} description="Informações gerais desta instância do sistema." wide
       dirty={dirty} saving={saving} error={error} canSave={form.company_name.trim() !== ''} onSave={() => void save(form)} onClose={onClose}>
       <div className="settings-grid settings-grid-two">
-        <Field id="general-company-name" label="Nome do site" hint="Usado nesta instância. Aparece no menu superior e na tela de login.">
+        {!portal && <Field id="general-company-name" label="Nome do site" hint="Usado nesta instância. Aparece no menu superior e na tela de login.">
           <input id="general-company-name" className="input" maxLength={60} value={form.company_name}
             aria-describedby="general-company-name-hint" onChange={(e) => set('company_name', e.target.value)} />
-        </Field>
+        </Field>}
         <Field id="general-site-url" label="URL do site"
           hint="Usada como referência em links gerados pelo sistema, como os dos e-mails. Só mude se souber o que está fazendo.">
           <input id="general-site-url" className="input" value={form.site_url} placeholder="https://tarefas.minhaempresa.com"
@@ -86,13 +86,13 @@ function AppModal({ brand, onClose }: ModalProps) {
           <input id="general-support-email" className="input" type="email" value={form.support_email} placeholder="suporte@minhaempresa.com"
             aria-describedby="general-support-email-hint" onChange={(e) => set('support_email', e.target.value)} />
         </Field>
-        <Field id="general-timezone" label="Fuso horário"
+        {!portal && <Field id="general-timezone" label="Fuso horário"
           hint={`Usado para exibir horários em todo o sistema, incluindo a Auditoria. Atual: ${getUtcOffsetLabel(form.timezone)}.`}>
           <select id="general-timezone" className="input" value={form.timezone} aria-describedby="general-timezone-hint"
             onChange={(e) => set('timezone', e.target.value)}>
             {listTimezones(form.timezone).map((o) => <option key={o.tz} value={o.tz}>({o.offsetLabel}) {o.label}</option>)}
           </select>
-        </Field>
+        </Field>}
       </div>
     </SettingsEditModal>
   )
@@ -216,7 +216,7 @@ function IdentityForm({ brand, onClose }: { brand: Appearance; onClose: () => vo
   )
 }
 
-export default function Administration({ isAdmin }: { isAdmin: boolean }) {
+export default function Administration({ isAdmin, portal }: { isAdmin: boolean; portal?: string | null }) {
   const brand = useAppearance()
   const [tab, setTab] = useState<'general' | 'brand' | 'auth' | 'email'>('general')
   const [editing, setEditing] = useState<'app' | 'https' | 'identity' | 'login' | 'registration' | 'google' | ScreenId>()
@@ -230,10 +230,12 @@ export default function Administration({ isAdmin }: { isAdmin: boolean }) {
     <div className="settings-page">
       <div className="settings-header">
         <PageTitle icon="admin_panel_settings">Administração</PageTitle>
-        <p>Gerencie a marca, o login e as demais configurações do sistema.</p>
+        <p>{portal ? <>Marca, login e fuso horário são os do BIHoster. <a href={`${portal}/settings`}>Abrir a Administração do portal</a></>
+          : 'Gerencie a marca, o e-mail, o login e as demais configurações do sistema.'}</p>
       </div>
       <div className="settings-tabs" role="tablist">
-        {([['general', 'Geral', 'settings'], ['brand', 'Marca', 'palette'], ...(isAdmin ? [['auth', 'Autenticação', 'lock'], ['email', 'E-mail', 'mail']] as const : [])] as const).map(([key, label, icon]) => (
+        {([['general', 'Geral', 'settings'], ...(portal ? [] : [['brand', 'Marca', 'palette']] as const),
+          ...(isAdmin && !portal ? [['auth', 'Autenticação', 'lock']] as const : []), ...(isAdmin ? [['email', 'E-mail', 'mail']] as const : [])] as const).map(([key, label, icon]) => (
           <button key={key} role="tab" aria-selected={tab === key} className={`settings-tab ${tab === key ? 'settings-tab-active' : ''}`}
             onClick={() => setTab(key)}><Icon name={icon} size={18} />{label}</button>
         ))}
@@ -244,11 +246,12 @@ export default function Administration({ isAdmin }: { isAdmin: boolean }) {
             <h2 className="settings-section-title">Configuração do aplicativo</h2>
             <p className="settings-section-desc">Informações gerais desta instância do sistema.</p>
             <SettingsRowList rows={[
-              { key: 'app', label: 'Dados do aplicativo', description: 'Nome do site, endereço, e-mail de suporte e fuso horário.',
-                summary: `${brand.company_name} · ${getUtcOffsetLabel(brand.timezone)}`,
+              { key: 'app', label: portal ? 'Endereço e suporte' : 'Dados do aplicativo',
+                description: portal ? 'Endereço deste serviço, usado nos e-mails, e e-mail de suporte.' : 'Nome do site, endereço, e-mail de suporte e fuso horário.',
+                summary: portal ? brand.site_url ?? undefined : `${brand.company_name} · ${getUtcOffsetLabel(brand.timezone)}`,
                 status: brand.site_url ? 'Com endereço' : 'Sem endereço', highlight: Boolean(brand.site_url), onEdit: () => setEditing('app') },
-              { key: 'https', label: 'Acesso seguro (HTTPS)', description: 'Leva quem abrir o sistema por http para https.',
-                status: brand.force_https ? 'Ligado' : 'Desligado', highlight: brand.force_https, onEdit: () => setEditing('https') },
+              ...(portal ? [] : [{ key: 'https', label: 'Acesso seguro (HTTPS)', description: 'Leva quem abrir o sistema por http para https.',
+                status: brand.force_https ? 'Ligado' : 'Desligado', highlight: brand.force_https, onEdit: () => setEditing('https') }]),
             ]} />
           </>
         ) : tab === 'email' ? (
@@ -278,7 +281,7 @@ export default function Administration({ isAdmin }: { isAdmin: boolean }) {
           </>
         )}
       </div>
-      {editing === 'app' && <AppModal brand={brand} onClose={() => setEditing(undefined)} />}
+      {editing === 'app' && <AppModal brand={brand} portal={portal} onClose={() => setEditing(undefined)} />}
       {editing === 'https' && <HttpsModal brand={brand} onClose={() => setEditing(undefined)} />}
       {editing === 'identity' && <IdentityForm brand={brand} onClose={() => setEditing(undefined)} />}
       {editing === 'registration' && <RegistrationModal brand={brand} onClose={() => setEditing(undefined)} />}

@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 
-from app import access, security
+from app import access, bihoster, security
 from app import db as database
 from app.db import get_db
 from app.models import Appearance, User
@@ -109,8 +109,8 @@ def _row(db: Session) -> Appearance:
 def _out(row: Appearance) -> dict:
     return {"company_name": row.company_name, "primary_color": row.primary_color,
             "secondary_color": row.secondary_color,
-            "logo_url": f"/api/appearance/files/{row.logo}" if row.logo else None,
-            "favicon_url": f"/api/appearance/files/{row.favicon}" if row.favicon else None,
+            "logo_url": (row.portal_logo if bihoster.enabled() else None) or (f"/api/appearance/files/{row.logo}" if row.logo else None),
+            "favicon_url": (row.portal_favicon if bihoster.enabled() else None) or (f"/api/appearance/files/{row.favicon}" if row.favicon else None),
             "site_url": row.site_url, "support_email": row.support_email,
             "timezone": row.timezone or DEFAULT_TIMEZONE, "force_https": bool(row.force_https),
             "login_layout": row.login_layout or "centered",
@@ -118,6 +118,22 @@ def _out(row: Appearance) -> dict:
             "texts": json.loads(row.texts) if row.texts else {},
             "allow_registration": bool(row.allow_registration), "google_enabled": bool(row.google_enabled),
             "google_client_id": row.google_client_id, "google_domains": row.google_domains}
+
+
+def follow_portal(db: Session, user: User, brand: dict | None) -> None:
+    """A marca e a do BIHoster: fica gravada aqui para valer tambem nos e-mails e nos horarios."""
+    if not brand:
+        return
+    row = _row(db)
+    changes = {key: value for key, value in brand.items()
+               if value != getattr(row, key) and (value is not None or key.startswith("portal_"))}
+    if not changes:
+        return
+    for key, value in changes.items():
+        setattr(row, key, value)
+    db.add(row)
+    security.audit(db, user, "configuracao_alterada", "Marca", detail="marca atualizada pelo BIHoster")
+    db.commit()
 
 
 def current(db: Session) -> dict:

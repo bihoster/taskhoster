@@ -10,6 +10,7 @@ import json
 import os
 import re
 import time
+from zoneinfo import available_timezones
 
 HEADER = "x-bh-identity"
 # Folga para relogios um pouco diferentes
@@ -69,6 +70,18 @@ def _account(value) -> dict | None:
             "google_workspace": value.get("google_workspace") is True, "locale": text("locale")}
 
 
+def _brand(value) -> dict | None:
+    """Nome, cores, logo e fuso do portal. So entra o que vier bem formado."""
+    if not isinstance(value, dict):
+        return None
+    name = str(value.get("name") or "").strip()[:60]
+    color = lambda key: value[key] if re.fullmatch(r"#[0-9a-fA-F]{6}", str(value.get(key))) else None
+    zone = value.get("timezone")
+    return {"company_name": name or None, "primary_color": color("primary"), "secondary_color": color("secondary"),
+            "timezone": zone if zone in available_timezones() else None,
+            "portal_logo": _picture(value.get("logo")), "portal_favicon": _picture(value.get("favicon"))}
+
+
 def read(value: str | None) -> dict | None:
     """Os dados da pessoa, ou None para qualquer problema: sem chave, assinatura errada, vencido ou mal formado."""
     if not enabled() or not value or value.count(".") != 1:
@@ -84,6 +97,7 @@ def read(value: str | None) -> dict | None:
         return {"email": str(data["email"]).strip().lower()[:254], "name": person_name(str(data["name"]))[:120],
                 "admin": data["admin"] is True, "apps": _apps(data.get("apps")),
                 "picture": _picture(data.get("picture")),
-                "account": _account(data.get("account"))}
+                "account": _account(data.get("account")),
+                "brand": _brand(data.get("brand"))}
     except (ValueError, KeyError, TypeError):
         return None

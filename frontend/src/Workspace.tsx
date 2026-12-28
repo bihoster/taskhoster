@@ -148,7 +148,7 @@ export default function Workspace({ user, onUser, onLogout }: Props) {
               ) : page === 'audit' ? (
                 <Audit canEditDashboard={can(access, 'auditoria.painel')} />
               ) : page === 'admin' ? (
-                <Administration isAdmin={user.is_admin} />
+                <Administration portal={user.portal} isAdmin={user.is_admin} />
               ) : !area ? (
                 loaded && <ScreenView style={{ minHeight: 0 }} logo={brand.logo_url} code="Oi" texts={screenTexts('no_access', brand)} onAction={onLogout} />
               ) : (

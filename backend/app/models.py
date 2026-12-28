@@ -298,6 +298,9 @@ class Appearance(Base):
     secondary_color: Mapped[str] = mapped_column(String(7))
     logo: Mapped[str | None] = mapped_column(String(60))
     favicon: Mapped[str | None] = mapped_column(String(60))
+    # Enderecos do logo e do favicon do portal, quando o task roda dentro do BIHoster
+    portal_logo: Mapped[str | None] = mapped_column(String(500))
+    portal_favicon: Mapped[str | None] = mapped_column(String(500))
     site_url: Mapped[str | None] = mapped_column(String(254))
     support_email: Mapped[str | None] = mapped_column(String(254))
     timezone: Mapped[str | None] = mapped_column(String(60))

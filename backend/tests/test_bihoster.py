@@ -115,3 +115,15 @@ def test_resumo_da_conta_vem_da_identidade(client):
                "google_domain": "example.com", "google_workspace": True, "locale": "pt-BR"}
     assert client.get("/api/portal-account", headers=with_extra(account=account)).json() == account
     assert client.get("/api/portal-account", headers=signed()).json() is None
+
+
+def test_marca_do_portal_vale_no_task(client):
+    brand = {"name": "Minha Empresa", "primary": "#112233", "secondary": "#445566", "timezone": "America/Manaus",
+             "logo": "https://bi.example.com/static/uploads/logo.png", "favicon": None}
+    client.get("/api/auth/me", headers=with_extra(brand=brand))
+    shown = client.get("/api/appearance").json()
+    assert (shown["company_name"], shown["primary_color"], shown["timezone"]) == ("Minha Empresa", "#112233", "America/Manaus")
+    assert shown["logo_url"] == brand["logo"]
+    # Portal antigo nao manda a marca, e a que ja veio continua valendo
+    client.get("/api/auth/me", headers=signed())
+    assert client.get("/api/appearance").json()["company_name"] == "Minha Empresa"

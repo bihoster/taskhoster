@@ -63,7 +63,7 @@ def _add_missing_columns(bind) -> None:
         connection.exec_driver_sql("CREATE UNIQUE INDEX IF NOT EXISTS notification_due ON notifications (user_id, task_id, due_key)")
         existing = {row[1] for row in connection.exec_driver_sql("PRAGMA table_info(appearance)")}
         for name, kind in (("site_url", "TEXT"), ("support_email", "TEXT"), ("timezone", "TEXT"), ("force_https", "BOOLEAN"),
-                           ("login_layout", "TEXT"), ("login_image", "TEXT"), ("texts", "TEXT"),
+                           ("login_layout", "TEXT"), ("login_image", "TEXT"), ("texts", "TEXT"), ("portal_logo", "TEXT"), ("portal_favicon", "TEXT"),
                            ("allow_registration", "BOOLEAN"), ("google_enabled", "BOOLEAN"), ("google_client_id", "TEXT"),
                            ("google_domains", "TEXT")):
             if name not in existing:
