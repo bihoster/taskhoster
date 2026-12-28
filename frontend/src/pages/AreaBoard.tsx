@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { can } from '../access.ts'
 import { api, type Access, type Attachment, type CheckItem, type Column, type Comment, type Entry, type Label, type Lane, type Project, type Rule, type Sprint, type Task, type TaskChange, type User, type Workspace } from '../api.ts'
 import Automations from '../components/Automations.tsx'
+import BulkBar from '../components/BulkBar.tsx'
+import { orderMoves, sortTasks, type SortKey } from '../sorting.ts'
 import Board, { type BoardItem } from '../components/Board.tsx'
 import ConfirmDialog from '../components/ConfirmDialog.tsx'
 import Filters, { filterTasks, NO_FILTER } from '../components/Filters.tsx'
@@ -56,6 +58,9 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
 
   const [renaming, setRenaming] = useState<BoardItem>()
   const [removing, setRemoving] = useState<BoardItem>()
+  const [emptying, setEmptying] = useState<{ id: number; name: string }>()
+  // null fora do modo de selecao
+  const [selected, setSelected] = useState<number[] | null>(null)
   const [projectAction, setProjectAction] = useState<'rename' | 'archive'>()
   const [archivedProjects, setArchivedProjects] = useState<Project[]>([])
 
@@ -294,6 +299,24 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
     setOpenId(created.id)
   }
 
+  const inColumn = (columnId: number) => board?.tasks.filter((t) => !t.archived && t.column_id === columnId) ?? []
+
+  // Cada raia e ordenada por si; so muda de lugar quem esta fora de ordem
+  async function sortColumn(columnId: number, by: SortKey) {
+    const cards = inColumn(columnId)
+    const ok = await save(async () => {
+      for (const lane of new Set(cards.map((t) => t.lane_id))) {
+        const cell = cards.filter((t) => t.lane_id === lane)
+        for (const move of orderMoves(cell.map((t) => t.id), sortTasks(cell, by).map((t) => t.id))) {
+          await api(`${base}/tasks/${move.id}`, 'PATCH', { before_id: move.before_id })
+        }
+      }
+    })
+    if (ok) toast('Lista ordenada.')
+  }
+
+  const toggleSelected = (id: number) => setSelected((now) => now && (now.includes(id) ? now.filter((x) => x !== id) : [...now, id]))
+
   // Criacao pelo rodape da lista: o cartao nasce com o titulo e a janela nao abre
   const quickAdd = (columnId: number, laneId: number | null, title: string) => save(async () => {
     const created = await api<Task>(`${base}/projects/${project!.id}/tasks`, 'POST', { title, column_id: columnId, lane_id: laneId })
@@ -324,6 +347,7 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
 
   const chooseView = useCallback((value: string) => {
     setView(value)
+    setSelected(null)
     localStorage.setItem('th_view', value)
   }, [])
 
@@ -339,7 +363,7 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
             <>
               <span className="board-slash" aria-hidden="true">/</span>
               <ProjectPicker projects={projects} current={project}
-                onPick={(id) => { setProjectId(id); setOpenId(null); setFilter(NO_FILTER) }}
+                onPick={(id) => { setProjectId(id); setOpenId(null); setFilter(NO_FILTER); setSelected(null) }}
                 onNew={allowed('projeto.criar') ? () => setNaming('project') : undefined}
                 onRename={allowed('projeto.criar') ? () => setProjectAction('rename') : undefined}
                 onArchive={allowed('projeto.criar') ? () => setProjectAction('archive') : undefined}
@@ -388,14 +412,29 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
             onChange={allowed('tarefa.editar') ? (id, patch) => void change(id, patch) : undefined} />}
           {board && view === 'timeline' && <Timeline tasks={visible} lanes={board.lanes} canEdit={allowed('tarefa.editar')} onOpen={setOpenId}
             onChange={(id, dates) => void change(id, dates)} />}
+          {board && view === 'board' && selected && selected.length > 0 && (
+            <BulkBar count={selected.length} columns={board.columns} members={members} sprints={sprints}
+              onApply={async (patch) => { await changeMany(selected, patch); setSelected([]) }} onClear={() => setSelected([])} />
+          )}
           {board && view === 'board' && (
-            <Board canManage={allowed('projeto.criar')} onRename={setRenaming} onDelete={setRemoving} canAdd={allowed('tarefa.criar')} canMove={allowed('tarefa.editar')} columns={board.columns} lanes={board.lanes} tasks={visible} all={board.tasks} labels={board.labels ?? []} onDone={setDone} onChange={(id, patch) => void change(id, patch)} members={members} onOpen={setOpenId}
+            <Board canManage={!selected && allowed('projeto.criar')} onRename={setRenaming} onDelete={setRemoving} canAdd={!selected && allowed('tarefa.criar')} canMove={!selected && allowed('tarefa.editar')} columns={board.columns} lanes={board.lanes} tasks={visible} all={board.tasks} labels={board.labels ?? []} onDone={setDone} onChange={(id, patch) => void change(id, patch)} members={members} onOpen={selected ? toggleSelected : setOpenId} marked={selected ?? undefined}
+              onMoveAll={(from, target) => void changeMany(inColumn(from).map((t) => t.id), { column_id: target })}
+              onSort={(columnId, by) => void sortColumn(columnId, by)} onArchiveAll={setEmptying}
               onMove={moveTask} onMoveColumn={moveColumn}
               onAdd={startTask} onQuickAdd={quickAdd}
-              onAddList={allowed('projeto.criar') ? (name) => save(() => api(`${base}/projects/${project!.id}/columns`, 'POST', { name })) : undefined} />
+              onAddList={!selected && allowed('projeto.criar') ? (name) => save(() => api(`${base}/projects/${project!.id}/columns`, 'POST', { name })) : undefined} />
           )}
         </div>
-        {project && <div className="view-dock"><ViewTabs view={view} onChange={chooseView} /></div>}
+        {project && (
+          <div className="view-dock">
+            <ViewTabs view={view} onChange={chooseView} />
+            {view === 'board' && allowed('tarefa.editar') && (
+              <button type="button" className="dock-button" aria-pressed={!!selected} title="Selecionar cartões" onClick={() => setSelected(selected ? null : [])}>
+                <Icon name="checklist_rtl" size={18} /><span className="wide-text">{selected ? 'Sair da seleção' : 'Selecionar cartões'}</span>
+              </button>
+            )}
+          </div>
+        )}
       </div>
       {showRules && board && (
         <Automations columns={board.columns} members={members} rules={rules} onClose={() => setShowRules(false)}
@@ -448,6 +487,12 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
           message={`Arquivar o projeto "${project.name}"? Ele e as tarefas somem das telas. Nada é apagado, e dá para restaurar.`}
           onCancel={() => setProjectAction(undefined)}
           onConfirm={() => { setProjectAction(undefined); void archiveProject(project.id, true) }} />
+      )}
+      {emptying && (
+        <ConfirmDialog title="Arquivar os cartões" confirmLabel="Arquivar"
+          message={`Arquivar os ${inColumn(emptying.id).length} cartões de "${emptying.name}"? Eles somem do quadro, nada é apagado, e dá para restaurar em Arquivadas.`}
+          onCancel={() => setEmptying(undefined)}
+          onConfirm={() => { const ids = inColumn(emptying.id).map((t) => t.id); setEmptying(undefined); void changeMany(ids, { archived: true }) }} />
       )}
       {removing && (
         <ConfirmDialog title={removing.kind === 'column' ? 'Excluir coluna' : 'Excluir raia'} confirmLabel="Excluir"

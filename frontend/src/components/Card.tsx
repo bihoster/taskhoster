@@ -26,13 +26,14 @@ type Props = {
   /** Nome da tarefa principal, so nas subtarefas */
   parent?: string
   draggable: boolean
+  marked?: boolean
   onOpen: () => void
   onDragStart: (event: DragEvent<HTMLButtonElement>) => void
   onDragEnd: () => void
   onDragOver: (event: DragEvent<HTMLButtonElement>) => void
 }
 
-export default function Card({ task, owner, done, labels, subtasks, blocked, parent, draggable, onOpen, onDragStart, onDragEnd, onDragOver }: Props) {
+export default function Card({ task, owner, done, labels, subtasks, blocked, parent, draggable, onOpen, onDragStart, onDragEnd, onDragOver, marked }: Props) {
   const [icon, level] = PRIORITY[task.priority]
   const due = task.due ? dueState(task.due, done) : null
   const tags = labels.filter((l) => task.label_ids?.includes(l.id))
@@ -40,7 +41,7 @@ export default function Card({ task, owner, done, labels, subtasks, blocked, par
   // Sem permissao de mover nao ha botao de concluir, entao o selo verde vem no proprio titulo
   const sealed = done && !draggable
   return (
-    <button type="button" className={done ? 'card done' : 'card'} data-task={task.id} draggable={draggable} onClick={onOpen}
+    <button type="button" className={done ? 'card done' : 'card'} data-task={task.id} aria-pressed={marked} draggable={draggable} onClick={onOpen}
       onDragStart={onDragStart} onDragEnd={onDragEnd} onDragOver={onDragOver}>
       {parent && (
         <span className="card-parent" title={`Subtarefa de TH-${task.parent_id} ${parent}`}><Icon name="subdirectory_arrow_right" size={14} /><span>{parent}</span></span>

@@ -1,11 +1,15 @@
 import { useEffect, useState, type CSSProperties } from 'react'
+import { SORTS, type SortKey } from '../sorting.ts'
 import { useDropdownMenu } from '../hooks/useDropdownMenu.ts'
 import Icon from './Icon.tsx'
 
-type Props = { name: string; onAdd?: () => void; onRename?: () => void; onDelete?: () => void; onLeft?: () => void; onRight?: () => void }
+type Props = { name: string; onAdd?: () => void; onRename?: () => void; onDelete?: () => void; onLeft?: () => void; onRight?: () => void
+  // Acoes sobre os cartoes da lista
+  targets?: { id: number; name: string }[]; onMoveAll?: (target: number) => void; onSort?: (by: SortKey) => void; onArchiveAll?: () => void }
 
 /** Menu de tres pontos de uma coluna ou raia. So aparece o que a pessoa pode fazer. */
-export default function ItemMenu({ name, onAdd, onRename, onDelete, onLeft, onRight }: Props) {
+export default function ItemMenu({ name, onAdd, onRename, onDelete, onLeft, onRight, targets = [], onMoveAll, onSort, onArchiveAll }: Props) {
+  const [page, setPage] = useState<'main' | 'move' | 'sort'>('main')
   const { open, setOpen, containerRef, triggerRef } = useDropdownMenu()
   const [place, setPlace] = useState<CSSProperties>({})
 
@@ -20,6 +24,7 @@ export default function ItemMenu({ name, onAdd, onRename, onDelete, onLeft, onRi
       // Sem espaco embaixo, abre para cima
       ...(height - box.bottom < 240 && box.top > height - box.bottom ? { bottom: height - box.top + 4, top: 'auto' } : { top: box.bottom + 4 }),
     })
+    setPage('main')
     setOpen((v) => !v)
   }
 
@@ -42,10 +47,29 @@ export default function ItemMenu({ name, onAdd, onRename, onDelete, onLeft, onRi
       </button>
       {open && (
         <div className="topbar-menu-dropdown" style={place}>
+          {page !== 'main' && (
+            <button type="button" className="topbar-menu-item" onClick={() => setPage('main')}><Icon name="arrow_back" size={18} />Voltar</button>
+          )}
+          {page === 'move' && targets.map((t) => (
+            <button key={t.id} type="button" className="topbar-menu-item" onClick={() => { setOpen(false); onMoveAll!(t.id) }}>Mover para {t.name}</button>
+          ))}
+          {page === 'sort' && SORTS.map(([by, label]) => (
+            <button key={by} type="button" className="topbar-menu-item" onClick={() => { setOpen(false); onSort!(by) }}>{label}</button>
+          ))}
+          {page === 'main' && <>
           {onAdd && (
             <button type="button" className="topbar-menu-item" onClick={() => { setOpen(false); onAdd() }}>
-              <Icon name="add" size={18} />Nova tarefa
+              <Icon name="add" size={18} />Adicionar cartão
             </button>
+          )}
+          {onMoveAll && targets.length > 0 && (
+            <button type="button" className="topbar-menu-item" onClick={() => setPage('move')}><Icon name="drive_file_move" size={18} />Mover todos os cartões</button>
+          )}
+          {onSort && (
+            <button type="button" className="topbar-menu-item" onClick={() => setPage('sort')}><Icon name="sort" size={18} />Ordenar por</button>
+          )}
+          {onArchiveAll && (
+            <button type="button" className="topbar-menu-item" onClick={() => { setOpen(false); onArchiveAll() }}><Icon name="inventory_2" size={18} />Arquivar todos os cartões</button>
           )}
           {onRename && (
             <button type="button" className="topbar-menu-item" onClick={() => { setOpen(false); onRename() }}>
@@ -67,6 +91,7 @@ export default function ItemMenu({ name, onAdd, onRename, onDelete, onLeft, onRi
               <Icon name="delete" size={18} />Excluir
             </button>
           )}
+          </>}
         </div>
       )}
     </div>

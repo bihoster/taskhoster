@@ -1,5 +1,6 @@
 import { useState, type DragEvent } from 'react'
 import type { Column, Label, Lane, Task, TaskChange, User } from '../api.ts'
+import type { SortKey } from '../sorting.ts'
 import Card from './Card.tsx'
 import Composer from './Composer.tsx'
 import Icon from './Icon.tsx'
@@ -29,13 +30,18 @@ type Props = {
   onAdd: (columnId: number, laneId: number | null) => void
   onQuickAdd: (columnId: number, laneId: number | null, title: string) => Promise<boolean>
   onAddList?: (name: string) => Promise<boolean>
+  onMoveAll: (columnId: number, target: number) => void
+  onSort: (columnId: number, by: SortKey) => void
+  onArchiveAll: (column: Column) => void
+  /** Cartoes marcados no modo de selecao */
+  marked?: number[]
 }
 
 // Tipos proprios no arrasto: arquivo ou texto vindo de fora nao move nada
 const CARD = 'application/x-th-card'
 const COLUMN = 'application/x-th-column'
 
-export default function Board({ canManage, onRename, onDelete, canAdd, canMove, columns, lanes, tasks, labels, onDone, onChange, all, members, onOpen, onMove, onMoveColumn, onAdd, onQuickAdd, onAddList }: Props) {
+export default function Board({ canManage, onRename, onDelete, canAdd, canMove, columns, lanes, tasks, labels, onDone, onChange, all, members, onOpen, onMove, onMoveColumn, onAdd, onQuickAdd, onAddList, onMoveAll, onSort, onArchiveAll, marked }: Props) {
   const [dragging, setDragging] = useState<number | null>(null)
   // Onde o cartao vai cair: a celula e o cartao que fica logo depois
   const [drop, setDrop] = useState<{ cell: string; before: number | null } | null>(null)
@@ -87,8 +93,12 @@ export default function Board({ canManage, onRename, onDelete, canAdd, canMove, 
       onDragStart={(e) => { e.dataTransfer.setData(COLUMN, String(column.id)); e.dataTransfer.effectAllowed = 'move' }}>
       <h2>{column.name}</h2>
       <span className="column-count">{count}</span>
-      {(canManage || canAdd) && (
+      {(canManage || canAdd || canMove) && (
         <ItemMenu name={column.name}
+          targets={columns.filter((c) => c.id !== column.id)}
+          onMoveAll={canMove && count > 0 ? (target) => onMoveAll(column.id, target) : undefined}
+          onSort={canMove && count > 1 ? (by) => onSort(column.id, by) : undefined}
+          onArchiveAll={canMove && count > 0 ? () => onArchiveAll(column) : undefined}
           onAdd={canAdd ? () => onAdd(column.id, laneId) : undefined}
           onRename={canManage ? () => onRename({ kind: 'column', id: column.id, name: column.name }) : undefined}
           onDelete={canManage ? () => onDelete({ kind: 'column', id: column.id, name: column.name }) : undefined}
@@ -131,7 +141,7 @@ export default function Board({ canManage, onRename, onDelete, canAdd, canMove, 
                   {marker?.before === t.id && <div className="drop-line" />}
                   <div className={dragging === t.id ? 'card-wrap card-dragging' : 'card-wrap'}
                     style={{ '--check-top': `${8 + (t.parent_id ? 20 : 0) + (labels.some((l) => t.label_ids?.includes(l.id)) ? 14 : 0)}px` } as object}>
-                    <Card task={t} owner={members.find((m) => m.id === t.assignee_id)} done={done || !!t.done} labels={labels} draggable={canMove}
+                    <Card task={t} owner={members.find((m) => m.id === t.assignee_id)} done={done || !!t.done} labels={labels} draggable={canMove} marked={marked?.includes(t.id)}
                       onOpen={() => onOpen(t.id)} subtasks={subtasks(t.id)} blocked={blocked(t)}
                       parent={t.parent_id ? all.find((p) => p.id === t.parent_id)?.title : undefined}
                       onDragStart={(e) => { e.dataTransfer.setData(CARD, String(t.id)); e.dataTransfer.effectAllowed = 'move'; setDragging(t.id) }}

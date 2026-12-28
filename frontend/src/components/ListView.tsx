@@ -4,6 +4,7 @@ import { day, plain } from '../format.ts'
 import AssigneePicker from './AssigneePicker.tsx'
 import Calendar from './Calendar.tsx'
 import { dueState, KIND, PRIORITY } from './Card.tsx'
+import BulkBar from './BulkBar.tsx'
 import Chip from './Chip.tsx'
 import ChipMenu from './ChipMenu.tsx'
 import Icon from './Icon.tsx'
@@ -27,7 +28,6 @@ const priorityMark = (priority: Task['priority']) => (
 /** As mesmas tarefas do quadro em linhas, ordenaveis por qualquer coluna. */
 export default function ListView({ tasks, columns, members, onOpen, all = tasks, labels = [], sprints = [], onBulk, onChange }: Props) {
   const [marked, setMarked] = useState<number[]>([])
-  const [busy, setBusy] = useState(false)
   const [sort, setSort] = useState<{ by: (typeof HEADS)[number]; up: boolean }>({ by: 'Número', up: true })
   const owner = (t: Task) => members.find((m) => m.id === t.assignee_id)?.name ?? ''
   const position = (t: Task) => columns.findIndex((c) => c.id === t.column_id)
@@ -53,47 +53,10 @@ export default function ListView({ tasks, columns, members, onOpen, all = tasks,
   const chosen = rows.filter((t) => marked.includes(t.id)).map((t) => t.id)
   const mark = (id: number) => setMarked((m) => (m.includes(id) ? m.filter((x) => x !== id) : [...m, id]))
 
-  async function apply(change: TaskChange) {
-    setBusy(true)
-    await onBulk!(chosen, change)
-    setBusy(false)
-  }
-
   return (
     <div className="view-panel">
       {onBulk && chosen.length > 0 && (
-        <fieldset className="bulk-bar" disabled={busy} aria-label="Alterar as marcadas">
-          <strong role="status">{chosen.length === 1 ? '1 marcada' : `${chosen.length} marcadas`}</strong>
-          <Chip label="Mudar situação" value="Situação">
-            {(close) => (
-              <div role="listbox" aria-label="Situação">
-                {columns.map((c) => (
-                  <button key={c.id} type="button" role="option" aria-selected={false} className="chip-option"
-                    onClick={() => { close(); void apply({ column_id: c.id }) }}><span>{c.name}</span></button>
-                ))}
-              </div>
-            )}
-          </Chip>
-          <Chip label="Mudar responsável" value="Responsável">
-            {(close) => <AssigneePicker members={members} value={null} onPick={(assignee_id) => { close(); void apply({ assignee_id }) }} />}
-          </Chip>
-          <Chip label="Mudar prazo" value="Prazo">
-            {(close) => <Calendar value={null} onPick={(due) => { close(); void apply({ due }) }} />}
-          </Chip>
-          {sprints.length > 0 && (
-            <Chip label="Mudar sprint" value="Sprint">
-              {(close) => (
-                <div role="listbox" aria-label="Sprint">
-                  {[{ id: null, name: 'Fora de sprint' }, ...sprints.filter((s) => !s.closed_at)].map((s) => (
-                    <button key={s.id ?? 0} type="button" role="option" aria-selected={false} className="chip-option"
-                      onClick={() => { close(); void apply({ sprint_id: s.id }) }}><span>{s.name}</span></button>
-                  ))}
-                </div>
-              )}
-            </Chip>
-          )}
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setMarked([])}>Desmarcar</button>
-        </fieldset>
+        <BulkBar count={chosen.length} columns={columns} members={members} sprints={sprints} onApply={(change) => onBulk(chosen, change)} onClear={() => setMarked([])} />
       )}
       <table className="list-view">
         <thead>
