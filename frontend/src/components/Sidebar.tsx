@@ -19,7 +19,6 @@ type Props = {
 
 export default function Sidebar({ page, access, areas, areaId, onArea, onNewArea, onAreaSettings, onPage }: Props) {
   const main: { show: boolean; page: Page; icon: string; label: string }[] = [
-    { show: true, page: 'boards', icon: 'view_kanban', label: 'Quadros' },
     { show: true, page: 'mine', icon: 'home', label: 'Início' },
   ]
   const modules: typeof main = [
@@ -37,8 +36,8 @@ export default function Sidebar({ page, access, areas, areaId, onArea, onNewArea
     </button>
   ))
 
-  const sub = (icon: string, label: string, run: () => void) => (
-    <button type="button" className="sidebar-home-link sidebar-sub" onClick={run}><Icon name={icon} size={18} />{label}</button>
+  const sub = (icon: string, label: string, run: () => void, current = false) => (
+    <button type="button" className={`sidebar-home-link sidebar-sub ${current ? 'sidebar-home-link-active' : ''}`} aria-current={current ? 'page' : undefined} onClick={run}><Icon name={icon} size={18} />{label}</button>
   )
 
   return (
@@ -50,7 +49,7 @@ export default function Sidebar({ page, access, areas, areaId, onArea, onNewArea
             <AreaSwitcher areas={areas} areaId={areaId} onArea={onArea} onCreate={can(access, 'areas.criar') ? onNewArea : undefined} />
             {areaId !== undefined && (
               <div className="sidebar-area" role="group" aria-label="Nesta área">
-                {sub('view_kanban', 'Quadros', () => onArea(areaId))}
+                {sub('view_kanban', 'Quadros', () => onArea(areaId), page === 'boards')}
                 {can(access, 'area.participantes', areaId) && sub('group', 'Membros', () => onAreaSettings(areaId, 'people'))}
                 {can(access, 'area.configurar', areaId) && sub('settings', 'Configurações', () => onAreaSettings(areaId, 'general'))}
               </div>

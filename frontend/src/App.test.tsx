@@ -58,7 +58,7 @@ test('mostra as tarefas do projeto e grava a mudança de situação', async () =
   })
   render(<App />)
   // Depois de entrar, a primeira tela e o Inicio
-  fireEvent.click(within(await screen.findByRole('complementary')).getAllByRole('button', { name: 'Quadros' })[0])
+  fireEvent.click(await within(await screen.findByRole('complementary')).findByRole('button', { name: 'Quadros' }))
   fireEvent.click(await screen.findByRole('button', { name: /^Site novo/ }))
   fireEvent.click(await screen.findByText('Formulário'))
   // O historico comeca recolhido
