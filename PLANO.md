@@ -15,7 +15,7 @@ Cada etapa termina com testes passando e só começa depois de aprovada.
 | 5 (feita) | Tela de auditoria geral, com filtros | Dá para responder quem fez o quê |
 | 6 (feita, v0.1.0) | Imagens Docker, CI e instalação sozinho | `docker compose up -d` numa máquina limpa |
 | 7 (feita) | Entrar pelo login do BIHoster (portão de serviços) | Sem segunda senha, e cabeçalho forjado é recusado |
-| 8 | Botão Instalar no BIHoster | Com acesso ao Docker, instala; sem ele, mostra o comando |
+| 8 (feita, BIHoster v1.65.0) | Botão Instalar no BIHoster | Com acesso ao Docker, instala; sem ele, mostra o comando |
 
 ## Cuidado da etapa 7
 
