@@ -100,17 +100,19 @@ export default function MyTasks({ onOpen, areas, access, onBoard }: Props) {
               <h2>{g.name} <span>{g.items.length}</span></h2>
               <div>
                 {g.items.map((t) => (
-                  <button key={t.task_id} type="button" className="card" data-task={t.task_id} draggable onClick={() => onOpen(t)}
+                  <button key={t.task_id} type="button" className="card" data-task={t.task_id} title={`TH-${t.task_id}`} draggable onClick={() => onOpen(t)}
                     onDragStart={(e) => { e.dataTransfer.setData(CARD, String(t.task_id)); e.dataTransfer.effectAllowed = 'move' }}>
-                    <span className="home-where">{where(t)}</span>
                     <strong>{t.title}</strong>
+                    <span className="home-where" title={where(t)}>{where(t)}</span>
                     <span className="card-badges">
                       {t.due && <span className={`card-due ${dueState(t.due, false)[0]}`}><Icon name="schedule" size={14} />{shortDay(t.due)}</span>}
-                      <span className={`card-priority ${PRIORITY[t.priority]?.[1]}`} title={`Prioridade ${t.priority.toLowerCase()}`}>
-                        <Icon name={PRIORITY[t.priority]?.[0] ?? 'drag_handle'} size={16} />
-                      </span>
+                      {/* A prioridade media e o padrao e fica fora do cartao, como no quadro */}
+                      {t.priority !== 'Média' && (
+                        <span className={`card-priority ${PRIORITY[t.priority]?.[1]}`} title={`Prioridade ${t.priority.toLowerCase()}`}>
+                          <Icon name={PRIORITY[t.priority]?.[0] ?? 'drag_handle'} size={16} />
+                        </span>
+                      )}
                       <span>{t.column}</span>
-                      <small>TH-{t.task_id}</small>
                     </span>
                   </button>
                 ))}
