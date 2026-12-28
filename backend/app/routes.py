@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from app import access, proxy, security
+from app import access, bihoster, proxy, security
 from app.db import get_db
 from app.models import LoginSession, User
 from app.schemas import Credentials, NewUser, UserOut, UserPatch
@@ -30,7 +30,10 @@ def _create(db: Session, data: NewUser, is_admin: bool) -> User:
 
 
 @router.get("/auth/setup")
-def setup_needed(db: Session = Depends(get_db)) -> dict[str, bool]:
+def setup_needed(db: Session = Depends(get_db)) -> dict[str, bool | str | None]:
+    # Pelo BIHoster nao ha primeiro administrador a criar aqui
+    if bihoster.enabled():
+        return {"needed": False, "bihoster": True, "portal": bihoster.portal()}
     return {"needed": not _has_users(db)}
 
 

@@ -1,0 +1,21 @@
+# Instalacao atras do portao de servicos do BIHoster: entra quem ja esta logado la.
+# Use este arquivo sozinho, sem o docker-compose.yml. Sem "ports:": o unico caminho e o portao.
+services:
+  taskhoster:
+    image: ghcr.io/bihoster/taskhoster:${APP_VERSION:-latest}
+    environment:
+      # Chave que o BIHoster gera para este servico (ver README)
+      BIHOSTER_IDENTITY_KEY: ${BIHOSTER_IDENTITY_KEY:?defina a chave gerada pelo BIHoster}
+      BIHOSTER_PORTAL_URL: ${BIHOSTER_PORTAL_URL:?defina o endereco do BIHoster}
+      TRUST_PROXY_HEADERS: "true"
+    volumes:
+      - taskhoster_data:/data
+    networks: [bihoster-services]
+    restart: unless-stopped
+
+volumes:
+  taskhoster_data:
+
+networks:
+  bihoster-services:
+    external: true

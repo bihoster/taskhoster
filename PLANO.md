@@ -14,7 +14,7 @@ Cada etapa termina com testes passando e só começa depois de aprovada.
 | 4 (feita) | Comentários, menção com @ e notificações | A pessoa mencionada é avisada |
 | 5 (feita) | Tela de auditoria geral, com filtros | Dá para responder quem fez o quê |
 | 6 (feita, v0.1.0) | Imagens Docker, CI e instalação sozinho | `docker compose up -d` numa máquina limpa |
-| 7 | Entrar pelo login do BIHoster (portão de serviços) | Sem segunda senha, e cabeçalho forjado é recusado |
+| 7 (feita, falta validar com o Caddy real) | Entrar pelo login do BIHoster (portão de serviços) | Sem segunda senha, e cabeçalho forjado é recusado |
 | 8 | Botão Instalar no BIHoster | Com acesso ao Docker, instala; sem ele, mostra o comando |
 
 ## Cuidado da etapa 7

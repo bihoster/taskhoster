@@ -3,6 +3,7 @@ from datetime import date, datetime, timezone
 from sqlalchemy import ForeignKey, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app import bihoster
 from app.db import Base
 
 
@@ -16,6 +17,10 @@ class User(Base):
     @property
     def google(self) -> bool:
         return bool(self.google_linked)
+
+    @property
+    def portal(self) -> str | None:
+        return bihoster.portal()
 
     id: Mapped[int] = mapped_column(primary_key=True)
     email: Mapped[str] = mapped_column(String(254), unique=True)

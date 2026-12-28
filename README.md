@@ -42,6 +42,23 @@ docker compose cp taskhoster:/data ./backup-taskhoster
 docker compose start
 ```
 
+## Junto do BIHoster
+
+Quem já está logado no BIHoster entra sem segunda senha. Precisa do [portão de serviços](https://github.com/bihoster/bihoster/blob/main/gateway/README.md) ligado.
+
+1. Na pasta do BIHoster, gere a chave deste serviço: `docker compose exec backend python -m app.identity_key taskhoster`
+2. Em uma pasta para o taskhoster, baixe o [docker-compose.bihoster.yml](docker-compose.bihoster.yml) e crie um `.env`:
+
+   ```
+   BIHOSTER_IDENTITY_KEY=a chave do passo 1
+   BIHOSTER_PORTAL_URL=https://bi.exemplo.com
+   ```
+
+3. `docker compose -f docker-compose.bihoster.yml up -d`
+4. No BIHoster, em Administração > Serviços, cadastre com o identificador `taskhoster` e o endereço interno `http://taskhoster:8000`, e dê a permissão "Acessar serviços".
+
+Os administradores da plataforma no BIHoster são administradores aqui. A conta de cada pessoa é criada na primeira visita; só depois disso ela aparece para ser incluída nas áreas de trabalho. A chave muda se o `GATEWAY_SHARED_SECRET` do BIHoster mudar.
+
 ## Desenvolvimento
 
 ```bash

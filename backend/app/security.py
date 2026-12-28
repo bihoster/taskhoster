@@ -1,16 +1,19 @@
 import hashlib
 import json
 import secrets
+import threading
 import time
 from datetime import timedelta
+from urllib.parse import urlsplit
 
 import bcrypt
 from fastapi import Depends, HTTPException, Request, Response
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app import proxy
+from app import bihoster, proxy
 from app.db import get_db
-from app.models import AuditLog, LoginSession, User, now
+from app.models import AuditLog, LoginSession, User, Workspace, now
 
 COOKIE = "th_session"
 SESSION_HOURS = 12
@@ -65,7 +68,46 @@ def start_session(db: Session, user: User, request: Request, response: Response)
                         secure=proxy.scheme(request) == "https")
 
 
+# A primeira tela faz varios pedidos ao mesmo tempo, e so um pode criar a pessoa
+_arrival_lock = threading.Lock()
+
+
+def _from_bihoster(request: Request, db: Session) -> User:
+    """Quem chega pelo portao. Na primeira visita a conta e criada; o BIHoster diz quem e administrador."""
+    from app.workspaces import create_workspace  # importa aqui para nao fechar um ciclo
+
+    identity = bihoster.read(request.headers.get(bihoster.HEADER))
+    if identity is None:
+        raise HTTPException(401, "Entre pelo BIHoster para continuar")
+    # O cookie do portao vale para os subdominios vizinhos, entao mudanca so parte das proprias telas
+    origin = request.headers.get("origin")
+    if request.method not in ("GET", "HEAD", "OPTIONS") and origin and urlsplit(origin).netloc != request.headers.get("host"):
+        raise HTTPException(403, "Pedido vindo de outro endereço")
+    with _arrival_lock:
+        user = db.scalar(select(User).where(func.lower(User.email) == identity["email"]))
+        if user is None:
+            # A senha e sorteada e ninguem sabe: por este modo nao se entra com senha
+            user = User(email=identity["email"], name=identity["name"] or identity["email"], is_admin=identity["admin"],
+                        registered_via="bihoster", password_hash=hash_password(secrets.token_urlsafe(32)))
+            db.add(user)
+            db.flush()
+            audit(db, user, "pessoa_criada", user.email, detail="primeira entrada pelo BIHoster")
+            if user.is_admin and not db.scalar(select(func.count(Workspace.id))):
+                create_workspace(db, "Geral", user)
+            db.commit()
+        elif user.is_admin != identity["admin"]:
+            user.is_admin = identity["admin"]
+            audit(db, user, "permissoes_alteradas", user.email,
+                  detail="virou administrador pelo BIHoster" if user.is_admin else "deixou de ser administrador pelo BIHoster")
+            db.commit()
+    if not user.active:
+        raise HTTPException(403, "Sua conta está desativada")
+    return user
+
+
 def current_user(request: Request, db: Session = Depends(get_db)) -> User:
+    if bihoster.enabled():
+        return _from_bihoster(request, db)
     token = request.cookies.get(COOKIE)
     session = db.get(LoginSession, token_hash(token)) if token else None
     user = db.get(User, session.user_id) if session and session.expires_at > now() else None

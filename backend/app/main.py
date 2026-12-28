@@ -2,9 +2,9 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 
-from app import proxy, web
+from app import bihoster, proxy, web
 from app.appearance import router as appearance_router
 from app.attachments import router as attachments_router
 from app.audit_log import router as audit_router
@@ -66,6 +66,17 @@ def _is_force_https_enabled() -> bool:
         return bool(row and row.force_https)
     finally:
         session.close()
+
+
+# No modo BIHoster a conta vem do portao: nada de senha, cadastro proprio ou Google
+PASSWORD_PATHS = tuple(f"/api/auth/{name}" for name in ("setup", "login", "logout", "register", "google", "forgot", "reset", "password"))
+
+
+@app.middleware("http")
+async def block_password_login(request: Request, call_next):
+    if request.method != "GET" and bihoster.enabled() and request.url.path.rstrip("/") in PASSWORD_PATHS:
+        return JSONResponse({"detail": "Entre pelo BIHoster"}, status_code=403)
+    return await call_next(request)
 
 
 @app.middleware("http")

@@ -41,6 +41,8 @@ class UserOut(BaseModel):
     active: bool
     created_at: datetime
     google: bool
+    # Preenchido quando a entrada e pelo BIHoster: nao ha senha, e Sair volta para la
+    portal: str | None = None
 
 
 class AreaFields(BaseModel):

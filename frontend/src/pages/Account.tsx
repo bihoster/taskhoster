@@ -53,7 +53,7 @@ export default function Account({ user, onUser, areas }: { user: User; onUser: (
 
   return (
     <>
-      <PageTitle icon="manage_accounts" subtitle="Gerencie o seu nome e a sua senha.">Minha conta</PageTitle>
+      <PageTitle icon="manage_accounts" subtitle={user.portal ? 'Gerencie o seu nome. A senha é a do BIHoster.' : 'Gerencie o seu nome e a sua senha.'}>Minha conta</PageTitle>
       <div className="account-identity">
         <UserAvatar name={user.name} large />
         <div>
@@ -84,7 +84,7 @@ export default function Account({ user, onUser, areas }: { user: User; onUser: (
         </form>
       </div>
 
-      <div className="settings-section">
+      {!user.portal && <div className="settings-section">
         <h2 className="settings-section-title">Senha</h2>
         <p className="settings-section-desc">Ao trocar a senha, as outras sessões abertas pedem login de novo. A sua continua aberta.</p>
         {user.google && <p className="muted">Você também entra com o Google. Se criou a conta só pelo Google, não há senha para trocar aqui.</p>}
@@ -95,7 +95,7 @@ export default function Account({ user, onUser, areas }: { user: User; onUser: (
           {error && <p className="auth-error" role="alert">{error}</p>}
           <div><button className="btn btn-primary">Alterar senha</button></div>
         </form>
-      </div>
+      </div>}
     </>
   )
 }
