@@ -99,14 +99,6 @@ fieldset.plain { border: 0; margin: 0; padding: 0; min-width: 0; }
 .brand-preview-accent { color: var(--color-secondary); font-weight: 700; }
 .auth-google { display: flex; justify-content: center; margin-top: 14px; }
 .link-button { background: none; border: 0; padding: 0; font: inherit; color: var(--color-secondary); text-decoration: underline; cursor: pointer; }
-.area-switcher { display: block; }
-.area-switcher-label { display: block; font-size: 12px; color: var(--color-text-muted); margin-bottom: 4px; }
-.area-switcher-trigger { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 8px; border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-surface); color: inherit; font: inherit; cursor: pointer; }
-.area-switcher-trigger:hover { background: var(--color-surface-hover); }
-.area-switcher-name { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.area-switcher-menu.topbar-menu-dropdown { left: 0; right: 0; }
-.area-switcher-list { max-height: 260px; overflow-y: auto; }
-.area-switcher-create { border-top: 1px solid var(--color-border); }
 .area-initial { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 6px; background: var(--color-primary); color: #fff; font-size: 12px; font-weight: 700; }
 img.area-initial { object-fit: cover; }
 .area-rows { list-style: none; margin: 0; padding: 0; }
