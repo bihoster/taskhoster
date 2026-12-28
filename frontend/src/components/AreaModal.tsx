@@ -12,12 +12,13 @@ import PeoplePicker from './PeoplePicker.tsx'
 type Props = {
   /** Sem area, a janela cria uma */
   area?: Workspace
+  initialTab?: 'general' | 'people'
   access: Access
   onClose: () => void
   onChange: (saved?: Workspace) => unknown
 }
 
-export default function AreaModal({ area: initial, access, onClose, onChange }: Props) {
+export default function AreaModal({ area: initial, initialTab = 'general', access, onClose, onChange }: Props) {
   const toast = useToast()
   const [area, setArea] = useState(initial)
   const [name, setName] = useState(initial?.name ?? '')
@@ -25,7 +26,7 @@ export default function AreaModal({ area: initial, access, onClose, onChange }: 
   const [color, setColor] = useState(initial?.color ?? DEFAULT_COLOR)
   const [symbol, setSymbol] = useState(initial?.symbol ?? '')
   const [picking, setPicking] = useState(false)
-  const [tab, setTab] = useState<'general' | 'people'>('general')
+  const [tab, setTab] = useState<'general' | 'people'>(initialTab)
   const [me, setMe] = useState<number>()
   const [leaving, setLeaving] = useState(false)
   const [people, setPeople] = useState<Person[]>([])

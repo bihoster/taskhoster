@@ -858,3 +858,51 @@ fieldset.plain:disabled textarea.title:hover { border-color: transparent; }
 .home-tile:hover { box-shadow: var(--shadow-md); }
 .home-tile small { font-size: 12px; font-weight: 400; color: var(--color-text-muted); }
 .home-tile.new { align-items: center; justify-content: center; border: 1px dashed var(--color-border); background: transparent; color: var(--color-text-muted); font-weight: 600; }
+/* Topo com a busca no meio e o botao Criar */
+.topbar-center { display: flex; flex: 1; align-items: center; justify-content: center; gap: 8px; min-width: 0; padding: 0 16px; }
+.topbar-center .search-bar { flex: 1; width: auto; max-width: 720px; }
+.topbar-center .search-bar-input { width: 100%; }
+.create-menu { left: 0; right: auto; width: 270px; }
+.create-option { align-items: flex-start; text-align: left; }
+.create-option span { display: flex; flex-direction: column; }
+.create-option small { color: var(--color-text-muted); font-weight: 400; }
+.create-form { display: flex; flex-direction: column; gap: 10px; }
+.create-form .input { width: 100%; }
+/* Cabecalho do quadro: membros, automacao, filtro, estrela, compartilhar e menu */
+.board-bar .project-trigger { padding-left: 4px; }
+.board-members { display: inline-flex; align-items: center; margin-right: 6px; }
+.board-members > span { margin-left: -6px; border-radius: 50%; outline: 2px solid rgb(0 0 0 / 30%); }
+.board-members .user-avatar { margin: 0; }
+.board-members small { margin-left: 6px; font-weight: 700; }
+.board-icon { display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: #fff; cursor: pointer; }
+.board-icon:hover, .board-icon[aria-expanded="true"] { background: rgb(255 255 255 / 20%); }
+.board-icon.on { color: var(--color-warning); }
+.board-share { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 0; border-radius: var(--radius-sm); background: #fff; color: var(--color-primary); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.board-menu { gap: 2px; z-index: 85; }
+.board-menu header { margin-bottom: 8px; }
+.board-menu .topbar-menu-item.divided { margin-top: 6px; border-top: 1px solid var(--color-border); border-radius: 0; padding-top: 12px; }
+/* Barra lateral */
+.sidebar-areas { display: flex; align-items: center; justify-content: space-between; }
+.sidebar-area summary { display: flex; align-items: center; gap: 8px; padding: 7px 8px; border-radius: var(--radius-md); font-size: 13px; font-weight: 600; list-style: none; cursor: pointer; }
+.sidebar-area summary::-webkit-details-marker { display: none; }
+.sidebar-area summary:hover { background: var(--color-surface-hover); }
+.sidebar-area-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sidebar-area summary > .material-symbols-outlined:last-child { margin-left: auto; transition: transform .15s; }
+.sidebar-area[open] summary > .material-symbols-outlined:last-child { transform: rotate(180deg); }
+button.sidebar-sub { padding-left: 34px; font-size: 13px; }
+/* Estrela nos blocos de quadro */
+.home-tile-box { position: relative; display: flex; }
+.home-tile-box .home-tile { flex: 1; }
+.home-star { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--radius-sm); background: rgb(0 0 0 / 30%); color: #fff; opacity: 0; cursor: pointer; }
+.home-tile-box:hover .home-star, .home-star:focus-visible, .home-star.on { opacity: 1; }
+.home-star.on { color: var(--color-warning); }
+.home-search { width: 100%; max-width: 320px; }
+@media (hover: none) { .home-star { opacity: 1; } }
+@media (max-width: 700px) {
+  .topbar-center { justify-content: flex-end; padding: 0 4px; }
+  .topbar-center .search-bar { flex: none; max-width: none; }
+  .create-menu { left: auto; right: 0; }
+  .create-button .wide-text, .board-share .wide-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .board-members { display: none; }
+  .board-bar-end { justify-content: flex-end; }
+}

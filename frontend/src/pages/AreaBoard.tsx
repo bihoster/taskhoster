@@ -13,7 +13,10 @@ import MonthView from '../components/MonthView.tsx'
 import Timeline from '../components/Timeline.tsx'
 import Modal from '../components/Modal.tsx'
 import NameModal from '../components/NameModal.tsx'
-import NewMenu from '../components/NewMenu.tsx'
+import BoardMenu from '../components/BoardMenu.tsx'
+import MyBoards from '../components/MyBoards.tsx'
+import UserAvatar from '../components/UserAvatar.tsx'
+import { readStars, toggleStar } from '../stars.ts'
 import Sprints, { CloseSprint, SprintBar } from '../components/Sprints.tsx'
 import ProjectPicker from '../components/ProjectPicker.tsx'
 import ViewTabs from '../components/ViewTabs.tsx'
@@ -25,7 +28,10 @@ type Data = { columns: Column[]; lanes: Lane[]; labels?: Label[]; tasks: Task[] 
 
 export type Target = { projectId: number; taskId?: number; seq: number }
 
-export default function AreaBoard({ area, target, access, userId }: { area: Workspace; target?: Target; access: Access; userId: number }) {
+type Props = { area: Workspace; target?: Target; access: Access; userId: number
+  areas: Workspace[]; onBoard: (areaId: number, projectId: number) => void; onShare: () => void }
+
+export default function AreaBoard({ area, target, access, userId, areas, onBoard, onShare }: Props) {
   const allowed = (key: string) => can(access, key, area.id)
   const base = `/workspaces/${area.id}`
   const [projects, setProjects] = useState<Project[] | null>(null)
@@ -61,6 +67,10 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
   const [emptying, setEmptying] = useState<{ id: number; name: string }>()
   // null fora do modo de selecao
   const [selected, setSelected] = useState<number[] | null>(null)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [switching, setSwitching] = useState(false)
+  const [stars, setStars] = useState(readStars)
+  const closeMenu = useCallback(() => setMenuOpen(false), [])
   const [projectAction, setProjectAction] = useState<'rename' | 'archive'>()
   const [archivedProjects, setArchivedProjects] = useState<Project[]>([])
 
@@ -358,10 +368,9 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
       <div className="board-screen">
         {changed.length > 0 && <style>{`${changed.map((id) => `[data-task="${id}"]`).join()} { animation: remote-change 4s ease-out; }`}</style>}
         <div className="board-bar">
-          <h1>{area.name}</h1>
+          <h1 className="visually-hidden">{area.name}</h1>
           {project && (
             <>
-              <span className="board-slash" aria-hidden="true">/</span>
               <ProjectPicker projects={projects} current={project}
                 onPick={(id) => { setProjectId(id); setOpenId(null); setFilter(NO_FILTER); setSelected(null) }}
                 onNew={allowed('projeto.criar') ? () => setNaming('project') : undefined}
@@ -371,33 +380,32 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
             </>
           )}
           <div className="board-bar-end">
-            {archived.length > 0 && (
-              <button type="button" className="board-project" title="Arquivadas" onClick={() => setShowArchived(true)}>
-                <Icon name="inventory_2" size={16} /><span className="wide-text">Arquivadas</span> ({archived.length})
-              </button>
+            <span className="board-members" role="group" aria-label={`${members.length} participantes`}>
+              {members.slice(0, 4).map((m) => <span key={m.id} title={m.name}><UserAvatar name={m.name} /></span>)}
+              {members.length > 4 && <small>+{members.length - 4}</small>}
+            </span>
+            {board && allowed('projeto.criar') && (
+              <button type="button" className="board-icon" title="Automação" aria-label="Automação" onClick={() => setShowRules(true)}><Icon name="bolt" size={18} /></button>
             )}
             {board && <Filters filter={filter} onChange={setFilter} userId={userId} members={members} labels={board.labels ?? []} />}
-            <NewMenu options={[
-              ...(board?.columns.length && allowed('tarefa.criar')
-                ? [{ key: 'task', label: 'Tarefa', icon: 'add_task', onSelect: () => startTask(board.columns[0].id, null) }] : []),
-              ...(allowed('projeto.criar')
-                ? [{ key: 'project', label: 'Projeto', icon: 'create_new_folder', onSelect: () => setNaming('project') }] : []),
-              ...(project && allowed('projeto.criar')
-                ? [{ key: 'column', label: 'Coluna', icon: 'view_column', onSelect: () => setNaming('column') }] : []),
-              ...(project && allowed('projeto.criar')
-                ? [{ key: 'lane', label: 'Raia', icon: 'table_rows', onSelect: () => setNaming('lane') }] : []),
-              ...(board && allowed('projeto.criar') ? [
-                { key: 'rules', label: rules.length ? `Automações (${rules.length})` : 'Automações', icon: 'bolt', divider: true, onSelect: () => setShowRules(true) },
-                { key: 'sprints', label: 'Sprints', icon: 'sprint', onSelect: () => setShowSprints(true) },
-              ] : []),
-            ]} />
+            {project && (
+              <button type="button" className={stars.includes(project.id) ? 'board-icon on' : 'board-icon'} aria-pressed={stars.includes(project.id)}
+                title="Marcar com estrela" aria-label="Marcar com estrela" onClick={() => setStars(toggleStar(project.id))}><Icon name="star" size={18} /></button>
+            )}
+            {allowed('area.participantes') && (
+              <button type="button" className="board-share" onClick={onShare}><Icon name="person_add" size={16} /><span className="wide-text">Compartilhar</span></button>
+            )}
+            {project && (
+              <button type="button" className="board-icon" title="Menu do quadro" aria-label="Menu do quadro" aria-haspopup="true" aria-expanded={menuOpen}
+                onClick={() => setMenuOpen((v) => !v)}><Icon name="more_horiz" size={18} /></button>
+            )}
           </div>
         </div>
         <div className="board-canvas">
           {error && <p className="auth-error" role="alert">{error}</p>}
           {!project && (
             <div className="empty-state">
-              <p>Esta área não tem projeto ativo. Crie um no botão Novo.</p>
+              <p>Esta área não tem projeto ativo. Crie um no botão Criar, no topo.</p>
               {archivedProjects.map((p) => (
                 <button key={p.id} type="button" className="btn btn-secondary btn-sm" onClick={() => void archiveProject(p.id, false)}>Restaurar {p.name}</button>
               ))}
@@ -428,6 +436,9 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
         {project && (
           <div className="view-dock">
             <ViewTabs view={view} onChange={chooseView} />
+            <button type="button" className="dock-button" title="Mudar de quadros" onClick={() => setSwitching(true)}>
+              <Icon name="space_dashboard" size={18} /><span className="wide-text">Mudar de quadros</span>
+            </button>
             {view === 'board' && allowed('tarefa.editar') && (
               <button type="button" className="dock-button" aria-pressed={!!selected} title="Selecionar cartões" onClick={() => setSelected(selected ? null : [])}>
                 <Icon name="checklist_rtl" size={18} /><span className="wide-text">{selected ? 'Sair da seleção' : 'Selecionar cartões'}</span>
@@ -487,6 +498,23 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
           message={`Arquivar o projeto "${project.name}"? Ele e as tarefas somem das telas. Nada é apagado, e dá para restaurar.`}
           onCancel={() => setProjectAction(undefined)}
           onConfirm={() => { setProjectAction(undefined); void archiveProject(project.id, true) }} />
+      )}
+      {menuOpen && project && (
+        <BoardMenu onClose={closeMenu} items={[
+          { icon: 'person_add', label: 'Compartilhar', onSelect: onShare, show: allowed('area.participantes') },
+          { icon: 'star', label: stars.includes(project.id) ? 'Tirar a estrela' : 'Marcar com estrela', onSelect: () => setStars(toggleStar(project.id)), show: true },
+          { icon: 'edit', label: 'Renomear quadro', onSelect: () => setProjectAction('rename'), show: allowed('projeto.criar') },
+          { icon: 'bolt', label: rules.length ? `Automação (${rules.length})` : 'Automação', onSelect: () => setShowRules(true), show: !!board && allowed('projeto.criar'), divider: true },
+          { icon: 'sprint', label: 'Sprints', onSelect: () => setShowSprints(true), show: !!board && allowed('projeto.criar') },
+          { icon: 'table_rows', label: 'Nova raia', onSelect: () => setNaming('lane'), show: allowed('projeto.criar') },
+          { icon: 'inventory_2', label: `Cartões arquivados (${archived.length})`, onSelect: () => setShowArchived(true), show: archived.length > 0, divider: true },
+          { icon: 'delete', label: 'Arquivar quadro', onSelect: () => setProjectAction('archive'), show: allowed('projeto.criar') },
+        ].filter((item) => item.show)} />
+      )}
+      {switching && (
+        <Modal title="Mudar de quadro" onClose={() => setSwitching(false)} wide>
+          <MyBoards areas={areas} access={access} search onOpen={(areaId, id) => { setSwitching(false); onBoard(areaId, id) }} />
+        </Modal>
       )}
       {emptying && (
         <ConfirmDialog title="Arquivar os cartões" confirmLabel="Arquivar"

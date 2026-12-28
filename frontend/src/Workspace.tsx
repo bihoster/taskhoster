@@ -7,6 +7,9 @@ import ScreenView from './components/ScreenView.tsx'
 import { screenTexts } from './screens.ts'
 import Icon from './components/Icon.tsx'
 import AreaModal from './components/AreaModal.tsx'
+import CreateMenu from './components/CreateMenu.tsx'
+import MyBoards from './components/MyBoards.tsx'
+import PageTitle from './components/PageTitle.tsx'
 import Notices from './components/Notices.tsx'
 import SearchBar from './components/SearchBar.tsx'
 import Sidebar, { type Page } from './components/Sidebar.tsx'
@@ -30,7 +33,7 @@ export default function Workspace({ user, onUser, onLogout }: Props) {
   const [chosenId, setChosenId] = useState<number | undefined>(() => Number(localStorage.getItem('th_area')) || undefined)
   const [access, setAccess] = useState<Access>(NO_ACCESS)
   const [page, setPage] = useState<Page>('mine')
-  const [areaModal, setAreaModal] = useState<'new' | 'settings'>()
+  const [areaModal, setAreaModal] = useState<{ id?: number; tab?: 'general' | 'people' }>()
   const [dark, setDark] = useState(() => document.documentElement.dataset.theme === 'dark')
   // Em tela estreita o menu comeca fechado e abre por cima do conteudo
   const [collapsed, setCollapsed] = useState(() => window.innerWidth < 768)
@@ -46,14 +49,19 @@ export default function Workspace({ user, onUser, onLogout }: Props) {
 
   function go(next: Page) {
     setTarget(undefined)
+    show(next)
+  }
+
+  // O quadro ocupa a largura toda; o menu volta nas outras telas e pelo botao do topo
+  function show(next: Page) {
     setPage(next)
-    if (window.innerWidth < 768) setCollapsed(true)
+    setCollapsed(next === 'board' || window.innerWidth < 768)
   }
 
   async function areaChanged(saved?: Area) {
     await Promise.all([loadAreas(), loadAccess()])
     // Area recem-criada ja abre
-    if (saved && areaModal === 'new') {
+    if (saved && areaModal && areaModal.id === undefined) {
       setChosenId(saved.id)
       go('board')
     }
@@ -62,13 +70,13 @@ export default function Workspace({ user, onUser, onLogout }: Props) {
   function openTask(found: { workspace_id: number; project_id: number; task_id: number }) {
     setChosenId(found.workspace_id)
     setTarget({ projectId: found.project_id, taskId: found.task_id, seq: (target?.seq ?? 0) + 1 })
-    setPage('board')
+    show('board')
   }
 
   function openBoard(areaId: number, projectId: number) {
     setChosenId(areaId)
     setTarget({ projectId, seq: (target?.seq ?? 0) + 1 })
-    setPage('board')
+    show('board')
   }
 
   function toggleTheme() {
@@ -97,7 +105,10 @@ export default function Workspace({ user, onUser, onLogout }: Props) {
             <img src={brand.logo_url ?? '/icon.svg'} alt="" className="topbar-logo" />
             <span className="topbar-brand-name">{brand.company_name}</span>
           </button>
+        </div>
+        <div className="topbar-center">
           <SearchBar onOpen={openTask} />
+          <CreateMenu areas={areas} access={access} areaId={area?.id} onBoard={openBoard} onCard={openTask} />
         </div>
         <div className="flex-row gap-sm">
           <Notices onOpen={openTask} />
@@ -112,7 +123,7 @@ export default function Workspace({ user, onUser, onLogout }: Props) {
         {!collapsed && <div className="app-body-overlay" onClick={() => setCollapsed(true)} />}
         {!collapsed && (
           <Sidebar page={page} access={access} areas={areas} areaId={area?.id} onPage={go}
-            onArea={(id) => { setChosenId(id); go('board') }} onNewArea={() => setAreaModal('new')} onAreaSettings={() => setAreaModal('settings')} />
+            onArea={(id) => { setChosenId(id); go('board') }} onNewArea={() => setAreaModal({})} onAreaSettings={(id, tab) => setAreaModal({ id, tab })} />
         )}
         <main className="main">
           <div className="main-content">
@@ -121,6 +132,11 @@ export default function Workspace({ user, onUser, onLogout }: Props) {
                 <Account user={user} onUser={onUser} areas={areas} />
               ) : page === 'mine' ? (
                 <MyTasks onOpen={openTask} areas={areas} access={access} onBoard={openBoard} />
+              ) : page === 'boards' ? (
+                <>
+                  <PageTitle icon="view_kanban">Quadros</PageTitle>
+                  <MyBoards areas={areas} access={access} onOpen={openBoard} search />
+                </>
               ) : page === 'reports' ? (
                 <Reports onOpen={openTask} />
               ) : page === 'people' ? (
@@ -134,14 +150,15 @@ export default function Workspace({ user, onUser, onLogout }: Props) {
               ) : !area ? (
                 loaded && <ScreenView style={{ minHeight: 0 }} logo={brand.logo_url} code="Oi" texts={screenTexts('no_access', brand)} onAction={onLogout} />
               ) : (
-                <AreaBoard key={`${area.id}-${target?.seq ?? 0}`} area={area} target={target} access={access} userId={user.id} />
+                <AreaBoard key={`${area.id}-${target?.seq ?? 0}`} area={area} target={target} access={access} userId={user.id}
+                  areas={areas} onBoard={openBoard} onShare={() => setAreaModal({ id: area.id, tab: 'people' })} />
               )}
             </div>
           </div>
         </main>
       </div>
       {areaModal && (
-        <AreaModal area={areaModal === 'settings' ? area : undefined} access={access} onClose={() => setAreaModal(undefined)} onChange={areaChanged} />
+        <AreaModal area={areas.find((a) => a.id === areaModal.id)} initialTab={areaModal.tab} access={access} onClose={() => setAreaModal(undefined)} onChange={areaChanged} />
       )}
     </div>
   )
