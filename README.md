@@ -6,11 +6,7 @@ Em construção: já há quadros, tarefas, comentários, permissões, auditoria 
 
 ## Instalação
 
-Precisa só do Docker. Enquanto o repositório for privado, a imagem também é: entre antes no registro com um token do GitHub que tenha `read:packages`.
-
-```bash
-docker login ghcr.io -u SEU_USUARIO
-```
+Precisa só do Docker.
 
 Baixe o [docker-compose.yml](docker-compose.yml) e, na mesma pasta:
 

@@ -29,7 +29,7 @@ Chat, sprints, relatórios, automações e integrações.
 
 ## Em aberto
 
-- Licença, a decidir antes de tornar o repositório público.
+- Licença: o repositório e a imagem são públicos desde 2026-12-28 e ainda não há licença definida.
 - Logo. A paleta é a do BIHoster.
 
 ## Feito fora das etapas
