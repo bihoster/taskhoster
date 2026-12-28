@@ -87,3 +87,19 @@ def test_varios_checklists_com_nome(admin):
     assert [c["name"] for c in admin.get(url).json()] == ["Entrega"]
     assert board(admin, base, project)["tasks"][0]["check_total"] == 1
 
+
+def test_copiar_lista_leva_os_cartoes(admin):
+    base, project, columns, (a, b) = setup(admin, "A", "B")
+    admin.post(f"{base}/tasks/{a}/checklist", json={"text": "um"})
+    admin.patch(f"{base}/tasks/{b}", json={"archived": True})
+    url = f"{base}/projects/{project}/columns"
+    copy = admin.post(f"{url}/{columns[0]}/copy", json={"name": "Outra"}).json()
+    data = board(admin, base, project)
+    assert [c["id"] for c in data["columns"]][:2] == [columns[0], copy["id"]]
+    cards = [t for t in data["tasks"] if t["column_id"] == copy["id"]]
+    assert [(t["title"], t["check_total"]) for t in cards] == [("A", 1)]
+    assert admin.post(f"{url}/{columns[0]}/copy", json={"name": "outra"}).status_code == 409
+    # copiar a ultima lista nao muda qual e a das concluidas
+    admin.post(f"{url}/{columns[-1]}/copy", json={"name": "Mais uma"})
+    assert board(admin, base, project)["columns"][-1]["id"] == columns[-1]
+

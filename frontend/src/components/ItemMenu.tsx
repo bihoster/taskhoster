@@ -3,12 +3,12 @@ import { SORTS, type SortKey } from '../sorting.ts'
 import { useDropdownMenu } from '../hooks/useDropdownMenu.ts'
 import Icon from './Icon.tsx'
 
-type Props = { name: string; onAdd?: () => void; onRename?: () => void; onDelete?: () => void; onLeft?: () => void; onRight?: () => void
+type Props = { name: string; onAdd?: () => void; onRename?: () => void; onDelete?: () => void; onLeft?: () => void; onRight?: () => void; onCopy?: () => void
   // Acoes sobre os cartoes da lista
   targets?: { id: number; name: string }[]; onMoveAll?: (target: number) => void; onSort?: (by: SortKey) => void; onArchiveAll?: () => void }
 
 /** Menu de tres pontos de uma coluna ou raia. So aparece o que a pessoa pode fazer. */
-export default function ItemMenu({ name, onAdd, onRename, onDelete, onLeft, onRight, targets = [], onMoveAll, onSort, onArchiveAll }: Props) {
+export default function ItemMenu({ name, onAdd, onRename, onDelete, onLeft, onRight, onCopy, targets = [], onMoveAll, onSort, onArchiveAll }: Props) {
   const [page, setPage] = useState<'main' | 'move' | 'sort'>('main')
   const { open, setOpen, containerRef, triggerRef } = useDropdownMenu()
   const [place, setPlace] = useState<CSSProperties>({})
@@ -74,6 +74,11 @@ export default function ItemMenu({ name, onAdd, onRename, onDelete, onLeft, onRi
           {onRename && (
             <button type="button" className="topbar-menu-item" onClick={() => { setOpen(false); onRename() }}>
               <Icon name="edit" size={18} />Renomear
+            </button>
+          )}
+          {onCopy && (
+            <button type="button" className="topbar-menu-item" onClick={() => { setOpen(false); onCopy() }}>
+              <Icon name="content_copy" size={18} />Copiar lista
             </button>
           )}
           {onLeft && (

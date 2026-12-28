@@ -6,10 +6,10 @@ from sqlalchemy.orm import Session
 
 from app import access, security
 from app.db import get_db
-from app.models import Checklist, ChecklistItem, Label, Task, TaskLabel, User, Workspace
-from app.projects import _cell, _next_position, _place, _project, _task
+from app.models import BoardColumn, Checklist, ChecklistItem, Label, Task, TaskLabel, User, Workspace
+from app.projects import _cell, _column, _live, _next_position, _place, _project, _task
 from app.recurrence import copy_checklists
-from app.schemas import ChecklistGroupOut, ChecklistName, ChecklistOut, ItemPatch, LabelData, LabelOut, NewItem, TaskOut
+from app.schemas import ChecklistGroupOut, ChecklistName, ChecklistOut, ColumnOut, ItemPatch, Named, LabelData, LabelOut, NewItem, TaskOut
 from app.workspaces import member_workspace
 
 router = APIRouter(prefix="/api/workspaces/{workspace_id}")
@@ -214,6 +214,48 @@ def delete_item(task_id: int, item_id: int, workspace: Workspace = Depends(membe
     db.commit()
 
 
+def _duplicate(db: Session, task: Task, column_id: int, title: str) -> Task:
+    """Copia do cartao com etiquetas e checklists, no fim da coluna."""
+    fields = ("project_id", "lane_id", "description", "assignee_id", "due", "priority", "kind", "cover", "requester", "start", "points")
+    copy = Task(column_id=column_id, title=title, position=_next_position(db, task.project_id),
+                **{name: getattr(task, name) for name in fields})
+    db.add(copy)
+    db.flush()
+    for label_id in db.scalars(select(TaskLabel.label_id).where(TaskLabel.task_id == task.id)):
+        db.add(TaskLabel(task_id=copy.id, label_id=label_id))
+    copy_checklists(db, task.id, copy.id, keep_done=True)
+    return copy
+
+
+@router.post("/projects/{project_id}/columns/{column_id}/copy", response_model=ColumnOut, status_code=201)
+def copy_column(project_id: int, column_id: int, data: Named, workspace: Workspace = Depends(member_workspace),
+                user: User = Depends(security.current_user), db: Session = Depends(get_db)):
+    """Lista nova com copia dos cartoes que estao na original."""
+    access.require(db, user, "projeto.criar", workspace.id)
+    access.require(db, user, "tarefa.criar", workspace.id)
+    project = _project(db, workspace, project_id)
+    source = _column(db, project.id, column_id)
+    columns = _live(db, BoardColumn, project.id)
+    if any(c.name.lower() == data.name.lower() for c in columns):
+        raise HTTPException(409, "Já existe uma coluna com este nome")
+    column = BoardColumn(project_id=project.id, name=data.name, position=0)
+    # A ultima lista e a das concluidas, entao a copia nunca passa a ser a ultima
+    columns.insert(min(columns.index(source) + 1, len(columns) - 1), column)
+    for position, item in enumerate(columns):
+        item.position = position
+    db.add(column)
+    db.flush()
+    security.audit(db, user, "coluna_criada", f"{project.name}: {column.name}", workspace_id=workspace.id,
+                   detail=f'cópia de "{source.name}"')
+    cards = select(Task).where(Task.project_id == project.id, Task.column_id == source.id, Task.archived.is_not(True))
+    for task in list(db.scalars(cards.order_by(Task.position, Task.id))):
+        copy = _duplicate(db, task, column.id, task.title)
+        security.audit(db, user, "tarefa_criada", f"TH-{copy.id}", workspace_id=workspace.id, task_id=copy.id,
+                       detail=f"criou a tarefa como cópia de TH-{task.id}")
+    db.commit()
+    return column
+
+
 @router.post("/tasks/{task_id}/copy", response_model=TaskOut, status_code=201)
 def copy_task(task_id: int, workspace: Workspace = Depends(member_workspace),
               user: User = Depends(security.current_user), db: Session = Depends(get_db)):
@@ -222,15 +264,8 @@ def copy_task(task_id: int, workspace: Workspace = Depends(member_workspace),
     task = _task(db, workspace, task_id)
     cell = _cell(db, task.project_id, task.column_id, task.lane_id)
     after = cell[cell.index(task) + 1:]
-    fields = ("project_id", "column_id", "lane_id", "description", "assignee_id", "due", "priority", "kind", "cover", "requester", "start", "points")
-    copy = Task(title=f"{task.title[:191]} (cópia)", position=_next_position(db, task.project_id),
-                **{name: getattr(task, name) for name in fields})
-    db.add(copy)
-    db.flush()
+    copy = _duplicate(db, task, task.column_id, f"{task.title[:191]} (cópia)")
     _place(db, copy, after[0].id if after else None)
-    for label_id in db.scalars(select(TaskLabel.label_id).where(TaskLabel.task_id == task.id)):
-        db.add(TaskLabel(task_id=copy.id, label_id=label_id))
-    copy_checklists(db, task.id, copy.id, keep_done=True)
     security.audit(db, user, "tarefa_criada", f"TH-{copy.id}", workspace_id=workspace.id, task_id=copy.id,
                    detail=f"criou a tarefa como cópia de TH-{task.id}")
     db.commit()

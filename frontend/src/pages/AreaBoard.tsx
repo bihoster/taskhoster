@@ -64,6 +64,7 @@ export default function AreaBoard({ area, target, access, userId, areas, onBoard
   const untouched = useRef<number>(undefined)
 
   const [renaming, setRenaming] = useState<BoardItem>()
+  const [copying, setCopying] = useState<Column>()
   const [removing, setRemoving] = useState<BoardItem>()
   const [emptying, setEmptying] = useState<{ id: number; name: string }>()
   // null fora do modo de selecao
@@ -288,6 +289,11 @@ export default function AreaBoard({ area, target, access, userId, areas, onBoard
     await loadProjects()
   }
 
+  async function copyColumn(name: string) {
+    await api(`${base}/projects/${project!.id}/columns/${copying!.id}/copy`, 'POST', { name })
+    await loadBoard(project!.id)
+  }
+
   async function createColumn(name: string) {
     await api(`${base}/projects/${project!.id}/columns`, 'POST', { name })
     await loadBoard(project!.id)
@@ -433,7 +439,7 @@ export default function AreaBoard({ area, target, access, userId, areas, onBoard
           {board && view === 'board' && (
             <Board canManage={!selected && allowed('projeto.criar')} onRename={setRenaming} onDelete={setRemoving} canAdd={!selected && allowed('tarefa.criar')} canMove={!selected && allowed('tarefa.editar')} columns={board.columns} lanes={board.lanes} tasks={visible} all={board.tasks} labels={board.labels ?? []} onDone={setDone} onChange={(id, patch) => void change(id, patch)} members={members} onOpen={selected ? toggleSelected : setOpenId} marked={selected ?? undefined}
               onMoveAll={(from, target) => void changeMany(inColumn(from).map((t) => t.id), { column_id: target })}
-              onSort={(columnId, by) => void sortColumn(columnId, by)} onArchiveAll={setEmptying}
+              onSort={(columnId, by) => void sortColumn(columnId, by)} onCopyColumn={setCopying} onArchiveAll={setEmptying}
               onMove={moveTask} onMoveColumn={moveColumn}
               onAdd={startTask} onQuickAdd={quickAdd}
               onAddList={!selected && allowed('projeto.criar') ? (name) => save(() => api(`${base}/projects/${project!.id}/columns`, 'POST', { name })) : undefined} />
@@ -490,6 +496,10 @@ export default function AreaBoard({ area, target, access, userId, areas, onBoard
       {naming && (
         <NameModal title={forms[naming].title} label={forms[naming].label} maxLength={naming === 'task' ? 200 : 60} onClose={() => setNaming(undefined)}
           onSave={forms[naming].save} />
+      )}
+      {copying && (
+        <NameModal title="Copiar lista" label="Nome da nova lista" initial={`${copying.name.slice(0, 52)} (cópia)`} maxLength={60}
+          onClose={() => setCopying(undefined)} onSave={copyColumn} />
       )}
       {renaming && (
         <NameModal title={renaming.kind === 'column' ? 'Renomear coluna' : 'Renomear raia'} label="Nome" initial={renaming.name}

@@ -32,6 +32,7 @@ type Props = {
   onAddList?: (name: string) => Promise<boolean>
   onMoveAll: (columnId: number, target: number) => void
   onSort: (columnId: number, by: SortKey) => void
+  onCopyColumn: (column: Column) => void
   onArchiveAll: (column: Column) => void
   /** Cartoes marcados no modo de selecao */
   marked?: number[]
@@ -41,7 +42,7 @@ type Props = {
 const CARD = 'application/x-th-card'
 const COLUMN = 'application/x-th-column'
 
-export default function Board({ canManage, onRename, onDelete, canAdd, canMove, columns, lanes, tasks, labels, onDone, onChange, all, members, onOpen, onMove, onMoveColumn, onAdd, onQuickAdd, onAddList, onMoveAll, onSort, onArchiveAll, marked }: Props) {
+export default function Board({ canManage, onRename, onDelete, canAdd, canMove, columns, lanes, tasks, labels, onDone, onChange, all, members, onOpen, onMove, onMoveColumn, onAdd, onQuickAdd, onAddList, onMoveAll, onSort, onCopyColumn, onArchiveAll, marked }: Props) {
   const [dragging, setDragging] = useState<number | null>(null)
   // Onde o cartao vai cair: a celula e o cartao que fica logo depois
   const [drop, setDrop] = useState<{ cell: string; before: number | null } | null>(null)
@@ -101,6 +102,7 @@ export default function Board({ canManage, onRename, onDelete, canAdd, canMove, 
           onArchiveAll={canMove && count > 0 ? () => onArchiveAll(column) : undefined}
           onAdd={canAdd ? () => onAdd(column.id, laneId) : undefined}
           onRename={canManage ? () => onRename({ kind: 'column', id: column.id, name: column.name }) : undefined}
+          onCopy={canManage && canAdd ? () => onCopyColumn(column) : undefined}
           onDelete={canManage ? () => onDelete({ kind: 'column', id: column.id, name: column.name }) : undefined}
           onLeft={canManage && position > 0 ? () => onMoveColumn(column.id, position - 1) : undefined}
           onRight={canManage && position < columns.length - 1 ? () => onMoveColumn(column.id, position + 1) : undefined} />
