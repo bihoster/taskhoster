@@ -73,7 +73,7 @@ export default function People({ me, access, onSaved }: { me: User; access: Acce
           )}
         </div>
         {error && !adding && <p className="auth-error" role="alert">{error}</p>}
-        <table className="table">
+        <table className="table people-table">
           <thead><tr><th>Nome</th><th>E-mail</th><th>Tipo</th><th>Situação</th><th /></tr></thead>
           <tbody>
             {shown.slice((current - 1) * pageSize, current * pageSize).map((p) => (

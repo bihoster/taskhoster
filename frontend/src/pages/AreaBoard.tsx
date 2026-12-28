@@ -299,18 +299,18 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
           )}
           <div className="board-bar-end">
             {archived.length > 0 && (
-              <button type="button" className="board-project" onClick={() => setShowArchived(true)}>
-                <Icon name="inventory_2" size={16} />Arquivadas ({archived.length})
+              <button type="button" className="board-project" title="Arquivadas" onClick={() => setShowArchived(true)}>
+                <Icon name="inventory_2" size={16} /><span className="wide-text">Arquivadas</span> ({archived.length})
               </button>
             )}
             {board && allowed('projeto.criar') && (
-              <button type="button" className="board-project" onClick={() => setShowRules(true)}>
-                <Icon name="bolt" size={16} />Automações{rules.length > 0 && ` (${rules.length})`}
+              <button type="button" className="board-project" title="Automações" onClick={() => setShowRules(true)}>
+                <Icon name="bolt" size={16} /><span className="wide-text">Automações</span>{rules.length > 0 && ` (${rules.length})`}
               </button>
             )}
             {board && allowed('projeto.criar') && (
-              <button type="button" className="board-project" onClick={() => setShowSprints(true)}>
-                <Icon name="sprint" size={16} />Sprints
+              <button type="button" className="board-project" title="Sprints" onClick={() => setShowSprints(true)}>
+                <Icon name="sprint" size={16} /><span className="wide-text">Sprints</span>
               </button>
             )}
             {board && <Filters filter={filter} onChange={setFilter} userId={userId} members={members} labels={board.labels ?? []} />}

@@ -49,8 +49,8 @@ export default function Filters({ filter, onChange, userId, members, labels }: P
       <input className="input" type="search" aria-label="Filtrar por título ou número" placeholder="Filtrar tarefas"
         value={filter.text} onChange={(e) => set({ text: e.target.value })} />
       <div ref={containerRef} className="filter-box">
-        <button ref={triggerRef} type="button" className="btn btn-secondary btn-sm" aria-haspopup="true" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-          <Icon name="filter_list" size={16} />Filtrar{count > 0 && ` (${count})`}
+        <button ref={triggerRef} type="button" className="btn btn-secondary btn-sm" aria-haspopup="true" aria-expanded={open} title="Filtrar" onClick={() => setOpen((v) => !v)}>
+          <Icon name="filter_list" size={16} /><span className="wide-text">Filtrar</span>{count > 0 && ` (${count})`}
         </button>
         {open && (
           <div className="filter-panel">

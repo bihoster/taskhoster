@@ -68,8 +68,16 @@ table.table td { vertical-align: middle; }
 .history small { display: block; }
 .send { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; }
 
+.search-toggle, .search-close { display: none; }
+.search-close { flex: none; padding: 4px; border: 0; background: none; color: var(--color-text-muted); cursor: pointer; }
 @media (max-width: 767px) {
   .search-bar, .topbar-brand-name { display: none; }
+  .search-toggle { display: inline-flex; }
+  .search-bar.expanded { display: flex; align-items: center; gap: 6px; position: fixed; top: 10px; left: 8px; right: 8px; width: auto; z-index: 45; padding: 4px; border-radius: var(--radius-md); background: var(--color-surface); box-shadow: var(--shadow-lg); }
+  .search-bar.expanded .search-close { display: inline-flex; }
+  .search-bar.expanded .search-bar-shortcut { display: none; }
+  .search-bar.expanded .search-bar-input { padding-right: 8px; font-size: 16px; }
+  .notice-dropdown.topbar-menu-dropdown { position: fixed; top: 62px; left: 8px; right: 8px; width: auto; }
 }
 td.row-actions { text-align: right; white-space: nowrap; }
 .row-actions .btn { margin-left: 6px; }
@@ -720,4 +728,23 @@ fieldset.plain:disabled textarea.title:hover { border-color: transparent; }
 .burndown-legend span.ideal::before { border-top: 2px dashed var(--color-text-muted); }
 @media (max-width: 700px) {
   .burndown text { font-size: 18px; }
+}
+/* No celular o topo do quadro cabe em duas linhas: os botoes viram icones, e o nome continua para leitor de tela */
+@media (max-width: 700px) {
+  .board-bar .board-bar-end { flex-wrap: nowrap; }
+  .board-bar-end .filters { flex: 1 1 0; order: 0; }
+  .board-bar-end > .topbar-menu { margin-left: 0; }
+  .board-bar .wide-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .board-bar-end > .board-project, .board-bar .filter-box > .btn { flex: none; padding-inline: 8px; }
+  .board-bar-end .filters:has(.add) { flex-wrap: wrap; }
+  .board-bar .filters:has(.add) > .input { flex-basis: 100%; }
+  .sprint-bar { gap: 6px; margin-bottom: 8px; padding: 8px 12px; }
+  .sprint-name small { display: none; }
+  .people-table thead { display: none; }
+  .people-table, .people-table tbody { display: block; }
+  .people-table tr { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 12px 0; border-bottom: 1px solid var(--color-border); }
+  table.table.people-table td { display: block; padding: 0; border: 0; }
+  .people-table td:nth-child(-n + 2) { width: 100%; overflow-wrap: anywhere; }
+  .people-table td:nth-child(2) { color: var(--color-text-muted); font-size: 13px; }
+  .people-table td.row-actions { margin-left: auto; }
 }
