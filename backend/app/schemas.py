@@ -233,7 +233,15 @@ class LabelOut(BaseModel):
 class NewItem(BaseModel):
     text: str = Field(min_length=1, max_length=200)
 
+    checklist_id: int | None = None
+
     trim = field_validator("text", mode="before")(_trim)
+
+
+class ChecklistName(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+
+    trim = field_validator("name", mode="before")(_trim)
 
 
 class ItemPatch(BaseModel):
@@ -246,6 +254,12 @@ class ChecklistOut(BaseModel):
     id: int
     text: str
     done: bool
+
+
+class ChecklistGroupOut(BaseModel):
+    id: int
+    name: str
+    items: list[ChecklistOut]
 
 
 class BoardOut(BaseModel):

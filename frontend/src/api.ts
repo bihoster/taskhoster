@@ -117,6 +117,7 @@ export type Task = {
 export type Kind = 'Tarefa' | 'Bug' | 'História'
 export type Label = { id: number; name: string; color: string }
 export type CheckItem = { id: number; text: string; done: boolean }
+export type CheckList = { id: number; name: string; items: CheckItem[] }
 /** Grava uma mudanca da tarefa aberta e recarrega o que mudou */
 export type Act = (path: string, method: string, body?: unknown) => Promise<boolean>
 export type Entry = { who: string; what: string; at: string }

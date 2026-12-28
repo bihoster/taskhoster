@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Act, Attachment, CheckItem, Column, Comment, Entry, Label, Lane, Task, TaskChange, User, Sprint } from '../api.ts'
+import type { Act, Attachment, CheckList, Column, Comment, Entry, Label, Lane, Task, TaskChange, User, Sprint } from '../api.ts'
 import Attachments from './Attachments.tsx'
 import Checklist from './Checklist.tsx'
 import ChipMenu from './ChipMenu.tsx'
@@ -34,7 +34,7 @@ type Props = {
   onChange: (change: TaskChange) => void
   labels: Label[]
   projectId: number
-  checklist: CheckItem[]
+  checklists: CheckList[]
   act: Act
   onCopy?: () => void
   tasks: Task[]
@@ -43,7 +43,7 @@ type Props = {
   error?: string
 }
 
-export default function TaskPanel({ sprints,  canEdit, canComment, canAttach, canManage, fresh, task, columns, lanes, members, history, files, filesUrl, onClose, onChange, onUpload, comments, onComment, labels, projectId, checklist, act, onCopy, tasks, canCreate, onOpen, error }: Props) {
+export default function TaskPanel({ sprints,  canEdit, canComment, canAttach, canManage, fresh, task, columns, lanes, members, history, files, filesUrl, onClose, onChange, onUpload, comments, onComment, labels, projectId, checklists, act, onCopy, tasks, canCreate, onOpen, error }: Props) {
   const pressed = useRef(false)
   const [labeling, setLabeling] = useState(false)
   const [dropping, setDropping] = useState(false)
@@ -163,7 +163,7 @@ export default function TaskPanel({ sprints,  canEdit, canComment, canAttach, ca
             <Labels task={task} labels={labels} projectId={projectId} canManage={canManage} act={act} picking={labeling} onPicking={setLabeling} />
             <Description value={task.description} canEdit={canEdit} onSave={(description) => onChange({ description })} />
             <Relations task={task} tasks={tasks} columns={columns} canEdit={canEdit} canCreate={canCreate} act={act} onOpen={onOpen} />
-            <Checklist taskId={task.id} items={checklist} canEdit={canEdit} act={act} open={checking} />
+            <Checklist taskId={task.id} lists={checklists} canEdit={canEdit} act={act} open={checking} />
             {(canAttach || files.length > 0) && <section>
               <h3><Icon name="attach_file" size={18} />Anexos</h3>
               <Attachments files={files} url={filesUrl} />

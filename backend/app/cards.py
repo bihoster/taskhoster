@@ -6,9 +6,10 @@ from sqlalchemy.orm import Session
 
 from app import access, security
 from app.db import get_db
-from app.models import ChecklistItem, Label, Task, TaskLabel, User, Workspace
+from app.models import Checklist, ChecklistItem, Label, Task, TaskLabel, User, Workspace
 from app.projects import _cell, _next_position, _place, _project, _task
-from app.schemas import ChecklistOut, ItemPatch, LabelData, LabelOut, NewItem, TaskOut
+from app.recurrence import copy_checklists
+from app.schemas import ChecklistGroupOut, ChecklistName, ChecklistOut, ItemPatch, LabelData, LabelOut, NewItem, TaskOut
 from app.workspaces import member_workspace
 
 router = APIRouter(prefix="/api/workspaces/{workspace_id}")
@@ -26,6 +27,13 @@ def _item(db: Session, task_id: int, item_id: int) -> ChecklistItem:
     if not item or item.task_id != task_id or item.removed:
         raise HTTPException(404, "Item não encontrado")
     return item
+
+
+def _list(db: Session, task_id: int, list_id: int) -> Checklist:
+    found = db.get(Checklist, list_id)
+    if not found or found.task_id != task_id or found.removed:
+        raise HTTPException(404, "Checklist não encontrado")
+    return found
 
 
 def _free_name(db: Session, project_id: int, name: str, own: int | None = None) -> None:
@@ -105,9 +113,59 @@ def _items(db: Session, task_id: int) -> list[ChecklistItem]:
     return list(db.scalars(query.order_by(ChecklistItem.id)))
 
 
-@router.get("/tasks/{task_id}/checklist", response_model=list[ChecklistOut])
-def checklist(task_id: int, workspace: Workspace = Depends(member_workspace), db: Session = Depends(get_db)):
-    return _items(db, _task(db, workspace, task_id).id)
+def _lists(db: Session, task_id: int) -> list[Checklist]:
+    query = select(Checklist).where(Checklist.task_id == task_id, Checklist.removed.is_(False))
+    return list(db.scalars(query.order_by(Checklist.id)))
+
+
+@router.get("/tasks/{task_id}/checklists", response_model=list[ChecklistGroupOut])
+def checklists(task_id: int, workspace: Workspace = Depends(member_workspace), db: Session = Depends(get_db)):
+    task = _task(db, workspace, task_id)
+    items = _items(db, task.id)
+    return [{"id": found.id, "name": found.name, "items": [i for i in items if i.checklist_id == found.id]}
+            for found in _lists(db, task.id)]
+
+
+@router.post("/tasks/{task_id}/checklists", response_model=ChecklistGroupOut, status_code=201)
+def new_checklist(task_id: int, data: ChecklistName, workspace: Workspace = Depends(member_workspace),
+                  user: User = Depends(security.current_user), db: Session = Depends(get_db)):
+    access.require(db, user, "tarefa.editar", workspace.id)
+    task = _task(db, workspace, task_id)
+    found = Checklist(task_id=task.id, name=data.name)
+    db.add(found)
+    security.audit(db, user, "tarefa_alterada", f"TH-{task.id}", workspace_id=workspace.id, task_id=task.id,
+                   detail=f'criou o checklist "{data.name}"')
+    db.commit()
+    return {"id": found.id, "name": found.name, "items": []}
+
+
+@router.patch("/tasks/{task_id}/checklists/{list_id}", status_code=204)
+def rename_checklist(task_id: int, list_id: int, data: ChecklistName, workspace: Workspace = Depends(member_workspace),
+                     user: User = Depends(security.current_user), db: Session = Depends(get_db)):
+    access.require(db, user, "tarefa.editar", workspace.id)
+    task = _task(db, workspace, task_id)
+    found = _list(db, task.id, list_id)
+    if data.name != found.name:
+        security.audit(db, user, "tarefa_alterada", f"TH-{task.id}", workspace_id=workspace.id, task_id=task.id,
+                       detail=f'renomeou o checklist "{found.name}" para "{data.name}"')
+        found.name = data.name
+        db.commit()
+
+
+@router.delete("/tasks/{task_id}/checklists/{list_id}", status_code=204)
+def delete_checklist(task_id: int, list_id: int, workspace: Workspace = Depends(member_workspace),
+                     user: User = Depends(security.current_user), db: Session = Depends(get_db)):
+    access.require(db, user, "tarefa.editar", workspace.id)
+    task = _task(db, workspace, task_id)
+    found = _list(db, task.id, list_id)
+    # As linhas ficam, como nas etiquetas: o historico continua fazendo sentido
+    found.removed = True
+    for item in _items(db, task.id):
+        if item.checklist_id == found.id:
+            item.removed = True
+    security.audit(db, user, "tarefa_alterada", f"TH-{task.id}", workspace_id=workspace.id, task_id=task.id,
+                   detail=f'excluiu o checklist "{found.name}"')
+    db.commit()
 
 
 @router.post("/tasks/{task_id}/checklist", response_model=ChecklistOut, status_code=201)
@@ -115,10 +173,17 @@ def new_item(task_id: int, data: NewItem, workspace: Workspace = Depends(member_
              user: User = Depends(security.current_user), db: Session = Depends(get_db)):
     access.require(db, user, "tarefa.editar", workspace.id)
     task = _task(db, workspace, task_id)
-    item = ChecklistItem(task_id=task.id, text=data.text)
+    if data.checklist_id is not None:
+        found = _list(db, task.id, data.checklist_id)
+    else:
+        existing = _lists(db, task.id)
+        found = existing[0] if existing else Checklist(task_id=task.id, name="Checklist")
+        db.add(found)
+        db.flush()
+    item = ChecklistItem(task_id=task.id, checklist_id=found.id, text=data.text)
     db.add(item)
     security.audit(db, user, "tarefa_alterada", f"TH-{task.id}", workspace_id=workspace.id, task_id=task.id,
-                   detail=f'adicionou o item "{data.text}" ao checklist')
+                   detail=f'adicionou o item "{data.text}" ao checklist "{found.name}"')
     db.commit()
     return item
 
@@ -165,8 +230,7 @@ def copy_task(task_id: int, workspace: Workspace = Depends(member_workspace),
     _place(db, copy, after[0].id if after else None)
     for label_id in db.scalars(select(TaskLabel.label_id).where(TaskLabel.task_id == task.id)):
         db.add(TaskLabel(task_id=copy.id, label_id=label_id))
-    for item in _items(db, task.id):
-        db.add(ChecklistItem(task_id=copy.id, text=item.text, done=item.done))
+    copy_checklists(db, task.id, copy.id, keep_done=True)
     security.audit(db, user, "tarefa_criada", f"TH-{copy.id}", workspace_id=workspace.id, task_id=copy.id,
                    detail=f"criou a tarefa como cópia de TH-{task.id}")
     db.commit()

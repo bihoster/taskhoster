@@ -84,12 +84,25 @@ def _fill_done_at(bind) -> None:
         )
 
 
+def _name_checklists(bind) -> None:
+    """Itens de antes dos checklists com nome vao para um chamado "Checklist", um por cartao."""
+    with bind.begin() as connection:
+        if "checklist_id" not in {row[1] for row in connection.exec_driver_sql("PRAGMA table_info(checklist_items)")}:
+            connection.exec_driver_sql("ALTER TABLE checklist_items ADD COLUMN checklist_id INTEGER REFERENCES checklists(id)")
+        loose = "FROM checklist_items WHERE checklist_id IS NULL"
+        connection.exec_driver_sql(f"INSERT INTO checklists (task_id, name, removed) SELECT DISTINCT task_id, 'Checklist', 0 {loose}")
+        connection.exec_driver_sql(
+            "UPDATE checklist_items SET checklist_id = "
+            "(SELECT MAX(c.id) FROM checklists c WHERE c.task_id = checklist_items.task_id) WHERE checklist_id IS NULL")
+
+
 def init_db(bind=engine) -> None:
     from app import access  # importa aqui para nao fechar um ciclo com os modelos
 
     Base.metadata.create_all(bind)
     _add_missing_columns(bind)
     _fill_done_at(bind)
+    _name_checklists(bind)
     with Session(bind) as session:
         access.seed(session)
     # O banco recusa mudar a auditoria, mesmo que um codigo futuro tente

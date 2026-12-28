@@ -184,11 +184,21 @@ class TaskLabel(Base):
     label_id: Mapped[int] = mapped_column(ForeignKey("labels.id"), primary_key=True)
 
 
+class Checklist(Base):
+    __tablename__ = "checklists"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    task_id: Mapped[int] = mapped_column(ForeignKey("tasks.id"))
+    name: Mapped[str] = mapped_column(String(80))
+    removed: Mapped[bool] = mapped_column(default=False)
+
+
 class ChecklistItem(Base):
     __tablename__ = "checklist_items"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     task_id: Mapped[int] = mapped_column(ForeignKey("tasks.id"))
+    checklist_id: Mapped[int | None] = mapped_column(ForeignKey("checklists.id"))
     text: Mapped[str] = mapped_column(String(200))
     done: Mapped[bool] = mapped_column(default=False)
     removed: Mapped[bool] = mapped_column(default=False)

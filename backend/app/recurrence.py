@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app import security
 from app.appearance import zone_of
-from app.models import BoardColumn, ChecklistItem, Task, TaskLabel, User
+from app.models import BoardColumn, Checklist, ChecklistItem, Task, TaskLabel, User
 
 NAMES = {"diaria": "todo dia", "semanal": "toda semana", "quinzenal": "a cada 15 dias", "mensal": "todo mês"}
 DAYS = {"diaria": 1, "semanal": 7, "quinzenal": 14}
@@ -52,11 +52,20 @@ def create_next(db: Session, user: User, workspace_id: int, task: Task, column_i
     db.flush()
     for label_id in db.scalars(select(TaskLabel.label_id).where(TaskLabel.task_id == task.id)):
         db.add(TaskLabel(task_id=following.id, label_id=label_id))
-    for item in db.scalars(select(ChecklistItem).where(ChecklistItem.task_id == task.id, ChecklistItem.removed.is_(False))
-                           .order_by(ChecklistItem.id)):
-        db.add(ChecklistItem(task_id=following.id, text=item.text))
+    copy_checklists(db, task.id, following.id, keep_done=False)
     task.recurrence = None
     security.audit(db, user, "tarefa_criada", f"TH-{following.id}", workspace_id=workspace_id, task_id=following.id,
                    detail=f"criou a tarefa pela repetição de TH-{task.id}")
     security.audit(db, user, "tarefa_alterada", f"TH-{task.id}", workspace_id=workspace_id, task_id=task.id,
                    detail=f"criou a próxima repetição: TH-{following.id}, para {due.strftime('%d/%m/%Y')}")
+
+
+def copy_checklists(db: Session, source_id: int, target_id: int, keep_done: bool) -> None:
+    lists = db.scalars(select(Checklist).where(Checklist.task_id == source_id, Checklist.removed.is_(False)).order_by(Checklist.id))
+    for source in list(lists):
+        target = Checklist(task_id=target_id, name=source.name)
+        db.add(target)
+        db.flush()
+        query = select(ChecklistItem).where(ChecklistItem.checklist_id == source.id, ChecklistItem.removed.is_(False))
+        for item in db.scalars(query.order_by(ChecklistItem.id)):
+            db.add(ChecklistItem(task_id=target_id, checklist_id=target.id, text=item.text, done=keep_done and item.done))

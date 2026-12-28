@@ -20,7 +20,7 @@ def test_checklist_conta_no_cartao(admin):
     card = board(admin, base, project)["tasks"][0]
     assert (card["check_done"], card["check_total"]) == (1, 2)
     admin.delete(f"{base}/tasks/{a}/checklist/{second['id']}")
-    assert [i["text"] for i in admin.get(f"{base}/tasks/{a}/checklist").json()] == ["um"]
+    assert [i["text"] for i in admin.get(f"{base}/tasks/{a}/checklists").json()[0]["items"]] == ["um"]
 
 
 def test_tipo_capa_concluir_e_copiar(admin):
@@ -30,7 +30,7 @@ def test_tipo_capa_concluir_e_copiar(admin):
     copy = admin.post(f"{base}/tasks/{a}/copy").json()
     assert (copy["title"], copy["kind"], copy["cover"], copy["done"]) == ("A (cópia)", "Bug", "#0c66e4", False)
     assert order(admin, base, project, columns[0]) == [a, copy["id"], b]
-    assert len(admin.get(f"{base}/tasks/{copy['id']}/checklist").json()) == 1
+    assert len(admin.get(f"{base}/tasks/{copy['id']}/checklists").json()[0]["items"]) == 1
     admin.patch(f"{base}/tasks/{a}", json={"cover": None})
     assert board(admin, base, project)["tasks"][0]["cover"] is None
 
@@ -70,3 +70,20 @@ def test_data_de_inicio(admin):
     assert admin.post(f"{url}/copy").json()["start"] == "2027-01-05"
     assert admin.patch(url, json={"start": None}).json()["start"] is None
     assert admin.get(f"{url}/history").json()[-1]["what"] == "tirou a data de início"
+
+
+def test_varios_checklists_com_nome(admin):
+    base, project, _, (a, b) = setup(admin, "A", "B")
+    url = f"{base}/tasks/{a}/checklists"
+    first = admin.post(url, json={"name": " Antes "}).json()
+    second = admin.post(url, json={"name": "Depois"}).json()
+    admin.post(f"{base}/tasks/{a}/checklist", json={"text": "um", "checklist_id": first["id"]})
+    admin.post(f"{base}/tasks/{a}/checklist", json={"text": "dois", "checklist_id": second["id"]})
+    assert admin.patch(f"{url}/{second['id']}", json={"name": "Entrega"}).status_code == 204
+    assert [(c["name"], [i["text"] for i in c["items"]]) for c in admin.get(url).json()] == [("Antes", ["um"]), ("Entrega", ["dois"])]
+    # o checklist de um cartao nao aceita item de outro
+    assert admin.post(f"{base}/tasks/{b}/checklist", json={"text": "x", "checklist_id": first["id"]}).status_code == 404
+    assert admin.delete(f"{url}/{first['id']}").status_code == 204
+    assert [c["name"] for c in admin.get(url).json()] == ["Entrega"]
+    assert board(admin, base, project)["tasks"][0]["check_total"] == 1
+

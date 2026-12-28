@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { can } from '../access.ts'
-import { api, type Access, type Attachment, type CheckItem, type Column, type Comment, type Entry, type Label, type Lane, type Project, type Rule, type Sprint, type Task, type TaskChange, type User, type Workspace } from '../api.ts'
+import { api, type Access, type Attachment, type CheckList, type Column, type Comment, type Entry, type Label, type Lane, type Project, type Rule, type Sprint, type Task, type TaskChange, type User, type Workspace } from '../api.ts'
 import Automations from '../components/Automations.tsx'
 import BulkBar from '../components/BulkBar.tsx'
 import { orderMoves, sortTasks, type SortKey } from '../sorting.ts'
@@ -43,7 +43,7 @@ export default function AreaBoard({ area, target, access, userId, areas, onBoard
   const [history, setHistory] = useState<{ taskId: number; entries: Entry[] }>()
   const [files, setFiles] = useState<{ taskId: number; items: Attachment[] }>()
   const [error, setError] = useState('')
-  const [checklist, setChecklist] = useState<{ taskId: number; items: CheckItem[] }>()
+  const [checklist, setChecklist] = useState<{ taskId: number; lists: CheckList[] }>()
   const [showArchived, setShowArchived] = useState(false)
   const [rules, setRules] = useState<Rule[]>([])
   const [showRules, setShowRules] = useState(false)
@@ -96,7 +96,7 @@ export default function AreaBoard({ area, target, access, userId, areas, onBoard
     api<Comment[]>(`${base}/tasks/${id}/comments`).then((items) => setComments({ taskId: id, items })).catch(fail)
 
   const loadChecklist = (id: number) =>
-    api<CheckItem[]>(`${base}/tasks/${id}/checklist`).then((items) => setChecklist({ taskId: id, items })).catch(fail)
+    api<CheckList[]>(`${base}/tasks/${id}/checklists`).then((lists) => setChecklist({ taskId: id, lists })).catch(fail)
 
   useEffect(() => {
     loadProjects()
@@ -539,7 +539,7 @@ export default function AreaBoard({ area, target, access, userId, areas, onBoard
           filesUrl={`/api${base}/tasks/${open.id}/attachments`}
           onClose={() => { setError(''); closeTask(open.id) }} onChange={(patch) => void update(open.id, patch)}
           labels={board.labels ?? []} projectId={board.projectId} canManage={allowed('projeto.criar')} act={act}
-          checklist={checklist?.taskId === open.id ? checklist.items : []}
+          checklists={checklist?.taskId === open.id ? checklist.lists : []}
           onCopy={allowed('tarefa.criar') ? () => void copy(open.id) : undefined}
           comments={comments?.taskId === open.id ? comments.items : []}
           onComment={(body) => save(() => api(`${base}/tasks/${open.id}/comments`, 'POST', { body }))}

@@ -48,7 +48,7 @@ test('mostra as tarefas do projeto e grava a mudança de situação', async () =
     '/api/workspaces/3/tasks/7': [200, task],
     '/api/workspaces/3/tasks/7/attachments': [200, []],
     '/api/workspaces/3/tasks/7/comments': [200, []],
-    '/api/workspaces/3/tasks/7/checklist': [200, []],
+    '/api/workspaces/3/tasks/7/checklists': [200, []],
     '/api/notifications': [200, []],
     '/api/my-tasks': [200, []],
     '/api/workspaces/3/projects/5/sprints': [200, []],
