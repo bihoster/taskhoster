@@ -22,6 +22,18 @@ export default function Automations({ columns, members, rules, onSave, onDelete,
   const column = (id: number) => columns.find((c) => c.id === id)?.name
   const existing = rules.find((r) => String(r.column_id) === form.column)
   const ready = form.column && (form.assignee || form.priority || form.days !== '')
+  const [tab, setTab] = useState<'list' | 'form'>(rules.length ? 'list' : 'form')
+
+  // A regra escrita como se fala
+  function sentence(r: Rule) {
+    const actions = [
+      r.assignee_id && `passar para ${members.find((m) => m.id === r.assignee_id)?.name ?? 'uma pessoa que saiu da área'}`,
+      r.priority && `marcar a prioridade ${r.priority}`,
+      r.due_days !== null && (r.due_days === 0 ? 'definir o prazo para o mesmo dia' : `definir o prazo para dali a ${r.due_days} ${r.due_days === 1 ? 'dia' : 'dias'}`),
+    ].filter(Boolean) as string[]
+    const last = actions.pop()
+    return `Quando uma tarefa entrar em ${column(r.column_id)}, ${actions.length ? `${actions.join(', ')} e ` : ''}${last}.`
+  }
 
   // Escolher uma coluna que ja tem regra traz o que esta nela, para editar
   function pick(value: string) {
@@ -39,6 +51,7 @@ export default function Automations({ columns, members, rules, onSave, onDelete,
     try {
       await action()
       setForm(EMPTY)
+      setTab('list')
     } catch (e) {
       setError((e as Error).message)
     }
@@ -55,54 +68,58 @@ export default function Automations({ columns, members, rules, onSave, onDelete,
   }
 
   return (
-    <Modal title="Automações" onClose={onClose} wide>
-      <p className="muted">Quando uma tarefa entra na coluna, o que você escolher é aplicado sozinho e fica no histórico dela.</p>
-      {rules.length > 0 && (
-        <ul className="rule-list">
-          {rules.map((r) => (
-            <li key={r.id}>
-              <Icon name="bolt" size={18} />
-              <span>
-                <strong>Ao entrar em {column(r.column_id)}</strong>
-                <small>
-                  {[r.assignee_id && `passar para ${members.find((m) => m.id === r.assignee_id)?.name ?? 'pessoa que saiu da área'}`,
-                    r.priority && `prioridade ${r.priority}`,
-                    r.due_days !== null && (r.due_days === 0 ? 'prazo no mesmo dia' : `prazo em ${r.due_days} ${r.due_days === 1 ? 'dia' : 'dias'}`),
-                  ].filter(Boolean).join(' · ')}
-                </small>
-              </span>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => pick(String(r.column_id))}>Editar</button>
-              <button type="button" className="btn btn-ghost btn-sm" aria-label={`Excluir a regra de ${column(r.column_id)}`}
-                onClick={() => void run(() => onDelete(r.id))}>Excluir</button>
-            </li>
-          ))}
-        </ul>
-      )}
-      <form className="rule-form" onSubmit={save}>
-        <label>Quando entrar em
-          <select className="input" value={form.column} onChange={(e) => pick(e.target.value)}>
-            <option value="">Escolha a coluna</option>
-            {columns.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
-        </label>
-        <label>Passar para
-          <select className="input" value={form.assignee} onChange={(e) => set({ assignee: e.target.value })}>
-            <option value="">Não mudar</option>
-            {members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-          </select>
-        </label>
-        <label>Prioridade
-          <select className="input" value={form.priority} onChange={(e) => set({ priority: e.target.value })}>
-            <option value="">Não mudar</option>
-            {['Alta', 'Média', 'Baixa'].map((p) => <option key={p}>{p}</option>)}
-          </select>
-        </label>
-        <label>Prazo em quantos dias
-          <input className="input" type="number" min={0} max={365} placeholder="Não mudar" value={form.days} onChange={(e) => set({ days: e.target.value })} />
-        </label>
-        {error && <p className="auth-error" role="alert">{error}</p>}
-        <button type="submit" className="btn btn-primary" disabled={!ready}>{existing ? 'Salvar alteração' : 'Criar regra'}</button>
-      </form>
+    <Modal title="Automações" onClose={onClose} full>
+      <div className="rule-screen">
+        <nav aria-label="Automações">
+          <button type="button" aria-current={tab === 'list' || undefined} onClick={() => setTab('list')}><Icon name="bolt" size={18} />Regras ({rules.length})</button>
+          <button type="button" aria-current={tab === 'form' || undefined} onClick={() => { setForm(EMPTY); setTab('form') }}><Icon name="add" size={18} />Criar regra</button>
+        </nav>
+        <div className="rule-content">
+          <p className="muted">Quando uma tarefa entra na coluna, o que você escolher é aplicado sozinho e fica no histórico dela.</p>
+          {error && <p className="auth-error" role="alert">{error}</p>}
+          {tab === 'list' ? (
+            rules.length === 0 ? <p className="muted">Este projeto ainda não tem regras.</p> : (
+              <ul className="rule-list">
+                {rules.map((r) => (
+                  <li key={r.id}>
+                    <Icon name="bolt" size={18} />
+                    <span>{sentence(r)}</span>
+                    <button type="button" className="btn btn-ghost btn-sm" aria-label={`Editar a regra de ${column(r.column_id)}`}
+                      onClick={() => { pick(String(r.column_id)); setTab('form') }}>Editar</button>
+                    <button type="button" className="btn btn-ghost btn-sm" aria-label={`Excluir a regra de ${column(r.column_id)}`}
+                      onClick={() => void run(() => onDelete(r.id))}>Excluir</button>
+                  </li>
+                ))}
+              </ul>
+            )
+          ) : (
+            <form className="rule-form" onSubmit={save}>
+              <label>Quando uma tarefa entrar em
+                <select className="input" value={form.column} onChange={(e) => pick(e.target.value)}>
+                  <option value="">Escolha a coluna</option>
+                  {columns.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+              </label>
+              <label>passar para
+                <select className="input" value={form.assignee} onChange={(e) => set({ assignee: e.target.value })}>
+                  <option value="">Não mudar</option>
+                  {members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                </select>
+              </label>
+              <label>marcar a prioridade
+                <select className="input" value={form.priority} onChange={(e) => set({ priority: e.target.value })}>
+                  <option value="">Não mudar</option>
+                  {['Alta', 'Média', 'Baixa'].map((p) => <option key={p}>{p}</option>)}
+                </select>
+              </label>
+              <label>e definir o prazo para quantos dias depois
+                <input className="input" type="number" min={0} max={365} placeholder="Não mudar" value={form.days} onChange={(e) => set({ days: e.target.value })} />
+              </label>
+              <button type="submit" className="btn btn-primary" disabled={!ready}>{existing ? 'Salvar alteração' : 'Criar regra'}</button>
+            </form>
+          )}
+        </div>
+      </div>
     </Modal>
   )
 }

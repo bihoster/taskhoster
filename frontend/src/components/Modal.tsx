@@ -8,12 +8,15 @@ export default function Modal({
   onClose,
   children,
   wide = false,
+  full = false,
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
   /** Janela mais larga, pra conteudo em tabela (o padrao de 560 px aperta varias colunas) */
   wide?: boolean;
+  /** Ocupa quase a tela toda, pra telas com menu lateral */
+  full?: boolean;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
   const previouslyFocusedRef = useRef<HTMLElement | null>(null);
@@ -72,7 +75,7 @@ export default function Modal({
     <div className="modal-overlay modal-overlay-enter" onClick={onClose} role="presentation">
       <div
         ref={panelRef}
-        className={`modal-panel modal-panel-enter${wide ? " modal-panel-wide" : ""}`}
+        className={`modal-panel modal-panel-enter${wide ? " modal-panel-wide" : ""}${full ? " modal-panel-full" : ""}`}
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"

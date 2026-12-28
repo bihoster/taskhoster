@@ -16,9 +16,13 @@ test('filtra por texto sem acento, responsavel, prazo, prioridade e etiqueta', (
   expect(ids({})).toEqual([1, 2, 3])
   expect(ids({ text: 'relatorio' })).toEqual([1])
   expect(ids({ text: 'TH-3' })).toEqual([3])
-  expect(ids({ assignee: 9 })).toEqual([1])
+  expect(ids({ assignee: [9] })).toEqual([1])
+  // Marcar duas opcoes do mesmo grupo soma os resultados
+  expect(ids({ assignee: [9, 0] })).toEqual([1, 2, 3])
+  expect(ids({ status: ['done'] })).toEqual([2])
   // Quem esta na ultima coluna nao conta como atrasada
-  expect(ids({ due: 'late' })).toEqual([1])
-  expect(ids({ due: 'none' })).toEqual([3])
-  expect(ids({ priority: 'Alta', label: 4 })).toEqual([3])
+  expect(ids({ due: ['late'] })).toEqual([1])
+  expect(ids({ due: ['none'] })).toEqual([3])
+  expect(ids({ due: ['none', 'late'] })).toEqual([1, 3])
+  expect(ids({ priority: ['Alta'], label: [4] })).toEqual([3])
 })
