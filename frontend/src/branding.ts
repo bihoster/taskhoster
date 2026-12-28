@@ -22,7 +22,7 @@ export type Appearance = {
 }
 
 export const DEFAULT: Appearance = {
-  company_name: 'taskhoster', primary_color: '#1E3A6B', secondary_color: '#5B9BD5', logo_url: null, favicon_url: null,
+  company_name: 'task', primary_color: '#1E3A6B', secondary_color: '#5B9BD5', logo_url: null, favicon_url: null,
   site_url: null, support_email: null, timezone: 'America/Sao_Paulo', force_https: false,
   login_layout: 'centered', login_image_url: null, texts: {},
   allow_registration: false, google_enabled: false, google_client_id: null, google_domains: null,

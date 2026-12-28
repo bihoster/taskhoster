@@ -11,7 +11,7 @@ SUBJECT_MAX, BODY_MAX, BUTTON_MAX = 150, 3000, 40
 _VARIABLE = re.compile(r"\{([a-z_]+)\}")
 
 _GREETING = ("saudacao", 'Saudação ("Olá, Nome.")', "Olá, Maria da Silva.")
-_COMPANY = ("empresa", "Nome da empresa", "taskhoster")
+_COMPANY = ("empresa", "Nome da empresa", "task")
 _AUTHOR = ("autor", "Quem fez a ação", "João Pedro")
 _TASK = ("tarefa", "Código e título da tarefa", "TH-12 Fechar o relatório")
 

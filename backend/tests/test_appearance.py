@@ -6,7 +6,7 @@ HEADER = {"X-Taskhoster": "1"}
 
 
 def test_marca(admin):
-    assert admin.get("/api/appearance").json()["company_name"] == "taskhoster"
+    assert admin.get("/api/appearance").json()["company_name"] == "task"
     assert admin.put("/api/appearance", json={"primary_color": "red"}).status_code == 422
     assert admin.put("/api/appearance", json={"company_name": " Acme ", "primary_color": "#065F46"}).status_code == 200
     bad = {"file": ("x.png", b"<svg onload=alert(1)>", "image/png")}

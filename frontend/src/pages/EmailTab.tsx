@@ -84,7 +84,7 @@ function ServerModal({ settings, onSaved, onClose }: ModalProps) {
         <label className="field">E-mail de origem
           <input className="input" type="email" value={form.from_email} onChange={change('from_email')} placeholder="avisos@empresa.com" />
         </label>
-        <label className="field">Nome do remetente<input className="input" value={form.from_name} onChange={change('from_name')} placeholder="taskhoster" /></label>
+        <label className="field">Nome do remetente<input className="input" value={form.from_name} onChange={change('from_name')} placeholder="task" /></label>
       </div>
       <label className="field field-spaced">Domínios que podem receber avisos
         <input className="input" value={form.allowed_domains} onChange={change('allowed_domains')} placeholder="empresa.com, empresa.com.br" />

@@ -102,7 +102,7 @@ def manager(user: User = Depends(security.current_user), db: Session = Depends(g
 
 
 def _row(db: Session) -> Appearance:
-    return db.get(Appearance, 1) or Appearance(id=1, company_name="taskhoster", primary_color="#1E3A6B",
+    return db.get(Appearance, 1) or Appearance(id=1, company_name="task", primary_color="#1E3A6B",
                                                secondary_color="#5B9BD5")
 
 

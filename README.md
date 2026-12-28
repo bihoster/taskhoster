@@ -1,4 +1,4 @@
-# taskhoster
+# task
 
 Quadros de tarefas com registro de quem fez o quê e quando. Roda sozinho ou como serviço do [BIHoster](https://github.com/bihoster/bihoster).
 

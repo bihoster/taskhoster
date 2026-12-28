@@ -30,11 +30,11 @@ Chat, sprints, relatórios, automações e integrações.
 ## Em aberto
 
 - Licença: AGPL v3, a mesma do BIHoster (2026-12-28).
-- Logo. A paleta é a do BIHoster.
+- Endereço, repositório, imagem e banco continuam com o nome taskhoster; só o nome na tela virou task.
 
 ## Feito fora das etapas
 - Frontend no mesmo padrao do BIHoster (barra do topo, menu, icones, janelas, tema escuro, Minha conta e busca de tarefas). Os estilos copiados ficam em `frontend/src/bihoster.css`; o que e so do taskhoster fica em `index.css`.
-- Icone do taskhoster em `frontend/public/icon.svg` e provisorio.
+- Logo em `frontend/public/icon.svg` (aprovada em 2026-12-28): quatro capsulas em volta de um ponto. Nome na tela: task.
 - Auditoria igual a do BIHoster: abas Registros e Analiticos (painel editavel, componentes copiados em `frontend/src/components/audit`). O botao Reverter entrou junto com as permissoes.
 - Permissoes por pessoa e por grupo, no sistema ou por area (`backend/app/access.py`), e reversao de acoes pela auditoria. Participar da area libera ver; a permissao libera fazer.
 - Botao "Novo" no quadro (tarefa, projeto, coluna, raia). Raia e uma faixa horizontal por projeto.
