@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { getAuditOptions, type AuditFilters, type AuditOptions } from '../api/audit.ts'
 import AuditAnalytics from '../components/audit/AuditAnalytics.tsx'
 import AuditFiltersBar from '../components/audit/AuditFilters.tsx'
+import FilterFold from '../components/FilterFold.tsx'
+import { PERIOD_OPTIONS } from '../utils/auditPeriod.ts'
 import AuditTable from '../components/audit/AuditTable.tsx'
 import PageTitle from '../components/PageTitle.tsx'
 import { DEFAULT_FILTERS, toggleFilter, type AuditFilterState } from '../utils/auditFilterState.ts'
@@ -51,7 +53,10 @@ export default function Audit({ canEditDashboard }: { canEditDashboard: boolean 
           </button>
         ))}
       </div>
-      <AuditFiltersBar value={filterState} options={options} onChange={setFilterState} />
+      <FilterFold summary={PERIOD_OPTIONS.find((o) => o.value === filterState.period)!.label}
+        active={[filterState.userIds, filterState.actions, filterState.entities, filterState.workspaceIds, filterState.reportIds].some((v) => v.length > 0)}>
+        <AuditFiltersBar value={filterState} options={options} onChange={setFilterState} />
+      </FilterFold>
       <div role="tabpanel">
         {tab === 'records' ? (
           <AuditTable filters={filters} timezone={TIMEZONE} people={options?.users}

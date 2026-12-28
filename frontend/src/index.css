@@ -748,3 +748,27 @@ fieldset.plain:disabled textarea.title:hover { border-color: transparent; }
   .people-table td:nth-child(2) { color: var(--color-text-muted); font-size: 13px; }
   .people-table td.row-actions { margin-left: auto; }
 }
+.time-legend { display: flex; gap: 14px; margin: 0 0 0 auto; padding: 0; list-style: none; color: var(--color-text-muted); font-size: 12px; }
+.time-legend li { display: inline-flex; align-items: center; gap: 6px; }
+.time-legend li::before { width: 14px; height: 8px; border-radius: 2px; background: var(--color-secondary); content: ''; }
+.time-legend li.late::before { background: var(--color-danger); }
+.time-legend li.done::before { background: var(--color-done); }
+.filter-fold-toggle { display: none; }
+@media (max-width: 700px) {
+  .time-tools { flex-wrap: wrap; }
+  .time-tools .muted { display: none; }
+  .filter-fold-toggle { display: flex; align-items: center; gap: 8px; width: 100%; margin-bottom: 12px; padding: 10px 12px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
+  .filter-fold-toggle span:not(.material-symbols-outlined):not(.filter-fold-dot) { flex: 1; min-width: 0; color: var(--color-text-muted); text-align: left; }
+  .filter-fold-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--color-secondary); }
+  .filter-fold:not(.open) .audit-filters { display: none; }
+  .filter-fold .audit-selects { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+  .filter-fold .audit-selects .input, .filter-fold .audit-selects .multiselect-trigger { width: 100%; min-width: 0; }
+  /* Na lista cada tarefa mostra tambem quem faz, a prioridade e os pontos, em forma compacta */
+  .list-view .list-owner, .list-view .list-priority, .list-view .list-points { display: block; width: auto; }
+  .list-view tbody tr { column-gap: 4px; }
+  .list-view .list-edit .chip:not(.list-status, .list-date) { padding-inline: 3px; }
+  .list-view .list-edit .chip.list-status, .list-view .list-edit .chip.list-date { padding-inline: 8px; }
+  .list-view .list-priority { margin-left: auto; }
+  .list-view .list-owner .chip > span:not([class]), .list-view .list-priority .chip > span:not([class]) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .list-view .list-points .chip::after { content: 'pts'; margin-left: 3px; color: var(--color-text-muted); font-size: 11px; }
+}

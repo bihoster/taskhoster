@@ -122,6 +122,11 @@ export default function Timeline({ tasks, lanes, canEdit, onOpen, onChange }: Pr
             aria-pressed={zoom === z} onClick={() => setZoom(z)}>{z}</button>
         ))}
         {tasks.some((t) => !t.due) && canEdit && <span className="muted">Tarefa sem prazo: clique na linha dela para marcar.</span>}
+        <ul className="time-legend" aria-label="Cores das barras">
+          <li className="open">No prazo</li>
+          <li className="late">Atrasada</li>
+          <li className="done">Concluída</li>
+        </ul>
       </div>
       <div className="time-scroll" ref={(el) => {
         // Abre mostrando os dias em volta de hoje

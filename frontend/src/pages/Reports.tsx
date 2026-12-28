@@ -3,6 +3,7 @@ import { api, type Report, type ReportTask } from '../api.ts'
 import { BarList, Donut, LineChart } from '../components/audit/charts.tsx'
 import Icon from '../components/Icon.tsx'
 import MultiSelect from '../components/MultiSelect.tsx'
+import FilterFold from '../components/FilterFold.tsx'
 import PageTitle from '../components/PageTitle.tsx'
 import SprintReport from '../components/SprintReport.tsx'
 import SavedFilters from '../components/SavedFilters.tsx'
@@ -146,32 +147,34 @@ export default function Reports({ onOpen }: { onOpen: (task: ReportTask) => void
 
       <SavedFilters current={filters} canSave={dirty} onApply={(next) => { set({ ...START, ...next }); setFocus('') }} />
 
-      <div className="audit-filters">
-        <div className="audit-selects">
-          <label>
-            Período
-            <select className="input" value={filters.period} onChange={(e) => set({ period: e.target.value as AuditPeriod })}>
-              {PERIOD_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-            </select>
-          </label>
-          {filters.period === 'custom' && (
-            <>
-              <label>De<input className="input" type="date" value={filters.from} max={filters.to || undefined} onChange={(e) => set({ from: e.target.value })} /></label>
-              <label>Até<input className="input" type="date" value={filters.to} min={filters.from || undefined} onChange={(e) => set({ to: e.target.value })} /></label>
-            </>
-          )}
-          <MultiSelect label="Área" selected={filters.areas} onChange={(areas) => set({ areas, projects: [] })}
-            options={report?.options.areas.map((a) => ({ value: String(a.id), label: a.name })) ?? []} />
-          <MultiSelect label="Projeto" emptyLabel="Todos" selected={filters.projects} onChange={(next) => set({ projects: next })}
-            options={projects.map((p) => ({ value: String(p.id), label: p.name, hint: p.area }))} />
-          <MultiSelect label="Pessoas" selected={filters.people} onChange={(people) => set({ people })}
-            options={report?.options.people.map((p) => ({ value: String(p.id), label: p.name })) ?? []} />
+      <FilterFold summary={PERIOD_OPTIONS.find((o) => o.value === filters.period)!.label} active={dirty}>
+        <div className="audit-filters">
+          <div className="audit-selects">
+            <label>
+              Período
+              <select className="input" value={filters.period} onChange={(e) => set({ period: e.target.value as AuditPeriod })}>
+                {PERIOD_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+              </select>
+            </label>
+            {filters.period === 'custom' && (
+              <>
+                <label>De<input className="input" type="date" value={filters.from} max={filters.to || undefined} onChange={(e) => set({ from: e.target.value })} /></label>
+                <label>Até<input className="input" type="date" value={filters.to} min={filters.from || undefined} onChange={(e) => set({ to: e.target.value })} /></label>
+              </>
+            )}
+            <MultiSelect label="Área" selected={filters.areas} onChange={(areas) => set({ areas, projects: [] })}
+              options={report?.options.areas.map((a) => ({ value: String(a.id), label: a.name })) ?? []} />
+            <MultiSelect label="Projeto" emptyLabel="Todos" selected={filters.projects} onChange={(next) => set({ projects: next })}
+              options={projects.map((p) => ({ value: String(p.id), label: p.name, hint: p.area }))} />
+            <MultiSelect label="Pessoas" selected={filters.people} onChange={(people) => set({ people })}
+              options={report?.options.people.map((p) => ({ value: String(p.id), label: p.name })) ?? []} />
+          </div>
+          <div className="report-actions">
+            {dirty && <button type="button" className="btn btn-ghost" onClick={() => { set(START); setFocus('') }}>Limpar filtros</button>}
+            <a className="btn btn-ghost" href={`/api/reports/export?${search(filters)}`} download><Icon name="download" size={16} />Exportar para Excel</a>
+          </div>
         </div>
-        <div className="report-actions">
-          {dirty && <button type="button" className="btn btn-ghost" onClick={() => { set(START); setFocus('') }}>Limpar filtros</button>}
-          <a className="btn btn-ghost" href={`/api/reports/export?${search(filters)}`} download><Icon name="download" size={16} />Exportar para Excel</a>
-        </div>
-      </div>
+      </FilterFold>
 
       {error && <p className="auth-error" role="alert">{error}</p>}
       {report && s && (
