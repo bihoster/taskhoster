@@ -74,7 +74,7 @@ export type Report = {
   people: ReportPerson[]
   tasks: ReportTask[]
 }
-export type MyTask = {
+export type MyTask = { assignee?: string | null;
   task_id: number
   title: string
   due: string | null

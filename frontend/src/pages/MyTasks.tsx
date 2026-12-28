@@ -1,8 +1,9 @@
-import { useEffect, useState, type DragEvent } from 'react'
+import { useEffect, useRef, useState, type DragEvent } from 'react'
 import { api, type MyTask } from '../api.ts'
 import { dueState } from '../components/Card.tsx'
 import Icon from '../components/Icon.tsx'
 import PageTitle from '../components/PageTitle.tsx'
+import UserAvatar from '../components/UserAvatar.tsx'
 import { useToast } from '../toast.ts'
 import { day, shortDay } from '../format.ts'
 import { keep, useAutoRefresh } from '../hooks/useAutoRefresh.ts'
@@ -39,10 +40,25 @@ const CARD = 'application/x-th-mine'
 
 const where = (t: MyTask) => (t.area === t.project ? t.area : `${t.area} / ${t.project}`)
 
-type Props = { onOpen: (task: MyTask) => void }
+type Props = { onOpen: (task: MyTask) => void; canTeam?: boolean }
 
-/** Inicio da pessoa: o que esta com ela, de todas as areas. */
-export default function MyTasks({ onOpen }: Props) {
+// chave: [nome no botao, icone, subtitulo, aviso de lista vazia]
+const SCOPES = {
+  mine: ['Minhas', 'person', 'O que está com você e ainda não terminou, em todas as áreas.', 'Nada pendente com você.'],
+  all: ['Todas', 'groups', 'O que ainda não terminou nas áreas em que você vê a equipe.', 'Nada pendente na equipe.'],
+  unassigned: ['Sem responsável', 'person_off', 'O que ainda não terminou e ninguém pegou.', 'Nenhuma tarefa sem responsável.'],
+} as const
+
+/** Inicio: o que esta com a pessoa e, para quem ve a equipe, o que esta com os outros ou sem ninguem. */
+export default function MyTasks({ onOpen, canTeam }: Props) {
+  const [chosen, setChosen] = useState<keyof typeof SCOPES>(() => {
+    const saved = localStorage.getItem('th_home_scope')
+    return saved === 'all' || saved === 'unassigned' ? saved : 'mine'
+  })
+  const scope = canTeam ? chosen : 'mine'
+  // Resposta que chega depois da troca de recorte e descartada
+  const shown = useRef(scope)
+  shown.current = scope
   const toast = useToast()
   const [view, setView] = useState(() => localStorage.getItem('th_home_view') ?? 'board')
   const [over, setOver] = useState('')
@@ -50,11 +66,21 @@ export default function MyTasks({ onOpen }: Props) {
   const [error, setError] = useState('')
   // Clicar num cartao de resumo mostra so aquele grupo; clicar de novo mostra tudo
   const [only, setOnly] = useState('')
-  const load = () => api<MyTask[]>('/my-tasks').then((found) => { setTasks(keep<MyTask[] | undefined>(found)); setError('') })
-  useEffect(() => { load().catch((e: Error) => setError(e.message)) }, [])
+  const load = () => api<MyTask[]>(scope === 'mine' ? '/my-tasks' : `/my-tasks?scope=${scope}`).then((found) => {
+    if (shown.current !== scope) return
+    setTasks(keep<MyTask[] | undefined>(found))
+    setError('')
+  })
+  useEffect(() => { setTasks(undefined); load().catch((e: Error) => setError(e.message)) }, [scope])
   useAutoRefresh(() => void load().catch(() => undefined))
 
   const groups = group(tasks ?? [])
+
+  function chooseScope(next: keyof typeof SCOPES) {
+    setChosen(next)
+    setOnly('')
+    localStorage.setItem('th_home_scope', next)
+  }
 
   function choose(next: string) {
     setView(next)
@@ -81,14 +107,21 @@ export default function MyTasks({ onOpen }: Props) {
 
   return (
     <>
-      <PageTitle icon="home" subtitle="O que está com você e ainda não terminou, em todas as áreas.">Início</PageTitle>
-      <div className="home-switch" role="group" aria-label="Como ver as suas tarefas">
+      <PageTitle icon="home" subtitle={SCOPES[scope][2]}>Início</PageTitle>
+      {canTeam && (
+        <div className="home-switch home-scope" role="group" aria-label="De quem são as tarefas">
+          {(Object.keys(SCOPES) as (keyof typeof SCOPES)[]).map((key) => (
+            <button key={key} type="button" aria-pressed={scope === key} onClick={() => chooseScope(key)}><Icon name={SCOPES[key][1]} size={16} />{SCOPES[key][0]}</button>
+          ))}
+        </div>
+      )}
+      <div className="home-switch" role="group" aria-label="Como ver as tarefas">
         {([['board', 'view_kanban', 'Quadro'], ['list', 'view_list', 'Lista']] as const).map(([key, icon, label]) => (
           <button key={key} type="button" aria-pressed={view === key} onClick={() => choose(key)}><Icon name={icon} size={16} />{label}</button>
         ))}
       </div>
       {error && <p className="auth-error" role="alert">{error}</p>}
-      {tasks?.length === 0 && <p className="muted">Nada pendente com você.</p>}
+      {tasks?.length === 0 && <p className="muted">{SCOPES[scope][3]}</p>}
       {view === 'board' && !!tasks?.length && (
         <div className="home-board">
           {group(tasks, true).map((g) => (
@@ -112,6 +145,9 @@ export default function MyTasks({ onOpen }: Props) {
                         </span>
                       )}
                       <span>{t.column}</span>
+                      {scope === 'all' && (t.assignee
+                        ? <span className="card-owner" title={t.assignee}><UserAvatar name={t.assignee} className="avatar" /></span>
+                        : <span className="card-due soon">Sem responsável</span>)}
                     </span>
                   </button>
                 ))}
@@ -145,7 +181,7 @@ export default function MyTasks({ onOpen }: Props) {
                     <Icon name={PRIORITY[t.priority]?.[0] ?? 'drag_handle'} size={18} />
                   </span>
                   <span className="mine-name"><strong>{t.title}</strong><small>TH-{t.task_id}</small></span>
-                  <span className="mine-where">{where(t)}</span>
+                  <span className="mine-where">{where(t)}{scope === 'all' && ` · ${t.assignee ?? 'Sem responsável'}`}</span>
                   <span className="mine-column">{t.column}</span>
                   <span className="mine-due">{t.due && <span className={`card-due ${dueState(t.due, false)[0]}`}>{day(t.due)}</span>}</span>
                 </button>

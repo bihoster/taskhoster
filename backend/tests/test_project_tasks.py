@@ -55,3 +55,23 @@ def test_descricao_do_quadro(admin):
     assert found() is None
     assert admin.patch(url, json={"description": "x" * 2001}).status_code == 422
 
+
+def test_inicio_da_equipe_so_para_quem_tem_permissao(admin):
+    base, project, columns = make_project(admin)
+    ana = {"email": "carla@example.com", "name": "Carla", "password": "senha-de-teste-123"}
+    person = admin.post("/api/users", json=ana).json()["id"]
+    admin.post(f"{base}/members", json={"user_id": person})
+    me = admin.get("/api/auth/me").json()["id"]
+    for title, owner in (("Minha", me), ("Da Carla", person), ("Sem dono", None)):
+        task = admin.post(f"{base}/projects/{project}/tasks", json={"title": title, "column_id": columns[0]}).json()["id"]
+        admin.patch(f"{base}/tasks/{task}", json={"assignee_id": owner})
+
+    titles = lambda scope: sorted(t["title"] for t in admin.get(f"/api/my-tasks?scope={scope}").json())
+    assert titles("all") == ["Da Carla", "Minha", "Sem dono"]
+    assert titles("unassigned") == ["Sem dono"]
+
+    admin.post("/api/auth/logout")
+    admin.post("/api/auth/login", json={"email": ana["email"], "password": ana["password"]})
+    assert titles("mine") == ["Da Carla"]
+    assert admin.get("/api/my-tasks?scope=all").status_code == 403
+    assert admin.get("/api/my-tasks?scope=unassigned").status_code == 403

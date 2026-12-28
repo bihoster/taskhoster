@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { can, NO_ACCESS } from './access.ts'
+import { canSomewhere, can, NO_ACCESS } from './access.ts'
 import { api, type Access, type User, type Workspace as Area } from './api.ts'
 import { useAppearance } from './branding.ts'
 import AccountMenu from './components/AccountMenu.tsx'
@@ -135,7 +135,7 @@ export default function Workspace({ user, onUser, onLogout }: Props) {
               {page === 'account' ? (
                 <Account user={user} onUser={onUser} areas={areas} />
               ) : page === 'mine' ? (
-                <MyTasks onOpen={openTask} />
+                <MyTasks onOpen={openTask} canTeam={canSomewhere(access, 'relatorios.equipe')} />
               ) : page === 'boards' ? (
                 <>
                   <PageTitle icon="view_kanban">Quadros</PageTitle>

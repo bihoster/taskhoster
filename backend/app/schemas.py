@@ -117,6 +117,7 @@ class ProjectPatch(BaseModel):
 
 
 class MyTask(BaseModel):
+    assignee: str | None = None
     task_id: int
     title: str
     due: date | None
