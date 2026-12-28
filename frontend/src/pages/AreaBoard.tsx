@@ -437,7 +437,7 @@ export default function AreaBoard({ area, target, access, userId, areas, onBoard
               onApply={async (patch) => { await changeMany(selected, patch); setSelected([]) }} onClear={() => setSelected([])} />
           )}
           {board && view === 'board' && (
-            <Board canManage={!selected && allowed('projeto.criar')} onRename={setRenaming} onDelete={setRemoving} canAdd={!selected && allowed('tarefa.criar')} canMove={!selected && allowed('tarefa.editar')} columns={board.columns} lanes={board.lanes} tasks={visible} all={board.tasks} labels={board.labels ?? []} onDone={setDone} onChange={(id, patch) => void change(id, patch)} members={members} onOpen={selected ? toggleSelected : setOpenId} marked={selected ?? undefined}
+            <Board checklist={{ load: (id) => api<CheckList[]>(`${base}/tasks/${id}/checklists`), toggle: (id, item, done) => act(`/tasks/${id}/checklist/${item}`, 'PATCH', { done }) }} canManage={!selected && allowed('projeto.criar')} onRename={setRenaming} onDelete={setRemoving} canAdd={!selected && allowed('tarefa.criar')} canMove={!selected && allowed('tarefa.editar')} columns={board.columns} lanes={board.lanes} tasks={visible} all={board.tasks} labels={board.labels ?? []} onDone={setDone} onChange={(id, patch) => void change(id, patch)} members={members} onOpen={selected ? toggleSelected : setOpenId} marked={selected ?? undefined}
               onMoveAll={(from, target) => void changeMany(inColumn(from).map((t) => t.id), { column_id: target })}
               onSort={(columnId, by) => void sortColumn(columnId, by)} onCopyColumn={setCopying} onArchiveAll={setEmptying}
               onMove={moveTask} onMoveColumn={moveColumn}
