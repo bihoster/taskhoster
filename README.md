@@ -71,3 +71,7 @@ npm run dev
 ```
 
 No Linux e no macOS, troque `.venv/Scripts/python` por `.venv/bin/python`.
+
+## Licença
+
+[GNU Affero General Public License v3.0](LICENSE): se você hospedar uma versão modificada para outras pessoas, precisa publicar o código dessa versão.
