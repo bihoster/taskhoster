@@ -157,6 +157,7 @@ export default function TaskPanel({ sprints,  canEdit, canComment, canAttach, ca
                   }} />
               </div>
               <TaskProps sprints={sprints} task={task} columns={columns} lanes={lanes} members={members} onChange={onChange} canEdit={canEdit} labels={labels} labeling={labeling} onLabeling={setLabeling} onChecklist={() => setChecking((n) => n + 1)}
+              onAttach={() => document.querySelector<HTMLInputElement>('.task-window input[type="file"]')?.click()}
                 createdBy={history.find((h) => h.what.startsWith('criou a tarefa'))?.who} />
             </fieldset>
             <Labels task={task} labels={labels} projectId={projectId} canManage={canManage} act={act} picking={labeling} onPicking={setLabeling} />

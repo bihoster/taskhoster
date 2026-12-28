@@ -50,6 +50,22 @@ A página de quadros virou a tela de Início, a pedido, no mesmo dia.
 | Primeira tela depois de entrar, com as tarefas da pessoa em todas as áreas, em quadro (por prazo) ou lista | Arrastar para "Hoje", "Próximos 7 dias" ou "Sem prazo" muda o prazo |
 | Os quadros de cada área em blocos, logo abaixo, com "Criar novo quadro" | Clicar em um bloco abre o quadro |
 
+## Etapa 6: estrutura das telas
+
+| Item | Pronto quando |
+|---|---|
+| Busca no meio do topo e botão "Criar" (cartão ou quadro) | Cria de qualquer tela |
+| Cabeçalho do quadro com participantes, automação, filtro, estrela, "Compartilhar" e menu lateral | O botão "+ Novo" deixa de existir; Automações e Sprints ficam no menu |
+| "Mudar de quadros" no rodapé e tela do quadro sem barra lateral | A barra volta pelo botão do topo |
+| Barra lateral com Quadros, Início e cada área com Quadros, Membros e Configurações | |
+
+## Etapa 7: cartão
+
+| Item | Pronto quando |
+|---|---|
+| Face com data curta, sem número e sem prioridade média | O número aparece ao passar o mouse e dentro do cartão |
+| "Adicionar" abre a lista do que dá para pôr no cartão | |
+
 ## Fora deste plano
 
-Capa de cartão (retirada a pedido em 2026-12-23), modelos de cartão, fixar e seguir lista, copiar lista, Power-Ups, caixa de entrada, planejador e compartilhar. Automações e Sprints continuam no menu "+ Novo", como pedido em 2026-12-28.
+Capa de cartão (retirada a pedido em 2026-12-23), modelos de cartão, fixar e seguir lista, copiar lista, Power-Ups, caixa de entrada, planejador e compartilhar. Caixa de entrada e planejador não existem no sistema. As estrelas ficam guardadas só no navegador.

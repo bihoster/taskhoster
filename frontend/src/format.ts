@@ -3,6 +3,14 @@ import { timezone } from './branding.ts'
 // A data do prazo vem como AAAA-MM-DD; converter com Date mudaria o dia por causa do fuso
 export const day = (iso: string) => iso.split('-').reverse().join('/')
 
+const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
+
+// Data curta do cartao, como "31 de ago."; o ano so aparece quando nao e o atual
+export function shortDay(iso: string) {
+  const [year, month, date] = iso.split('-').map(Number)
+  return `${date} de ${MONTHS[month - 1]}.${year === new Date().getFullYear() ? '' : ` de ${year}`}`
+}
+
 // Hoje no fuso do app, em AAAA-MM-DD, somando `days`
 export const isoToday = (days = 0) =>
   new Date(Date.now() + days * 86400000).toLocaleDateString('en-CA', { timeZone: timezone() })

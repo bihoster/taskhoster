@@ -1,6 +1,6 @@
 import type { DragEvent } from 'react'
 import type { Label, Task, User } from '../api.ts'
-import { day, initials, isoToday } from '../format.ts'
+import { day, initials, isoToday, shortDay } from '../format.ts'
 import Icon from './Icon.tsx'
 
 export const PRIORITY = { Alta: ['keyboard_double_arrow_up', 'high'], Média: ['drag_handle', 'medium'], Baixa: ['keyboard_arrow_down', 'low'] }
@@ -41,7 +41,7 @@ export default function Card({ task, owner, done, labels, subtasks, blocked, par
   // Sem permissao de mover nao ha botao de concluir, entao o selo verde vem no proprio titulo
   const sealed = done && !draggable
   return (
-    <button type="button" className={done ? 'card done' : 'card'} data-task={task.id} aria-pressed={marked} draggable={draggable} onClick={onOpen}
+    <button type="button" className={done ? 'card done' : 'card'} data-task={task.id} title={`TH-${task.id}`} aria-pressed={marked} draggable={draggable} onClick={onOpen}
       onDragStart={onDragStart} onDragEnd={onDragEnd} onDragOver={onDragOver}>
       {parent && (
         <span className="card-parent" title={`Subtarefa de TH-${task.parent_id} ${parent}`}><Icon name="subdirectory_arrow_right" size={14} /><span>{parent}</span></span>
@@ -56,7 +56,7 @@ export default function Card({ task, owner, done, labels, subtasks, blocked, par
         {blocked && <span className="card-due late" title="Esperando outra tarefa"><Icon name="block" size={14} />Bloqueada</span>}
         {due && (
           <span className={`card-due ${due[0]}`} title={`${due[1]}: ${day(task.due!)}`}>
-            <Icon name="schedule" size={14} />{day(task.due!).slice(0, 5)}
+            <Icon name="schedule" size={14} />{shortDay(task.due!)}
           </span>
         )}
         {task.description && <span title="Tem descrição"><Icon name="notes" size={14} /></span>}
@@ -68,11 +68,11 @@ export default function Card({ task, owner, done, labels, subtasks, blocked, par
         {!!subtasks?.[1] && <span title="Subtarefas"><Icon name="account_tree" size={14} />{subtasks[0]}/{subtasks[1]}</span>}
         {!!task.comments && <span title="Comentários"><Icon name="chat_bubble" size={14} />{task.comments}</span>}
         {!!task.files && <span title="Anexos"><Icon name="attach_file" size={14} />{task.files}</span>}
-        <span className={`card-priority ${level}`} title={`Prioridade ${task.priority.toLowerCase()}`}><Icon name={icon} size={16} /></span>
+        {/* A prioridade media e o padrao e fica fora do cartao */}
+        {task.priority !== 'Média' && <span className={`card-priority ${level}`} title={`Prioridade ${task.priority.toLowerCase()}`}><Icon name={icon} size={16} /></span>}
         {!!task.points && <span className="card-points" title="Pontos">{task.points}</span>}
         {kind && <span className={`card-kind ${kind[1]}`} title={task.kind}><Icon name={kind[0]} size={16} /></span>}
         {task.recurrence && <span className="card-repeat" title="Repete: ao concluir, a próxima é criada"><Icon name="repeat" size={16} /></span>}
-        <small>TH-{task.id}</small>
         {owner && <span className="avatar" title={owner.name}>{initials(owner.name)}</span>}
       </span>
     </button>

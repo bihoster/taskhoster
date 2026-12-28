@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { useDropdownMenu } from '../hooks/useDropdownMenu.ts'
 import { POINTS, type Column, type Label, type Lane, type Sprint, type Task, type TaskChange, type User } from '../api.ts'
 import { day, fullDate } from '../format.ts'
 import AssigneePicker from './AssigneePicker.tsx'
@@ -21,6 +22,7 @@ type Props = {
   labeling: boolean
   onLabeling: (open: boolean) => void
   onChecklist: () => void
+  onAttach: () => void
   createdBy?: string
   sprints?: Sprint[]
 }
@@ -30,8 +32,10 @@ const KINDS = [['Tarefa', 'task_alt', 'task'], ['Bug', 'bug_report', 'bug'], ['H
 const PRIORITIES = [['Alta', 'keyboard_double_arrow_up', 'high'], ['Média', 'drag_handle', 'medium'], ['Baixa', 'keyboard_arrow_down', 'low']] as const
 
 /** Botoes de acao no topo e, abaixo, so o que esta preenchido. O resto entra pelo botao Adicionar. */
-export default function TaskProps({ task, columns, lanes, members, onChange, canEdit, labels, labeling, onLabeling, onChecklist, createdBy, sprints = [] }: Props) {
-  const [adding, setAdding] = useState(false)
+export default function TaskProps({ task, columns, lanes, members, onChange, canEdit, labels, labeling, onLabeling, onChecklist, onAttach, createdBy, sprints = [] }: Props) {
+  const add = useDropdownMenu()
+  // Campo escolhido no menu Adicionar, mostrado junto dos preenchidos ate ganhar um valor
+  const [extra, setExtra] = useState<string[]>([])
   const owner = members.find((m) => m.id === task.assignee_id)
   const done = !!task.done || (columns.length > 1 && columns[columns.length - 1].id === task.column_id)
   const [state, stateName] = task.due ? dueState(task.due, done) : ['', 'Prazo']
@@ -120,14 +124,35 @@ export default function TaskProps({ task, columns, lanes, members, onChange, can
   ]
   const rest = fields.filter(([, , filled, exists]) => exists && !filled)
   const action = (icon: string, name: string) => <><Icon name={icon} size={16} />{name}</>
+  const option = (icon: string, name: string, text: string, run: () => void) => (
+    <button key={name} type="button" className="task-add-option" onClick={() => { add.setOpen(false); run() }}>
+      <span><Icon name={icon} size={18} /></span><span><strong>{name}</strong><small>{text}</small></span>
+    </button>
+  )
 
   return (
     <>
       {canEdit && (
         <div className="task-actions">
-          {rest.length > 0 && (
-            <button type="button" className="task-action" aria-expanded={adding} onClick={() => setAdding((v) => !v)}>{action('add', 'Adicionar')}</button>
-          )}
+          <div ref={add.containerRef} className="task-add">
+            <button ref={add.triggerRef} type="button" className="task-action" aria-haspopup="true" aria-expanded={add.open}
+              onClick={() => add.setOpen((v) => !v)}>{action('add', 'Adicionar')}</button>
+            {add.open && (
+              <div className="chip-pop task-add-menu" role="group" aria-label="Adicionar ao cartão">
+                <header>
+                  <strong>Adicionar ao cartão</strong>
+                  <button type="button" className="add" aria-label="Fechar" title="Fechar" onClick={() => add.setOpen(false)}><Icon name="close" size={18} /></button>
+                </header>
+                {option('sell', 'Etiquetas', 'Organize e priorize', () => onLabeling(true))}
+                {option('schedule', 'Datas', 'Data de início e prazo', () => setExtra((now) => [...now, 'Início', 'Prazo']))}
+                {option('check_box', 'Checklist', 'Lista de passos', onChecklist)}
+                {option('person_add', 'Responsável', 'Atribuir a uma pessoa', () => setExtra((now) => [...now, 'Responsável']))}
+                {option('attach_file', 'Anexo', 'Arquivos da tarefa', onAttach)}
+                {rest.filter(([name]) => !['Etiquetas', 'Início', 'Prazo', 'Responsável'].includes(name))
+                  .map(([name]) => option('add', name, 'Mostrar este campo', () => setExtra((now) => [...now, name])))}
+              </div>
+            )}
+          </div>
           <button type="button" className="task-action" aria-expanded={labeling} onClick={() => onLabeling(!labeling)}>{action('sell', 'Etiquetas')}</button>
           <Chip label="Datas" value={task.due ? day(task.due) : 'Sem prazo'} text="Datas" tone="task-action" icon={<Icon name="schedule" size={16} />}>
             {(close) => <Calendar value={task.due} onPick={(date) => { close(); if (date !== task.due) onChange({ due: date }) }} />}
@@ -139,13 +164,8 @@ export default function TaskProps({ task, columns, lanes, members, onChange, can
           </Chip>
         </div>
       )}
-      {adding && rest.length > 0 && (
-        <div className="task-add" role="group" aria-label="Adicionar ao cartão">
-          {rest.map(([name, control]) => <div key={name} className="prop"><span>{name}</span>{control}</div>)}
-        </div>
-      )}
       <div className="task-facts" role="group" aria-label="Detalhes">
-        {fields.filter(([, , filled, exists]) => filled && exists).map(([name, control]) => (
+        {fields.filter(([name, , filled, exists]) => exists && (filled || extra.includes(name))).map(([name, control]) => (
           <div key={name} className="fact"><span>{name}</span>{control}</div>
         ))}
       </div>
