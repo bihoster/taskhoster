@@ -787,6 +787,10 @@ fieldset.plain:disabled textarea.title:hover { border-color: transparent; }
 .fact { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; max-width: 100%; }
 .fact > span { font-size: 12px; font-weight: 700; color: var(--color-text-muted); }
 .fact .chip { background: var(--color-surface-hover); }
+/* O prazo mantem a cor de atrasado, proximo ou concluido */
+.fact .chip.late { background: var(--color-danger); }
+.fact .chip.soon { background: var(--color-warning); }
+.fact .chip.done { background: var(--color-done); }
 .fact .chip.labels { height: auto; min-height: 30px; flex-wrap: wrap; padding-block: 4px; }
 .task-facts + .created { margin-left: 32px; }
 .description-empty { width: 100%; min-height: 62px; padding: 10px 12px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: transparent; color: var(--color-text-muted); font: inherit; font-size: 13px; text-align: left; vertical-align: top; cursor: pointer; }
