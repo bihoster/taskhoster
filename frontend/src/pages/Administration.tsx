@@ -240,7 +240,8 @@ export default function Administration({ isAdmin, portal }: { isAdmin: boolean; 
             onClick={() => setTab(key)}><Icon name={icon} size={18} />{label}</button>
         ))}
       </div>
-      <div className="settings-section">
+      {/* A aba de e-mail ja traz os proprios quadros */}
+      <div className={tab === 'email' ? undefined : 'settings-section'}>
         {tab === 'general' ? (
           <>
             <h2 className="settings-section-title">Configuração do aplicativo</h2>

@@ -21,7 +21,9 @@ export const moment = (iso: string) =>
 
 export const fullDate = (iso: string) => new Date(iso).toLocaleDateString('pt-BR', { timeZone: timezone() })
 
-export const initials = (name: string) => name.split(' ').map((p) => p[0]).slice(0, 2).join('')
+// Ligacoes do nome (da, de, do) nao viram inicial
+export const initials = (name: string) =>
+  name.split(' ').filter((p) => p && !['da', 'das', 'de', 'do', 'dos', 'e'].includes(p.toLowerCase())).map((p) => p[0].toUpperCase()).slice(0, 2).join('')
 
 // Para buscar sem diferenciar acento nem maiuscula
 export const plain = (text: string) => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()

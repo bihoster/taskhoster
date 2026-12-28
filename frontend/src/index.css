@@ -70,6 +70,10 @@ table.table td { vertical-align: middle; }
 .search-close { flex: none; padding: 4px; border: 0; background: none; color: var(--color-text-muted); cursor: pointer; }
 @media (max-width: 767px) {
   .search-bar, .topbar-brand-name { display: none; }
+  /* Com o sino sao seis botoes no topo: aperta para a foto nao sair da tela */
+  header.topbar { padding-left: 8px; padding-right: 8px; }
+  header.topbar > .flex-row { gap: 2px; }
+  header.topbar .btn-ghost { padding-left: 8px; padding-right: 8px; }
   .search-toggle { display: inline-flex; }
   .search-bar.expanded { display: flex; align-items: center; gap: 6px; position: fixed; top: 10px; left: 8px; right: 8px; width: auto; z-index: 45; padding: 4px; border-radius: var(--radius-md); background: var(--color-surface); box-shadow: var(--shadow-lg); }
   .search-bar.expanded .search-close { display: inline-flex; }
