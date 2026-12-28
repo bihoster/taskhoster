@@ -1,9 +1,11 @@
+import { Fragment } from 'react'
 import { useDropdownMenu } from '../hooks/useDropdownMenu.ts'
 import Icon from './Icon.tsx'
 
-export type NewOption = { key: string; label: string; icon: string; onSelect: () => void }
+// `divider` abre um segundo grupo, separado por uma linha
+export type NewOption = { key: string; label: string; icon: string; onSelect: () => void; divider?: boolean }
 
-/** Botao "+ Novo" com a lista do que a pessoa pode criar. */
+/** Botao "+ Novo" com o que a pessoa pode criar ou configurar no quadro. */
 export default function NewMenu({ options }: { options: NewOption[] }) {
   const { open, setOpen, containerRef, triggerRef } = useDropdownMenu()
   if (!options.length) return null
@@ -16,9 +18,12 @@ export default function NewMenu({ options }: { options: NewOption[] }) {
       {open && (
         <div className="topbar-menu-dropdown">
           {options.map((o) => (
-            <button key={o.key} className="topbar-menu-item" onClick={() => { setOpen(false); o.onSelect() }}>
-              <Icon name={o.icon} size={18} />{o.label}
-            </button>
+            <Fragment key={o.key}>
+              {o.divider && <div className="topbar-menu-divider" />}
+              <button className="topbar-menu-item" onClick={() => { setOpen(false); o.onSelect() }}>
+                <Icon name={o.icon} size={18} />{o.label}
+              </button>
+            </Fragment>
           ))}
         </div>
       )}

@@ -346,16 +346,6 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
                 <Icon name="inventory_2" size={16} /><span className="wide-text">Arquivadas</span> ({archived.length})
               </button>
             )}
-            {board && allowed('projeto.criar') && (
-              <button type="button" className="board-project" title="Automações" onClick={() => setShowRules(true)}>
-                <Icon name="bolt" size={16} /><span className="wide-text">Automações</span>{rules.length > 0 && ` (${rules.length})`}
-              </button>
-            )}
-            {board && allowed('projeto.criar') && (
-              <button type="button" className="board-project" title="Sprints" onClick={() => setShowSprints(true)}>
-                <Icon name="sprint" size={16} /><span className="wide-text">Sprints</span>
-              </button>
-            )}
             {board && <Filters filter={filter} onChange={setFilter} userId={userId} members={members} labels={board.labels ?? []} />}
             <NewMenu options={[
               ...(board?.columns.length && allowed('tarefa.criar')
@@ -366,6 +356,10 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
                 ? [{ key: 'column', label: 'Coluna', icon: 'view_column', onSelect: () => setNaming('column') }] : []),
               ...(project && allowed('projeto.criar')
                 ? [{ key: 'lane', label: 'Raia', icon: 'table_rows', onSelect: () => setNaming('lane') }] : []),
+              ...(board && allowed('projeto.criar') ? [
+                { key: 'rules', label: rules.length ? `Automações (${rules.length})` : 'Automações', icon: 'bolt', divider: true, onSelect: () => setShowRules(true) },
+                { key: 'sprints', label: 'Sprints', icon: 'sprint', onSelect: () => setShowSprints(true) },
+              ] : []),
             ]} />
           </div>
           {project && <ViewTabs view={view} onChange={chooseView} />}
