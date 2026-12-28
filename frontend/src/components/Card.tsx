@@ -37,45 +37,41 @@ export default function Card({ task, owner, done, labels, subtasks, blocked, par
   const due = task.due ? dueState(task.due, done) : null
   const tags = labels.filter((l) => task.label_ids?.includes(l.id))
   const kind = task.kind && task.kind !== 'Tarefa' ? KIND[task.kind] : null
-  const chips = tags.map((l) => <span key={l.id} className="label" title={l.name} style={{ background: l.color }}>{l.name}</span>)
+  // Sem permissao de mover nao ha botao de concluir, entao o selo verde vem no proprio titulo
+  const sealed = done && !draggable
   return (
-    <button type="button" className="card" data-task={task.id} draggable={draggable} onClick={onOpen}
+    <button type="button" className={done ? 'card done' : 'card'} data-task={task.id} draggable={draggable} onClick={onOpen}
       onDragStart={onDragStart} onDragEnd={onDragEnd} onDragOver={onDragOver}>
-      {/* Na subtarefa a faixa sobe e leva o nome da principal, sem mudar a altura do cartao */}
       {parent && (
+        <span className="card-parent" title={`Subtarefa de TH-${task.parent_id} ${parent}`}><Icon name="subdirectory_arrow_right" size={14} /><span>{parent}</span></span>
+      )}
+      {tags.length > 0 && (
         <span className="card-labels">
-          <span className="card-parent" title={`Subtarefa de TH-${task.parent_id} ${parent}`}><Icon name="subdirectory_arrow_right" size={14} /><span>{parent}</span></span>
-          {chips}
+          {tags.map((l) => <span key={l.id} className="card-bar" title={l.name} style={{ background: l.color }}><span className="visually-hidden">{l.name}</span></span>)}
         </span>
       )}
-      <strong title={task.title}>{task.title}</strong>
-      {!parent && <span className="card-labels">{chips}</span>}
+      <strong>{sealed && <Icon name="check_circle" size={16} />}{task.title}</strong>
       <span className="card-badges">
         {blocked && <span className="card-due late" title="Esperando outra tarefa"><Icon name="block" size={14} />Bloqueada</span>}
-        {!!subtasks?.[1] && <span title="Subtarefas"><Icon name="account_tree" size={14} />{subtasks[0]}/{subtasks[1]}</span>}
         {due && (
           <span className={`card-due ${due[0]}`} title={`${due[1]}: ${day(task.due!)}`}>
-            <Icon name={due[0] === 'done' ? 'check_circle' : 'schedule'} size={14} />{day(task.due!).slice(0, 5)}
-          </span>
-        )}
-        {task.done && !due && <span className="card-due done" title="Concluída"><Icon name="check_circle" size={14} />Concluída</span>}
-        {!!task.check_total && (
-          <span className={task.check_done === task.check_total ? 'card-due done' : undefined} title="Checklist">
-            <Icon name="checklist" size={14} />{task.check_done}/{task.check_total}
+            <Icon name="schedule" size={14} />{day(task.due!).slice(0, 5)}
           </span>
         )}
         {task.description && <span title="Tem descrição"><Icon name="notes" size={14} /></span>}
+        {!!task.check_total && (
+          <span className={task.check_done === task.check_total ? 'card-due done' : undefined} title="Checklist">
+            <Icon name="check_box" size={14} />{task.check_done}/{task.check_total}
+          </span>
+        )}
+        {!!subtasks?.[1] && <span title="Subtarefas"><Icon name="account_tree" size={14} />{subtasks[0]}/{subtasks[1]}</span>}
         {!!task.comments && <span title="Comentários"><Icon name="chat_bubble" size={14} />{task.comments}</span>}
         {!!task.files && <span title="Anexos"><Icon name="attach_file" size={14} />{task.files}</span>}
-      </span>
-      <span className="card-foot">
-        <span className={`card-priority ${level}`} title={`Prioridade ${task.priority.toLowerCase()}`}>
-          <Icon name={icon} size={18} />
-        </span>
+        <span className={`card-priority ${level}`} title={`Prioridade ${task.priority.toLowerCase()}`}><Icon name={icon} size={16} /></span>
         {!!task.points && <span className="card-points" title="Pontos">{task.points}</span>}
         {kind && <span className={`card-kind ${kind[1]}`} title={task.kind}><Icon name={kind[0]} size={16} /></span>}
-        <small>TH-{task.id}</small>
         {task.recurrence && <span className="card-repeat" title="Repete: ao concluir, a próxima é criada"><Icon name="repeat" size={16} /></span>}
+        <small>TH-{task.id}</small>
         {owner && <span className="avatar" title={owner.name}>{initials(owner.name)}</span>}
       </span>
     </button>

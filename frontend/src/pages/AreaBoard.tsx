@@ -294,6 +294,12 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
     setOpenId(created.id)
   }
 
+  // Criacao pelo rodape da lista: o cartao nasce com o titulo e a janela nao abre
+  const quickAdd = (columnId: number, laneId: number | null, title: string) => save(async () => {
+    const created = await api<Task>(`${base}/projects/${project!.id}/tasks`, 'POST', { title, column_id: columnId, lane_id: laneId })
+    if (onlySprint && sprint && allowed('tarefa.editar')) await api(`${base}/tasks/${created.id}`, 'PATCH', { sprint_id: sprint.id })
+  })
+
   function closeTask(id: number) {
     setOpenId(null)
     if (untouched.current === id) void change(id, { archived: true }).then((ok) => ok && toast('Cartão vazio arquivado.'))
@@ -362,7 +368,6 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
               ] : []),
             ]} />
           </div>
-          {project && <ViewTabs view={view} onChange={chooseView} />}
         </div>
         <div className="board-canvas">
           {error && <p className="auth-error" role="alert">{error}</p>}
@@ -386,9 +391,11 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
           {board && view === 'board' && (
             <Board canManage={allowed('projeto.criar')} onRename={setRenaming} onDelete={setRemoving} canAdd={allowed('tarefa.criar')} canMove={allowed('tarefa.editar')} columns={board.columns} lanes={board.lanes} tasks={visible} all={board.tasks} labels={board.labels ?? []} onDone={setDone} onChange={(id, patch) => void change(id, patch)} members={members} onOpen={setOpenId}
               onMove={moveTask} onMoveColumn={moveColumn}
-              onAdd={startTask} />
+              onAdd={startTask} onQuickAdd={quickAdd}
+              onAddList={allowed('projeto.criar') ? (name) => save(() => api(`${base}/projects/${project!.id}/columns`, 'POST', { name })) : undefined} />
           )}
         </div>
+        {project && <div className="view-dock"><ViewTabs view={view} onChange={chooseView} /></div>}
       </div>
       {showRules && board && (
         <Automations columns={board.columns} members={members} rules={rules} onClose={() => setShowRules(false)}

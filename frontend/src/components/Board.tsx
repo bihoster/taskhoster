@@ -1,6 +1,7 @@
 import { useState, type DragEvent } from 'react'
 import type { Column, Label, Lane, Task, TaskChange, User } from '../api.ts'
 import Card from './Card.tsx'
+import Composer from './Composer.tsx'
 import Icon from './Icon.tsx'
 import ItemMenu from './ItemMenu.tsx'
 import QuickEdit from './QuickEdit.tsx'
@@ -26,13 +27,15 @@ type Props = {
   onMove: (id: number, columnId: number, laneId: number | null, beforeId: number | null) => void
   onMoveColumn: (id: number, index: number) => void
   onAdd: (columnId: number, laneId: number | null) => void
+  onQuickAdd: (columnId: number, laneId: number | null, title: string) => Promise<boolean>
+  onAddList?: (name: string) => Promise<boolean>
 }
 
 // Tipos proprios no arrasto: arquivo ou texto vindo de fora nao move nada
 const CARD = 'application/x-th-card'
 const COLUMN = 'application/x-th-column'
 
-export default function Board({ canManage, onRename, onDelete, canAdd, canMove, columns, lanes, tasks, labels, onDone, onChange, all, members, onOpen, onMove, onMoveColumn, onAdd }: Props) {
+export default function Board({ canManage, onRename, onDelete, canAdd, canMove, columns, lanes, tasks, labels, onDone, onChange, all, members, onOpen, onMove, onMoveColumn, onAdd, onQuickAdd, onAddList }: Props) {
   const [dragging, setDragging] = useState<number | null>(null)
   // Onde o cartao vai cair: a celula e o cartao que fica logo depois
   const [drop, setDrop] = useState<{ cell: string; before: number | null } | null>(null)
@@ -95,6 +98,12 @@ export default function Board({ canManage, onRename, onDelete, canAdd, canMove, 
     </header>
   )
 
+  const addList = onAddList && (
+    <div className="column-new">
+      <Composer label="Adicionar outra lista" placeholder="Nome da lista" submit="Adicionar lista" maxLength={60} onAdd={onAddList} />
+    </div>
+  )
+
   // Uma linha de colunas; com raias ha uma linha para cada uma, e os nomes ficam so no topo
   const row = (laneId: number | null, inLane: Task[], laneName?: string) => (
     <div className="board">
@@ -115,14 +124,13 @@ export default function Board({ canManage, onRename, onDelete, canAdd, canMove, 
             onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDrop(null) }}
             onDrop={(e) => release(e, column, laneId, inColumn)}
           >
-            {laneName === undefined ? header(column, position, inColumn.length, laneId) : canAdd && (
-              <div className="cell-menu"><ItemMenu name={`${column.name} na raia ${laneName}`} onAdd={() => onAdd(column.id, laneId)} /></div>
-            )}
+            {laneName === undefined && header(column, position, inColumn.length, laneId)}
             <div className="column-cards">
               {inColumn.map((t, index) => (
                 <div key={t.id} className="card-slot">
                   {marker?.before === t.id && <div className="drop-line" />}
-                  <div className={dragging === t.id ? 'card-wrap card-dragging' : 'card-wrap'}>
+                  <div className={dragging === t.id ? 'card-wrap card-dragging' : 'card-wrap'}
+                    style={{ '--check-top': `${8 + (t.parent_id ? 20 : 0) + (labels.some((l) => t.label_ids?.includes(l.id)) ? 14 : 0)}px` } as object}>
                     <Card task={t} owner={members.find((m) => m.id === t.assignee_id)} done={done || !!t.done} labels={labels} draggable={canMove}
                       onOpen={() => onOpen(t.id)} subtasks={subtasks(t.id)} blocked={blocked(t)}
                       parent={t.parent_id ? all.find((p) => p.id === t.parent_id)?.title : undefined}
@@ -142,9 +150,14 @@ export default function Board({ canManage, onRename, onDelete, canAdd, canMove, 
               ))}
               {marker && marker.before === null && <div className="drop-line" />}
             </div>
+            {canAdd && (
+              <Composer label="Adicionar um cartão" placeholder={`Título do cartão em ${column.name}${laneName ? `, raia ${laneName}` : ''}`}
+                submit="Adicionar cartão" maxLength={200} onAdd={(title) => onQuickAdd(column.id, laneId, title)} />
+            )}
           </section>
         )
       })}
+      {laneName === undefined && addList}
     </div>
   )
 
@@ -160,6 +173,7 @@ export default function Board({ canManage, onRename, onDelete, canAdd, canMove, 
             {header(column, position, tasks.filter((t) => t.column_id === column.id).length, null)}
           </section>
         ))}
+        {addList}
       </div>
       {groups.map((lane) => {
         const inLane = tasks.filter((t) => t.lane_id === lane.id)

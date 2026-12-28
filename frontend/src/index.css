@@ -168,10 +168,6 @@ img.area-initial { object-fit: cover; }
 .card-kind { display: inline-flex; }
 .card-kind.bug { color: var(--color-danger); }
 .card-kind.story { color: var(--color-done); }
-.card-check { position: absolute; right: 8px; bottom: 9px; display: none; place-items: center; padding: 2px; border: 0; border-radius: 50%; background: var(--color-surface); color: var(--color-text-muted); cursor: pointer; }
-.card-check.on { display: grid; color: var(--color-done); }
-.card-wrap:hover .card-check, .card-check:focus-visible { display: grid; }
-.card-wrap .card-foot .avatar { margin-right: 26px; }
 .archived-link { margin-bottom: 8px; }
 .archived-list { list-style: none; margin: 0; padding: 0; }
 .archived-list li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--color-border); }
@@ -279,14 +275,6 @@ img.area-initial { object-fit: cover; }
 .prop .chip.labels { height: auto; min-height: 30px; flex-wrap: wrap; padding-block: 4px; }
 .created { margin: 6px 2px 0; font-size: 12px; color: var(--color-text-muted); }
 @media (max-width: 860px) { .details { grid-template-columns: 1fr; } }
-/* Cartao do quadro com altura fixa: o que nao cabe e cortado, e nao estica */
-.board .card { height: 134px; flex: none; gap: 6px; overflow: hidden; }
-.card-labels, .board .card .card-badges, .board .card .card-foot { display: flex; flex: none; flex-wrap: nowrap; align-items: center; min-width: 0; overflow: hidden; white-space: nowrap; }
-.card-labels { gap: 4px; height: 17px; }
-.card-labels .label { display: block; flex: 0 1 auto; min-width: 24px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 15px; }
-.board .card strong { display: -webkit-box; flex: none; height: 38px; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.board .card .card-badges { height: 20px; }
-.board .card .card-foot { height: 22px; margin-top: auto; }
 /* Sem isto o texto em uma linha so alarga a coluna */
 .column { flex-basis: 272px; width: 272px; min-width: 0; }
 .column .card-slot, .column .card-wrap, .column .card { min-width: 0; }
@@ -400,7 +388,6 @@ button.time-name:hover { background: var(--color-surface-hover); }
 .parent-link { font-size: inherit; margin-right: 4px; }
 .quick-button { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: var(--radius-sm); background: var(--color-surface-hover); color: inherit; cursor: pointer; opacity: 0; }
 .card-wrap:hover .quick-button, .quick-button:focus-visible, .quick-button[aria-expanded="true"] { opacity: 1; }
-.board .card strong { padding-right: 24px; }
 .filter-panel.quick-panel { position: fixed; right: auto; width: 240px; color: var(--color-text); }
 @media (hover: none) { .quick-button { opacity: 1; } }
 .rich p { margin: 0 0 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -434,14 +421,8 @@ button.time-name:hover { background: var(--color-surface-hover); }
 .view-tabs button:hover, .view-tabs button[aria-pressed="true"] { color: #fff; }
 .view-line { position: absolute; bottom: 0; height: 3px; border-radius: 3px 3px 0 0; background: #fff; transition: left .2s ease, width .2s ease; }
 @media (prefers-reduced-motion: reduce) { .view-line { transition: none; } }
-.card-parent { display: flex; flex: 1; align-items: center; gap: 3px; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--color-text-muted); font-size: 11px; font-weight: 600; }
-.card-parent .material-symbols-outlined { flex: none; }
-.card-labels:has(.card-parent) { padding-right: 28px; }
-.card-labels:has(.card-parent) .label { flex: 0 0 auto; max-width: 80px; }
-.board .card:has(.card-parent) strong { padding-right: 0; }
 .board-canvas .lanes .lane .column:not(:has(.card)) { background: rgb(255 255 255 / 10%); box-shadow: none; }
 .board-canvas .lanes { padding-bottom: 16px; }
-.card-parent > span:last-child { overflow: hidden; text-overflow: ellipsis; }
 .month-task.late { background: var(--color-danger); color: #fff; }
 .month-more { align-self: flex-start; padding: 0 4px; border: 0; background: transparent; color: var(--color-text-muted); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
 .month-more:hover { text-decoration: underline; }
@@ -451,7 +432,6 @@ button.time-name:hover { background: var(--color-surface-hover); }
 .time-name.child { padding-left: 28px; }
 .search-bar-item .badge { flex: none; white-space: nowrap; }
 .board-canvas .lanes .column-cards { max-height: none; }
-.board .card .card-badges { gap: 6px; }
 .month-head { flex-wrap: wrap; }
 /* Celular */
 @media (max-width: 700px) {
@@ -777,3 +757,38 @@ fieldset.plain:disabled textarea.title:hover { border-color: transparent; }
   0%, 60% { outline: 3px solid var(--color-secondary); outline-offset: -1px; }
   100% { outline: 3px solid transparent; outline-offset: -1px; }
 }
+/* Quadro no estilo do Trello: cartao com a altura do conteudo */
+.board .card { gap: 6px; padding: 8px 10px; }
+.card-labels { display: flex; flex-wrap: wrap; gap: 4px; }
+.card-bar { width: 40px; height: 8px; border-radius: 3px; }
+.card-parent { display: flex; align-items: center; gap: 3px; min-width: 0; height: 14px; color: var(--color-text-muted); font-size: 11px; font-weight: 600; }
+.card-parent .material-symbols-outlined { flex: none; }
+.card-parent > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board .card strong { display: block; padding-right: 22px; transition: padding-left .15s; }
+.board .card strong .material-symbols-outlined { margin-right: 4px; color: var(--color-done); vertical-align: -3px; }
+.board .card.done strong { color: var(--color-text-muted); }
+.board .card-badges { row-gap: 4px; }
+.board .card-badges .avatar { flex: none; justify-content: center; margin-left: auto; }
+.card-check { position: absolute; left: 8px; top: var(--check-top, 8px); display: grid; place-items: center; width: 18px; height: 18px; padding: 0; border: 0; background: transparent; color: var(--color-text-muted); opacity: 0; pointer-events: none; cursor: pointer; }
+.card-check.on { color: var(--color-done); opacity: 1; pointer-events: auto; }
+.card-wrap:hover .card-check, .card-check:focus-visible { opacity: 1; pointer-events: auto; }
+.card-wrap:hover .card strong, .card-wrap:has(.card-check.on) .card strong { padding-left: 24px; }
+@media (hover: none) { .card-check { opacity: 1; pointer-events: auto; } .board .card-wrap:has(.card-check) .card strong { padding-left: 24px; } }
+/* Lista: um bloco so, com o topo parado, os cartoes rolando e o "adicionar" no rodape */
+.board-canvas:has(> .board) { display: flex; flex-direction: column; }
+.board-canvas > .board { flex: 1; min-height: 0; padding-bottom: 0; }
+.board-canvas > .board > .column { max-height: 100%; }
+.board-canvas > .board > .column > .column-cards { flex: 0 1 auto; min-height: 8px; max-height: none; }
+.composer-open { display: flex; flex: none; align-items: center; gap: 6px; width: 100%; padding: 7px 8px; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--color-text-muted); font: inherit; font-size: 13px; font-weight: 600; text-align: left; cursor: pointer; }
+.composer-open:hover { background: var(--color-surface-hover); color: var(--color-text); }
+.composer { display: flex; flex: none; flex-direction: column; gap: 6px; }
+.composer textarea.input { width: 100%; margin: 0; resize: none; font-size: 14px; }
+.composer-actions { display: flex; align-items: center; gap: 6px; }
+.column-new { flex: 0 0 272px; }
+.column-new > .composer-open { padding: 10px 12px; border-radius: 12px; background: rgb(255 255 255 / 18%); color: #fff; }
+.column-new > .composer-open:hover { background: rgb(255 255 255 / 30%); color: #fff; }
+.column-new > .composer { padding: 8px; border-radius: 12px; background: var(--color-bg); }
+/* Troca de visao numa barra embaixo */
+.board-bar { padding-bottom: 10px; }
+.view-dock { display: flex; flex: none; justify-content: center; padding: 6px 8px 10px; }
+.view-dock .view-tabs { flex-basis: auto; max-width: 100%; padding: 0 6px; border-radius: var(--radius-lg); background: rgb(0 0 0 / 42%); box-shadow: var(--shadow-lg); }
