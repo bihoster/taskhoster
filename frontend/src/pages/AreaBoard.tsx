@@ -17,6 +17,7 @@ import ProjectPicker from '../components/ProjectPicker.tsx'
 import ViewTabs from '../components/ViewTabs.tsx'
 import TaskPanel from '../components/TaskPanel.tsx'
 import { useToast } from '../toast.ts'
+import { isEditing, useAutoRefresh } from '../hooks/useAutoRefresh.ts'
 
 type Data = { columns: Column[]; lanes: Lane[]; labels?: Label[]; tasks: Task[] }
 
@@ -109,8 +110,28 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
     loadChecklist(openId)
   }, [openId])
 
+  // Gravacoes em andamento, e quantas ja comecaram ou terminaram: resposta pedida antes de uma delas e velha
+  const saving = useRef(0)
+  const version = useRef(0)
+
+  // Traz o que outras pessoas mudaram. Falha aqui fica quieta: a proxima tentativa vem em segundos
+  async function refresh() {
+    if (!project || saving.current) return
+    const id = project.id
+    const asked = version.current
+    const found = await api<Data>(`${base}/projects/${id}/board`).catch(() => null)
+    if (!found || asked !== version.current || saving.current || isEditing()) return
+    const next = { ...found, projectId: id }
+    if (data?.projectId !== id || JSON.stringify(data) === JSON.stringify(next)) return
+    setData(next)
+    if (openId !== null) void Promise.all([loadHistory(openId), loadFiles(openId), loadComments(openId), loadChecklist(openId)])
+  }
+  useAutoRefresh(() => void refresh())
+
   async function save(action: () => Promise<unknown>) {
     untouched.current = undefined
+    saving.current += 1
+    version.current += 1
     setError('')
     let ok = true
     try {
@@ -119,6 +140,8 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
       ok = false
       fail(e as Error)
     }
+    saving.current -= 1
+    version.current += 1
     if (project) await loadBoard(project.id)
     if (openId !== null) await Promise.all([loadHistory(openId), loadFiles(openId), loadComments(openId), loadChecklist(openId)])
     return ok
