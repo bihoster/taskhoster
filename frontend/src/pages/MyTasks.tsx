@@ -4,6 +4,7 @@ import { dueState } from '../components/Card.tsx'
 import Icon from '../components/Icon.tsx'
 import PageTitle from '../components/PageTitle.tsx'
 import { day } from '../format.ts'
+import { keep, useAutoRefresh } from '../hooks/useAutoRefresh.ts'
 
 // Data de hoje no relogio da pessoa, no mesmo formato do prazo
 const local = (days: number) => {
@@ -37,7 +38,9 @@ export default function MyTasks({ onOpen }: { onOpen: (task: MyTask) => void }) 
   const [error, setError] = useState('')
   // Clicar num cartao de resumo mostra so aquele grupo; clicar de novo mostra tudo
   const [only, setOnly] = useState('')
-  useEffect(() => { api<MyTask[]>('/my-tasks').then(setTasks).catch((e: Error) => setError(e.message)) }, [])
+  const load = () => api<MyTask[]>('/my-tasks').then((found) => { setTasks(keep<MyTask[] | undefined>(found)); setError('') })
+  useEffect(() => { load().catch((e: Error) => setError(e.message)) }, [])
+  useAutoRefresh(() => void load().catch(() => undefined))
 
   const groups = group(tasks ?? [])
 

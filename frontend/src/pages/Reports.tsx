@@ -9,6 +9,7 @@ import SprintReport from '../components/SprintReport.tsx'
 import SavedFilters from '../components/SavedFilters.tsx'
 import UserAvatar from '../components/UserAvatar.tsx'
 import { day } from '../format.ts'
+import { keep, useAutoRefresh } from '../hooks/useAutoRefresh.ts'
 import { PERIOD_OPTIONS, periodRange, type AuditPeriod } from '../utils/auditPeriod.ts'
 
 type Focus = '' | 'delivered' | 'done_late' | 'open' | 'late' | 'soon' | 'later' | 'no_due' | 'created'
@@ -96,6 +97,9 @@ export default function Reports({ onOpen }: { onOpen: (task: ReportTask) => void
   const [series, setSeries] = useState<'delivered' | 'created'>('delivered')
   const [shown, setShown] = useState(PAGE)
   const list = useRef<HTMLElement>(null)
+  // Conta as buscas automaticas; o relatorio e mais pesado que o quadro, entao sao mais espacadas
+  const [tick, setTick] = useState(0)
+  useAutoRefresh(() => setTick((n) => n + 1), 15000)
 
   const set = (change: Partial<Filters>) => {
     setFilters((now) => ({ ...now, ...change }))
@@ -108,10 +112,10 @@ export default function Reports({ onOpen }: { onOpen: (task: ReportTask) => void
     // A resposta de um filtro que ja mudou e descartada
     let current = true
     api<Report>(`/reports?${search(filters)}`)
-      .then((found) => { if (current) { setReport(found); setError('') } })
+      .then((found) => { if (current) { setReport(keep<Report | undefined>(found)); setError('') } })
       .catch((e: Error) => { if (current) setError(e.message) })
     return () => { current = false }
-  }, [filters])
+  }, [filters, tick])
 
   // Mostra na lista de baixo o que foi clicado em cima
   const drill = (next: Focus, at = '') => {
@@ -215,7 +219,7 @@ export default function Reports({ onOpen }: { onOpen: (task: ReportTask) => void
             </section>
           </div>
 
-          <SprintReport query={search(filters)} />
+          <SprintReport query={search(filters)} tick={tick} />
 
           <div className="report-panels">
             <section className="audit-panel">

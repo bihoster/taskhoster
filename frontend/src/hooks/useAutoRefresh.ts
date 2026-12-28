@@ -1,5 +1,8 @@
 import { useEffect, useRef } from 'react'
 
+/** Para o setState: se veio igual, fica o que ja estava e a tela nem redesenha. */
+export const keep = <T,>(next: T) => (old: T) => (JSON.stringify(old) === JSON.stringify(next) ? old : next)
+
 /** A pessoa esta no meio de um gesto ou preenchendo algo: melhor nao mexer na tela agora. */
 export function isEditing() {
   const focused = document.activeElement

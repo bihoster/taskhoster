@@ -17,7 +17,7 @@ import ProjectPicker from '../components/ProjectPicker.tsx'
 import ViewTabs from '../components/ViewTabs.tsx'
 import TaskPanel from '../components/TaskPanel.tsx'
 import { useToast } from '../toast.ts'
-import { isEditing, useAutoRefresh } from '../hooks/useAutoRefresh.ts'
+import { isEditing, keep, useAutoRefresh } from '../hooks/useAutoRefresh.ts'
 
 type Data = { columns: Column[]; lanes: Lane[]; labels?: Label[]; tasks: Task[] }
 
@@ -114,13 +114,22 @@ export default function AreaBoard({ area, target, access, userId }: { area: Work
   const saving = useRef(0)
   const version = useRef(0)
 
+  // Projeto na tela agora, para descartar a resposta de um que ja foi trocado
+  const shown = useRef(project?.id)
+  useEffect(() => { shown.current = project?.id }, [project?.id])
+
   // Traz o que outras pessoas mudaram. Falha aqui fica quieta: a proxima tentativa vem em segundos
   async function refresh() {
     if (!project || saving.current) return
     const id = project.id
     const asked = version.current
-    const found = await api<Data>(`${base}/projects/${id}/board`).catch(() => null)
-    if (!found || asked !== version.current || saving.current || isEditing()) return
+    const [found, planned] = await Promise.all([
+      api<Data>(`${base}/projects/${id}/board`).catch(() => null),
+      api<Sprint[]>(sprintsPath).catch(() => null),
+    ])
+    if (shown.current !== id || asked !== version.current || saving.current || isEditing()) return
+    if (planned) setSprints(keep(planned))
+    if (!found) return
     const next = { ...found, projectId: id }
     if (data?.projectId !== id || JSON.stringify(data) === JSON.stringify(next)) return
     const before = new Map(data.tasks.map((t) => [t.id, JSON.stringify(t)]))

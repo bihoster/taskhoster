@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, type SprintReportRow } from '../api.ts'
+import { keep } from '../hooks/useAutoRefresh.ts'
 import { day } from '../format.ts'
 
 const W = 560
@@ -43,17 +44,17 @@ function Burndown({ sprint }: { sprint: SprintReportRow }) {
   )
 }
 
-export default function SprintReport({ query }: { query: string }) {
+export default function SprintReport({ query, tick = 0 }: { query: string; tick?: number }) {
   const [rows, setRows] = useState<SprintReportRow[]>([])
   const [picked, setPicked] = useState<number>()
 
   useEffect(() => {
     let current = true
     api<SprintReportRow[]>(`/reports/sprints?${query}`)
-      .then((found) => { if (current) setRows(found) })
+      .then((found) => { if (current) setRows(keep(found)) })
       .catch(() => { if (current) setRows([]) })
     return () => { current = false }
-  }, [query])
+  }, [query, tick])
 
   // Quem nao usa sprint nao ve o bloco
   if (!rows.length) return null
