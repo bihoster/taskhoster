@@ -18,8 +18,8 @@ type Props = {
 
 export default function Sidebar({ page, access, areas, areaId, onArea, onNewArea, onAreaSettings, onPage }: Props) {
   const modules: { show: boolean; page: Page; icon: string; label: string }[] = [
+    { show: true, page: 'mine', icon: 'home', label: 'Início' },
     { show: true, page: 'board', icon: 'view_kanban', label: 'Quadro' },
-    { show: true, page: 'mine', icon: 'task_alt', label: 'Minhas tarefas' },
     { show: areas.length > 0, page: 'reports', icon: 'bar_chart', label: 'Relatórios' },
     { show: can(access, 'usuarios.gerenciar') || can(access, 'permissoes.editar'), page: 'people', icon: 'group', label: 'Gerenciar usuários' },
     { show: can(access, 'areas.criar') || canSomewhere(access, 'area.participantes') || canSomewhere(access, 'area.configurar'), page: 'areas', icon: 'folder_copy', label: 'Áreas de trabalho' },

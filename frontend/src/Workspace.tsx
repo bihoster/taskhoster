@@ -29,7 +29,7 @@ export default function Workspace({ user, onUser, onLogout }: Props) {
   // A area escolhida continua a mesma depois de recarregar
   const [chosenId, setChosenId] = useState<number | undefined>(() => Number(localStorage.getItem('th_area')) || undefined)
   const [access, setAccess] = useState<Access>(NO_ACCESS)
-  const [page, setPage] = useState<Page>('board')
+  const [page, setPage] = useState<Page>('mine')
   const [areaModal, setAreaModal] = useState<'new' | 'settings'>()
   const [dark, setDark] = useState(() => document.documentElement.dataset.theme === 'dark')
   // Em tela estreita o menu comeca fechado e abre por cima do conteudo
@@ -65,6 +65,12 @@ export default function Workspace({ user, onUser, onLogout }: Props) {
     setPage('board')
   }
 
+  function openBoard(areaId: number, projectId: number) {
+    setChosenId(areaId)
+    setTarget({ projectId, seq: (target?.seq ?? 0) + 1 })
+    setPage('board')
+  }
+
   function toggleTheme() {
     const theme = dark ? 'light' : 'dark'
     document.documentElement.setAttribute('data-theme', theme)
@@ -87,7 +93,7 @@ export default function Workspace({ user, onUser, onLogout }: Props) {
             onClick={() => setCollapsed(!collapsed)}>
             <span className="hamburger-icon"><span /><span /><span /></span>
           </button>
-          <button className="topbar-brand" onClick={() => go('board')}>
+          <button className="topbar-brand" onClick={() => go('mine')}>
             <img src={brand.logo_url ?? '/icon.svg'} alt="" className="topbar-logo" />
             <span className="topbar-brand-name">{brand.company_name}</span>
           </button>
@@ -114,7 +120,7 @@ export default function Workspace({ user, onUser, onLogout }: Props) {
               {page === 'account' ? (
                 <Account user={user} onUser={onUser} areas={areas} />
               ) : page === 'mine' ? (
-                <MyTasks onOpen={openTask} />
+                <MyTasks onOpen={openTask} areas={areas} access={access} onBoard={openBoard} />
               ) : page === 'reports' ? (
                 <Reports onOpen={openTask} />
               ) : page === 'people' ? (

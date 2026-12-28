@@ -839,3 +839,22 @@ fieldset.plain:disabled textarea.title:hover { border-color: transparent; }
 .dock-button { display: inline-flex; flex: none; align-items: center; gap: 6px; padding: 9px 12px; border: 0; border-radius: var(--radius-lg); background: rgb(0 0 0 / 42%); color: #fff; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
 .dock-button:hover, .dock-button[aria-pressed="true"] { background: rgb(0 0 0 / 62%); }
 @media (max-width: 700px) { .dock-button .wide-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
+/* Inicio: as tarefas da pessoa por prazo, e os quadros em blocos */
+.home-switch { display: inline-flex; gap: 2px; margin-bottom: 14px; padding: 3px; border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+.home-switch button { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--color-text-muted); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.home-switch button[aria-pressed="true"] { background: var(--color-surface-hover); color: var(--color-text); }
+.home-board { display: flex; align-items: flex-start; gap: 12px; padding-bottom: 8px; overflow-x: auto; }
+.home-column { display: flex; flex: 1 0 194px; min-width: 0; flex-direction: column; max-height: 62vh; padding: 8px; border: 1px solid var(--color-border); border-top: 3px solid var(--tone); border-radius: 12px; background: var(--color-surface-hover); }
+.home-column.over { outline: 2px dashed var(--color-accent); outline-offset: -2px; }
+.home-column.mine-group h2 { display: flex; justify-content: space-between; margin: 2px 4px 8px; }
+.home-column > div { display: flex; flex-direction: column; gap: 8px; min-height: 40px; overflow-y: auto; }
+.home-column .card { display: flex; flex: none; flex-direction: column; gap: 6px; width: 100%; padding: 8px 10px; text-align: left; }
+.home-column .card-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.home-where { overflow: hidden; color: var(--color-text-muted); font-size: 11px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.home-boards h2 { margin: 24px 0 10px; font-size: 15px; }
+.home-boards h3 { margin: 14px 0 8px; font-size: 12px; font-weight: 700; color: var(--color-text-muted); }
+.home-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+.home-tile { display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; min-height: 92px; padding: 10px 12px; border: 0; border-top: 40px solid var(--tile, var(--color-primary)); border-radius: var(--radius-md); background: var(--color-surface-hover); color: inherit; font: inherit; font-size: 14px; font-weight: 700; text-align: left; cursor: pointer; }
+.home-tile:hover { box-shadow: var(--shadow-md); }
+.home-tile small { font-size: 12px; font-weight: 400; color: var(--color-text-muted); }
+.home-tile.new { align-items: center; justify-content: center; border: 1px dashed var(--color-border); background: transparent; color: var(--color-text-muted); font-weight: 600; }

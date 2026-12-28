@@ -41,11 +41,14 @@ Incluída depois de um segundo lote de referências, no mesmo dia.
 | Menu da lista com "Adicionar cartão", "Mover todos os cartões", "Ordenar por" e "Arquivar todos os cartões" | Cada ação grava na auditoria; arquivar em massa pede confirmação |
 | Selecionar vários cartões no quadro e mudar a situação, o responsável ou arquivar | Usa a mesma alteração em massa da visão Lista |
 
-## Etapa 5: página de quadros
+## Etapa 5: Início
+
+A página de quadros virou a tela de Início, a pedido, no mesmo dia.
 
 | Item | Pronto quando |
 |---|---|
-| Projetos da área em blocos, com "Criar novo quadro" no fim | Clicar em um bloco abre o quadro |
+| Primeira tela depois de entrar, com as tarefas da pessoa em todas as áreas, em quadro (por prazo) ou lista | Arrastar para "Hoje", "Próximos 7 dias" ou "Sem prazo" muda o prazo |
+| Os quadros de cada área em blocos, logo abaixo, com "Criar novo quadro" | Clicar em um bloco abre o quadro |
 
 ## Fora deste plano
 

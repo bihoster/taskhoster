@@ -23,7 +23,7 @@ import { isEditing, keep, useAutoRefresh } from '../hooks/useAutoRefresh.ts'
 
 type Data = { columns: Column[]; lanes: Lane[]; labels?: Label[]; tasks: Task[] }
 
-export type Target = { projectId: number; taskId: number; seq: number }
+export type Target = { projectId: number; taskId?: number; seq: number }
 
 export default function AreaBoard({ area, target, access, userId }: { area: Workspace; target?: Target; access: Access; userId: number }) {
   const allowed = (key: string) => can(access, key, area.id)

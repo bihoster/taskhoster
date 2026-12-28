@@ -1,19 +1,23 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import MyTasks from './MyTasks.tsx'
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals() })
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
 
-const task = (id: number, title: string, due: string | null) =>
-  ({ task_id: id, title, due, priority: 'Média', column: 'A fazer', workspace_id: 1, project_id: 1, area: 'Dados', project: 'Painéis' })
-
-test('separa por prazo e abre a tarefa', async () => {
-  const list = [task(1, 'Velha', '2020-01-01'), task(2, 'Solta', null)]
-  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(list), { headers: { 'Content-Type': 'application/json' } })))
-  const open = vi.fn()
-  render(<MyTasks onOpen={open} />)
-  fireEvent.click(await screen.findByText('Velha'))
-  expect(open).toHaveBeenCalledWith(list[0])
-  expect(screen.getByRole('heading', { name: 'Atrasadas 1' })).toBeTruthy()
-  expect(screen.getByRole('heading', { name: 'Sem prazo 1' })).toBeTruthy()
+test('soltar um cartão em Hoje muda o prazo dele', async () => {
+  const task = { task_id: 7, title: 'Formulário', due: null, priority: 'Alta', column: 'A fazer', workspace_id: 3, project_id: 5, area: 'Geral', project: 'Site novo' }
+  const calls: { path: string; body?: string }[] = []
+  vi.stubGlobal('fetch', async (path: string, init?: RequestInit) => {
+    if (init?.method === 'PATCH') calls.push({ path, body: init.body as string })
+    return new Response(JSON.stringify(path.endsWith('my-tasks') ? [task] : []), { status: 200 })
+  })
+  render(<MyTasks onOpen={() => undefined} areas={[]} access={{ system: [], areas: {} } as never} onBoard={() => undefined} />)
+  await screen.findByText('Formulário')
+  const dataTransfer = { types: ['application/x-th-mine'], getData: () => '7', setData: () => undefined }
+  fireEvent.drop(screen.getByRole('region', { name: 'Hoje' }), { dataTransfer })
+  await waitFor(() => expect(calls[0]?.path).toBe('/api/workspaces/3/tasks/7'))
+  expect(JSON.parse(calls[0].body!).due).toBe(new Date().toLocaleDateString('en-CA'))
 })
