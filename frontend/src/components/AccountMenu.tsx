@@ -9,12 +9,12 @@ export default function AccountMenu({ user, onAccount, onLogout }: { user: User;
     <div ref={containerRef} className="topbar-menu">
       <button ref={triggerRef} className="btn btn-ghost account-menu-trigger" onClick={() => setOpen((v) => !v)}
         title="Menu da conta" aria-label="Menu da conta" aria-haspopup="true" aria-expanded={open}>
-        <UserAvatar name={user.name} />
+        <UserAvatar name={user.name} pictureUrl={user.picture_url} />
       </button>
       {open && (
         <div className="topbar-menu-dropdown account-menu-dropdown">
           <div className="account-menu-header">
-            <UserAvatar name={user.name} />
+            <UserAvatar name={user.name} pictureUrl={user.picture_url} />
             <div style={{ minWidth: 0 }}>
               <div className="user-name" style={{ maxWidth: 200 }}>{user.name}</div>
               <div className="account-menu-email">{user.email}</div>

@@ -35,6 +35,7 @@ class UserOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
+    picture_url: str | None = None
     email: str
     name: str
     is_admin: bool

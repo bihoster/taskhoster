@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app import access, bihoster, proxy, security
 from app.db import get_db
-from app.models import LoginSession, User
+from app.models import LoginSession, Membership, User
 from app.schemas import Credentials, NewUser, UserOut, UserPatch
 from app.workspaces import create_workspace
 
@@ -27,6 +27,23 @@ def _create(db: Session, data: NewUser, is_admin: bool) -> User:
     db.add(user)
     db.flush()
     return user
+
+
+@router.get("/pictures")
+def pictures(user: User = Depends(security.current_user), db: Session = Depends(get_db)) -> dict[str, str]:
+    """Foto por nome, so de quem divide alguma area com a pessoa. Nome repetido fica sem foto, para nao trocar rostos."""
+    mine = select(Membership.workspace_id).where(Membership.user_id == user.id)
+    near = select(Membership.user_id).where(Membership.workspace_id.in_(mine))
+    people = db.scalars(select(User).where((User.id == user.id) | User.id.in_(near))).all()
+    names = [person.name for person in people]
+    return {p.name: p.picture_url for p in people if p.picture_url and names.count(p.name) == 1}
+
+
+@router.get("/portal-account")
+def portal_account(request: Request, user: User = Depends(security.current_user)) -> dict | None:
+    """O resumo da conta que vem na identidade, para a tela Minha conta ficar igual a do portal."""
+    identity = bihoster.read(request.headers.get(bihoster.HEADER))
+    return identity["account"] if identity else None
 
 
 @router.get("/apps")

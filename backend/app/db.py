@@ -52,7 +52,7 @@ def _add_missing_columns(bind) -> None:
             if name not in existing:
                 connection.exec_driver_sql(f"ALTER TABLE projects ADD COLUMN {name} {kind}")
         existing = {row[1] for row in connection.exec_driver_sql("PRAGMA table_info(users)")}
-        for name, kind in (("registered_via", "TEXT"), ("google_linked", "BOOLEAN")):
+        for name, kind in (("registered_via", "TEXT"), ("google_linked", "BOOLEAN"), ("picture_url", "TEXT")):
             if name not in existing:
                 connection.exec_driver_sql(f"ALTER TABLE users ADD COLUMN {name} {kind}")
         if "edited_at" not in {row[1] for row in connection.exec_driver_sql("PRAGMA table_info(comments)")}:

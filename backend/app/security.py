@@ -72,6 +72,23 @@ def start_session(db: Session, user: User, request: Request, response: Response)
 _arrival_lock = threading.Lock()
 
 
+def _follow_portal(db: Session, user: User, identity: dict) -> None:
+    """Nome e foto sao os do BIHoster. O portal troca o nome do arquivo da foto a cada login com o Google, entao a
+    auditoria so registra quando a foto aparece ou some."""
+    name = identity["name"] if len(identity["name"]) >= 2 else user.name
+    picture = identity["picture"]
+    if (name, picture) == (user.name, user.picture_url):
+        return
+    with _arrival_lock:
+        if name != user.name:
+            user.name = name
+            audit(db, user, "nome_alterado", user.email, detail="nome atualizado pelo BIHoster")
+        if bool(picture) != bool(user.picture_url):
+            audit(db, user, "foto_alterada", user.email, detail="foto do BIHoster")
+        user.picture_url = picture
+        db.commit()
+
+
 def _from_bihoster(request: Request, db: Session) -> User:
     """Quem chega pelo portao. Na primeira visita a conta e criada; o BIHoster diz quem e administrador."""
     from app.workspaces import create_workspace  # importa aqui para nao fechar um ciclo
@@ -88,7 +105,8 @@ def _from_bihoster(request: Request, db: Session) -> User:
         if user is None:
             # A senha e sorteada e ninguem sabe: por este modo nao se entra com senha
             user = User(email=identity["email"], name=identity["name"] or identity["email"], is_admin=identity["admin"],
-                        registered_via="bihoster", password_hash=hash_password(secrets.token_urlsafe(32)))
+                        registered_via="bihoster", password_hash=hash_password(secrets.token_urlsafe(32)),
+                        picture_url=identity["picture"])
             db.add(user)
             db.flush()
             audit(db, user, "pessoa_criada", user.email, detail="primeira entrada pelo BIHoster")
@@ -102,6 +120,7 @@ def _from_bihoster(request: Request, db: Session) -> User:
             db.commit()
     if not user.active:
         raise HTTPException(403, "Sua conta está desativada")
+    _follow_portal(db, user, identity)
     return user
 
 

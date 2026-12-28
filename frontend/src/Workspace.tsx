@@ -7,6 +7,7 @@ import ScreenView from './components/ScreenView.tsx'
 import { screenTexts } from './screens.ts'
 import Icon from './components/Icon.tsx'
 import AppsMenu from './components/AppsMenu.tsx'
+import { Pictures } from './pictures.ts'
 import AreaModal from './components/AreaModal.tsx'
 import MyBoards from './components/MyBoards.tsx'
 import PageTitle from './components/PageTitle.tsx'
@@ -26,6 +27,7 @@ type Props = { user: User; onUser: (user: User) => void; onLogout: () => void }
 export default function Workspace({ user, onUser, onLogout }: Props) {
   const brand = useAppearance()
   const [areas, setAreas] = useState<Area[]>([])
+  const [pictures, setPictures] = useState<Record<string, string>>({})
   // So mostra o aviso de "sem area" depois que a lista chegou
   const [loaded, setLoaded] = useState(false)
   // A area escolhida continua a mesma depois de recarregar
@@ -46,6 +48,7 @@ export default function Workspace({ user, onUser, onLogout }: Props) {
   // As permissoes so escondem botoes; quem barra de verdade e o servidor
   const loadAccess = () => api<Access>('/access/me').then(setAccess).catch(() => setAccess(NO_ACCESS))
   useEffect(() => { loadAreas(); loadAccess() }, [])
+  useEffect(() => { api<Record<string, string>>('/pictures').then(setPictures).catch(() => undefined) }, [])
   useEffect(() => { if (chosenId) localStorage.setItem('th_area', String(chosenId)) }, [chosenId])
 
   function go(next: Page) {
@@ -96,6 +99,7 @@ export default function Workspace({ user, onUser, onLogout }: Props) {
   const sidebarLabel = collapsed ? 'Mostrar barra lateral' : 'Ocultar barra lateral'
 
   return (
+    <Pictures.Provider value={pictures}>
     <div className="app-shell">
       <header className="topbar">
         <div className="flex-row gap-md">
@@ -159,5 +163,6 @@ export default function Workspace({ user, onUser, onLogout }: Props) {
         <AreaModal area={areas.find((a) => a.id === areaModal.id)} initialTab={areaModal.tab} access={access} onClose={() => setAreaModal(undefined)} onChange={areaChanged} />
       )}
     </div>
+    </Pictures.Provider>
   )
 }

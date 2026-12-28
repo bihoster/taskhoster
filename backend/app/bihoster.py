@@ -8,6 +8,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import time
 
 HEADER = "x-bh-identity"
@@ -42,6 +43,32 @@ def _apps(items) -> list[dict]:
     return found[:20]
 
 
+def person_name(name: str) -> str:
+    """Mesma escrita do BIHoster: primeira letra maiuscula, e da, de, do e "e" minusculas no meio do nome."""
+    words = []
+    for index, word in enumerate(name.lower().split()):
+        if index and word in ("da", "das", "de", "do", "dos", "e"):
+            words.append(word)
+        else:
+            words.append(re.sub(r"(^|[-'\u2019])([^\W\d_])", lambda m: m.group(1) + m.group(2).upper(), word))
+    return " ".join(words)
+
+
+def _picture(value) -> str | None:
+    return value if isinstance(value, str) and value.startswith("https://") and len(value) <= 500 else None
+
+
+def _account(value) -> dict | None:
+    """Resumo da conta no portal. BIHoster antigo nao manda."""
+    if not isinstance(value, dict):
+        return None
+    text = lambda key: value[key][:120] if isinstance(value.get(key), str) else None
+    groups = value.get("groups") if isinstance(value.get("groups"), list) else []
+    return {"google": value.get("google") is True, "member_since": text("member_since"), "last_login": text("last_login"),
+            "groups": [str(name)[:80] for name in groups][:20], "google_domain": text("google_domain"),
+            "google_workspace": value.get("google_workspace") is True, "locale": text("locale")}
+
+
 def read(value: str | None) -> dict | None:
     """Os dados da pessoa, ou None para qualquer problema: sem chave, assinatura errada, vencido ou mal formado."""
     if not enabled() or not value or value.count(".") != 1:
@@ -54,7 +81,9 @@ def read(value: str | None) -> dict | None:
         data = json.loads(_decode(body))
         if data["exp"] + CLOCK_SKEW < time.time() or "@" not in data["email"]:
             return None
-        return {"email": str(data["email"]).strip().lower()[:254], "name": str(data["name"]).strip()[:120],
-                "admin": data["admin"] is True, "apps": _apps(data.get("apps"))}
+        return {"email": str(data["email"]).strip().lower()[:254], "name": person_name(str(data["name"]))[:120],
+                "admin": data["admin"] is True, "apps": _apps(data.get("apps")),
+                "picture": _picture(data.get("picture")),
+                "account": _account(data.get("account"))}
     except (ValueError, KeyError, TypeError):
         return None

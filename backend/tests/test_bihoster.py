@@ -92,3 +92,26 @@ def test_lista_os_outros_servicos_que_vem_na_identidade(client):
     assert client.get("/api/apps", headers=with_apps([good, bad, "solto"])).json() == [good]
     assert client.get("/api/apps", headers=signed()).json() == []
     assert client.get("/api/apps").status_code == 401
+
+
+def with_extra(name="Ana", **extra):
+    encode = lambda raw: base64.urlsafe_b64encode(raw).decode().rstrip("=")
+    body = encode(json.dumps({"email": "ana@example.com", "name": name, "admin": True, "exp": time.time() + 60,
+                              **extra}).encode())
+    return {"X-BH-Identity": f"{body}.{encode(hmac.new(KEY.encode(), body.encode(), hashlib.sha256).digest())}"}
+
+
+def test_nome_e_foto_acompanham_o_bihoster(client):
+    photo = "https://bi.example.com/static/uploads/avatar-1.jpg"
+    me = client.get("/api/auth/me", headers=with_extra("ANA DA SILVA", picture=photo)).json()
+    assert (me["name"], me["picture_url"]) == ("Ana da Silva", photo)
+    assert client.get("/api/pictures", headers=with_extra("Ana da Silva", picture=photo)).json() == {"Ana da Silva": photo}
+    me = client.get("/api/auth/me", headers=with_extra("Ana Souza", picture="http://outro/x.jpg")).json()
+    assert (me["name"], me["picture_url"]) == ("Ana Souza", None)
+
+
+def test_resumo_da_conta_vem_da_identidade(client):
+    account = {"google": True, "member_since": "2026-01-05T12:00:00+00:00", "last_login": None, "groups": ["Dados"],
+               "google_domain": "example.com", "google_workspace": True, "locale": "pt-BR"}
+    assert client.get("/api/portal-account", headers=with_extra(account=account)).json() == account
+    assert client.get("/api/portal-account", headers=signed()).json() is None

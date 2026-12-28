@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { api, type User, type Workspace } from '../api.ts'
 import PageTitle from '../components/PageTitle.tsx'
+import PortalAccount from '../components/PortalAccount.tsx'
 import UserAvatar from '../components/UserAvatar.tsx'
 import { useToast } from '../toast.ts'
 
@@ -51,11 +52,13 @@ export default function Account({ user, onUser, areas }: { user: User; onUser: (
     </label>
   )
 
+  if (user.portal) return <PortalAccount user={user} portal={user.portal} />
+
   return (
     <>
-      <PageTitle icon="manage_accounts" subtitle={user.portal ? 'Gerencie o seu nome. A senha é a do BIHoster.' : 'Gerencie o seu nome e a sua senha.'}>Minha conta</PageTitle>
+      <PageTitle icon="manage_accounts" subtitle="Gerencie o seu nome e a sua senha.">Minha conta</PageTitle>
       <div className="account-identity">
-        <UserAvatar name={user.name} large />
+        <UserAvatar name={user.name} pictureUrl={user.picture_url} large />
         <div>
           <div style={{ fontWeight: 600, fontSize: 16 }}>{user.name}</div>
           <div className="muted">{user.email}</div>
@@ -84,7 +87,7 @@ export default function Account({ user, onUser, areas }: { user: User; onUser: (
         </form>
       </div>
 
-      {!user.portal && <div className="settings-section">
+      <div className="settings-section">
         <h2 className="settings-section-title">Senha</h2>
         <p className="settings-section-desc">Ao trocar a senha, as outras sessões abertas pedem login de novo. A sua continua aberta.</p>
         {user.google && <p className="muted">Você também entra com o Google. Se criou a conta só pelo Google, não há senha para trocar aqui.</p>}
@@ -95,7 +98,7 @@ export default function Account({ user, onUser, areas }: { user: User; onUser: (
           {error && <p className="auth-error" role="alert">{error}</p>}
           <div><button className="btn btn-primary">Alterar senha</button></div>
         </form>
-      </div>}
+      </div>
     </>
   )
 }

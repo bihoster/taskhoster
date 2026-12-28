@@ -30,7 +30,7 @@ ACTIONS = {
     "admin_criado": ("Criou o administrador", "user"), "entrou": ("Entrou", "session"), "saiu": ("Saiu", "session"),
     "entrada_recusada": ("Entrada recusada", "session"), "pessoa_criada": ("Criou usuário", "user"),
     "pessoa_desativada": ("Desativou usuário", "user"), "pessoa_reativada": ("Reativou usuário", "user"),
-    "nome_alterado": ("Alterou o nome", "user"), "senha_alterada": ("Trocou a senha", "user"),
+    "nome_alterado": ("Alterou o nome", "user"), "foto_alterada": ("Alterou a foto", "user"), "senha_alterada": ("Trocou a senha", "user"),
     "area_criada": ("Criou área", "area"), "area_alterada": ("Alterou a área", "area"),
     "area_arquivada": ("Arquivou a área", "area"), "area_restaurada": ("Restaurou a área", "area"), "pessoa_incluida_na_area": ("Incluiu na área", "area"),
     "pessoa_removida_da_area": ("Removeu da área", "area"), "projeto_criado": ("Criou projeto", "project"),

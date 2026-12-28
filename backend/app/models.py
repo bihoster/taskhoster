@@ -30,6 +30,8 @@ class User(Base):
     # Vazio: criada por alguem em Gerenciar usuarios. 'self' ou 'google': entrou por conta propria
     registered_via: Mapped[str | None] = mapped_column(String(10))
     google_linked: Mapped[bool | None] = mapped_column(default=False)
+    # Foto da conta no BIHoster, atualizada a cada entrada
+    picture_url: Mapped[str | None] = mapped_column(String(500))
     active: Mapped[bool] = mapped_column(default=True)
     created_at: Mapped[datetime] = mapped_column(default=now)
 

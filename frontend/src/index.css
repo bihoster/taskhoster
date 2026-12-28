@@ -884,3 +884,5 @@ button.sidebar-sub { padding-left: 20px; font-size: 13px; }
 .about-board textarea { width: 100%; resize: vertical; }
 .about-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 a.topbar-menu-item { text-decoration: none; color: inherit; }
+.card-owner { margin-left: auto; display: inline-flex; }
+img.avatar, img.user-avatar-img { object-fit: cover; }

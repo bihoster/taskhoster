@@ -1,7 +1,8 @@
 import type { DragEvent } from 'react'
 import type { Label, Task, User } from '../api.ts'
-import { day, initials, isoToday, shortDay } from '../format.ts'
-import Icon from './Icon.tsx'
+import { day, isoToday, shortDay } from '../format.ts'
+import Icon from './Icon.tsx'
+import UserAvatar from './UserAvatar.tsx'
 
 export const PRIORITY = { Alta: ['keyboard_double_arrow_up', 'high'], Média: ['drag_handle', 'medium'], Baixa: ['keyboard_arrow_down', 'low'] }
 
@@ -73,7 +74,7 @@ export default function Card({ task, owner, done, labels, subtasks, blocked, par
         {!!task.points && <span className="card-points" title="Pontos">{task.points}</span>}
         {kind && <span className={`card-kind ${kind[1]}`} title={task.kind}><Icon name={kind[0]} size={16} /></span>}
         {task.recurrence && <span className="card-repeat" title="Repete: ao concluir, a próxima é criada"><Icon name="repeat" size={16} /></span>}
-        {owner && <span className="avatar" title={owner.name}>{initials(owner.name)}</span>}
+        {owner && <span className="card-owner" title={owner.name}><UserAvatar name={owner.name} className="avatar" /></span>}
       </span>
     </button>
   )
