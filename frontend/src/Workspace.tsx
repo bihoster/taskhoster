@@ -6,8 +6,8 @@ import AccountMenu from './components/AccountMenu.tsx'
 import ScreenView from './components/ScreenView.tsx'
 import { screenTexts } from './screens.ts'
 import Icon from './components/Icon.tsx'
+import AppsMenu from './components/AppsMenu.tsx'
 import AreaModal from './components/AreaModal.tsx'
-import CreateMenu from './components/CreateMenu.tsx'
 import MyBoards from './components/MyBoards.tsx'
 import PageTitle from './components/PageTitle.tsx'
 import Notices from './components/Notices.tsx'
@@ -110,13 +110,13 @@ export default function Workspace({ user, onUser, onLogout }: Props) {
         </div>
         <div className="topbar-center">
           <SearchBar onOpen={openTask} />
-          <CreateMenu areas={areas} access={access} areaId={area?.id} onBoard={openBoard} onCard={openTask} />
         </div>
         <div className="flex-row gap-sm">
           <Notices onOpen={openTask} />
           <button className="btn btn-ghost" onClick={toggleTheme} title={themeLabel} aria-label={themeLabel}>
             <Icon name={dark ? 'light_mode' : 'dark_mode'} />
           </button>
+          {user.portal && <AppsMenu portal={user.portal} />}
           <AccountMenu user={user} onAccount={() => go('account')} onLogout={onLogout} />
         </div>
       </header>
