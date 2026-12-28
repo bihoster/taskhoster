@@ -99,6 +99,7 @@ class ProjectOut(BaseModel):
 
 
 class ProjectListOut(ProjectOut):
+    description: str | None = None
     # Sem contar as arquivadas
     tasks: int = 0
 
@@ -106,8 +107,10 @@ class ProjectListOut(ProjectOut):
 class ProjectPatch(BaseModel):
     name: str | None = Field(None, min_length=1, max_length=60)
     archived: bool | None = None
+    # Vazio apaga a descricao
+    description: str | None = Field(None, max_length=2000)
 
-    trim = field_validator("name", mode="before")(_trim)
+    trim = field_validator("name", "description", mode="before")(_trim)
 
 
 class MyTask(BaseModel):

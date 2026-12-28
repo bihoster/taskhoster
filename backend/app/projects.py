@@ -86,7 +86,7 @@ def list_projects(archived: bool = False, workspace: Workspace = Depends(member_
                              .group_by(Task.project_id)).all())
     hidden = Project.archived.is_(True) if archived else Project.archived.is_not(True)
     projects = db.scalars(select(Project).where(Project.workspace_id == workspace.id, hidden).order_by(Project.name))
-    return [ProjectListOut(id=p.id, name=p.name, tasks=counts.get(p.id, 0)) for p in projects]
+    return [ProjectListOut(id=p.id, name=p.name, description=p.description, tasks=counts.get(p.id, 0)) for p in projects]
 
 
 @router.post("/projects", response_model=ProjectOut, status_code=201)
@@ -116,6 +116,10 @@ def change_project(project_id: int, data: ProjectPatch, workspace: Workspace = D
             raise HTTPException(409, "Já existe um projeto com este nome")
         security.audit(db, user, "projeto_renomeado", f'"{project.name}" para "{data.name}"', workspace_id=workspace.id)
         project.name = data.name
+    if data.description is not None and data.description != (project.description or ""):
+        security.audit(db, user, "projeto_descrito", project.name, workspace_id=workspace.id,
+                       detail="mudou a descrição do quadro" if data.description else "apagou a descrição do quadro")
+        project.description = data.description or None
     if data.archived is not None and data.archived != bool(project.archived):
         action = "projeto_arquivado" if data.archived else "projeto_restaurado"
         security.audit(db, user, action, project.name, workspace_id=workspace.id)

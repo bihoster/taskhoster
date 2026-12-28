@@ -40,3 +40,18 @@ def test_minhas_tarefas_so_as_abertas_e_minhas(admin):
     found = admin.get("/api/my-tasks").json()
     assert [t["task_id"] for t in found] == [soon, later]
     assert found[0]["column"] == "A fazer"
+
+
+def test_descricao_do_quadro(admin):
+    base = f"/api/workspaces/{admin.get('/api/workspaces').json()[0]['id']}"
+    project = admin.post(f"{base}/projects", json={"name": "Com texto"}).json()["id"]
+    url = f"{base}/projects/{project}"
+    found = lambda: next(p["description"] for p in admin.get(f"{base}/projects").json() if p["id"] == project)
+    assert admin.patch(url, json={"description": " Para a equipe "}).status_code == 200
+    assert found() == "Para a equipe"
+    admin.patch(url, json={"name": "Outro nome"})
+    assert found() == "Para a equipe"
+    admin.patch(url, json={"description": ""})
+    assert found() is None
+    assert admin.patch(url, json={"description": "x" * 2001}).status_code == 422
+

@@ -34,7 +34,7 @@ ACTIONS = {
     "area_criada": ("Criou área", "area"), "area_alterada": ("Alterou a área", "area"),
     "area_arquivada": ("Arquivou a área", "area"), "area_restaurada": ("Restaurou a área", "area"), "pessoa_incluida_na_area": ("Incluiu na área", "area"),
     "pessoa_removida_da_area": ("Removeu da área", "area"), "projeto_criado": ("Criou projeto", "project"),
-    "projeto_renomeado": ("Renomeou projeto", "project"), "projeto_arquivado": ("Arquivou projeto", "project"),
+    "projeto_renomeado": ("Renomeou projeto", "project"), "projeto_descrito": ("Descreveu projeto", "project"), "projeto_arquivado": ("Arquivou projeto", "project"),
     "projeto_restaurado": ("Restaurou projeto", "project"),
     "filtro_salvo": ("Salvou filtro de relatório", "filter"), "filtro_excluido": ("Excluiu filtro de relatório", "filter"),
     "relatorio_exportado": ("Exportou relat\u00f3rio", "report"),
@@ -59,7 +59,7 @@ ENTITIES = {"user": "Usuário", "session": "Acesso", "area": "Área", "project":
             "task": "Tarefa", "comment": "Comentário", "attachment": "Anexo", "group": "Grupo", "settings": "Configuração",
             "permission": "Permissão", "filter": "Filtro", "sprint": "Sprint", "automation": "Automa\u00e7\u00e3o", "report": "Relat\u00f3rio"}
 # Acoes em que o alvo ou o texto revelam o que ha dentro da area
-CONTENT = {"sprint_encerrado", "sprint_criado", "sprint_alterado", "sprint_excluido", "automacao_salva", "automacao_excluida", "projeto_criado", "projeto_renomeado", "projeto_arquivado", "projeto_restaurado", "coluna_criada", "raia_criada", "coluna_renomeada", "coluna_movida", "coluna_excluida", "raia_renomeada",
+CONTENT = {"sprint_encerrado", "sprint_criado", "sprint_alterado", "sprint_excluido", "automacao_salva", "automacao_excluida", "projeto_criado", "projeto_renomeado", "projeto_descrito", "projeto_arquivado", "projeto_restaurado", "coluna_criada", "raia_criada", "coluna_renomeada", "coluna_movida", "coluna_excluida", "raia_renomeada",
            "raia_excluida", "tarefa_criada", "etiqueta_criada", "etiqueta_alterada", "etiqueta_excluida", "tarefa_alterada", "comentario", "anexo_enviado"}
 
 

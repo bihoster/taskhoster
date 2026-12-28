@@ -14,6 +14,7 @@ import Timeline from '../components/Timeline.tsx'
 import Modal from '../components/Modal.tsx'
 import NameModal from '../components/NameModal.tsx'
 import BoardMenu from '../components/BoardMenu.tsx'
+import AboutBoard from '../components/AboutBoard.tsx'
 import MyBoards from '../components/MyBoards.tsx'
 import UserAvatar from '../components/UserAvatar.tsx'
 import { readStars, toggleStar } from '../stars.ts'
@@ -71,7 +72,7 @@ export default function AreaBoard({ area, target, access, userId, areas, onBoard
   const [switching, setSwitching] = useState(false)
   const [stars, setStars] = useState(readStars)
   const closeMenu = useCallback(() => setMenuOpen(false), [])
-  const [projectAction, setProjectAction] = useState<'rename' | 'archive'>()
+  const [projectAction, setProjectAction] = useState<'rename' | 'archive' | 'about'>()
   const [archivedProjects, setArchivedProjects] = useState<Project[]>([])
 
   const project = projects?.find((p) => p.id === projectId) ?? projects?.[0]
@@ -279,6 +280,11 @@ export default function AreaBoard({ area, target, access, userId, areas, onBoard
 
   async function renameProject(name: string) {
     await api(`${base}/projects/${project!.id}`, 'PATCH', { name })
+    await loadProjects()
+  }
+
+  async function describeProject(description: string) {
+    await api(`${base}/projects/${project!.id}`, 'PATCH', { description })
     await loadProjects()
   }
 
@@ -493,6 +499,10 @@ export default function AreaBoard({ area, target, access, userId, areas, onBoard
         <NameModal title="Renomear projeto" label="Nome" initial={project.name} maxLength={60}
           onClose={() => setProjectAction(undefined)} onSave={renameProject} />
       )}
+      {project && projectAction === 'about' && (
+        <AboutBoard name={project.name} initial={project.description ?? ''} canEdit={allowed('projeto.criar')}
+          onClose={() => setProjectAction(undefined)} onSave={describeProject} />
+      )}
       {project && projectAction === 'archive' && (
         <ConfirmDialog title="Arquivar projeto" confirmLabel="Arquivar"
           message={`Arquivar o projeto "${project.name}"? Ele e as tarefas somem das telas. Nada é apagado, e dá para restaurar.`}
@@ -503,6 +513,7 @@ export default function AreaBoard({ area, target, access, userId, areas, onBoard
         <BoardMenu onClose={closeMenu} items={[
           { icon: 'person_add', label: 'Compartilhar', onSelect: onShare, show: allowed('area.participantes') },
           { icon: 'star', label: stars.includes(project.id) ? 'Tirar a estrela' : 'Marcar com estrela', onSelect: () => setStars(toggleStar(project.id)), show: true },
+          { icon: 'info', label: 'Sobre este quadro', onSelect: () => setProjectAction('about'), show: allowed('projeto.criar') || !!project.description },
           { icon: 'edit', label: 'Renomear quadro', onSelect: () => setProjectAction('rename'), show: allowed('projeto.criar') },
           { icon: 'bolt', label: rules.length ? `Automação (${rules.length})` : 'Automação', onSelect: () => setShowRules(true), show: !!board && allowed('projeto.criar'), divider: true },
           { icon: 'sprint', label: 'Sprints', onSelect: () => setShowSprints(true), show: !!board && allowed('projeto.criar') },

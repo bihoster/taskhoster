@@ -893,3 +893,7 @@ button.sidebar-sub { padding-left: 20px; font-size: 13px; }
 .check-head .danger { color: var(--color-danger); font-weight: 700; }
 .check-new { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .check-new .input { flex: 1 1 200px; }
+/* Descricao do quadro */
+.about-board { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.about-board textarea { width: 100%; resize: vertical; }
+.about-text { white-space: pre-wrap; overflow-wrap: anywhere; }
