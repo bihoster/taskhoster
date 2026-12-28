@@ -792,3 +792,24 @@ fieldset.plain:disabled textarea.title:hover { border-color: transparent; }
 .board-bar { padding-bottom: 10px; }
 .view-dock { display: flex; flex: none; justify-content: center; padding: 6px 8px 10px; }
 .view-dock .view-tabs { flex-basis: auto; max-width: 100%; padding: 0 6px; border-radius: var(--radius-lg); background: rgb(0 0 0 / 42%); box-shadow: var(--shadow-lg); }
+/* Janela do cartao */
+.panel-where { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.panel-where .chip.status { font-weight: 700; }
+.task-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px 32px; }
+.task-action, .task-actions .chip.task-action { display: inline-flex; align-items: center; gap: 6px; height: 34px; margin: 0; padding: 0 12px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: transparent; color: inherit; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.task-action:hover, .task-action[aria-expanded="true"], .task-actions .chip.task-action:hover, .task-actions .chip.task-action[aria-expanded="true"] { background: var(--color-surface-hover); }
+.task-add { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; margin: 0 0 14px 32px; padding: 8px 14px; border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+.task-facts { display: flex; flex-wrap: wrap; gap: 12px 20px; margin-left: 32px; }
+.fact { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; max-width: 100%; }
+.fact > span { font-size: 12px; font-weight: 700; color: var(--color-text-muted); }
+.fact .chip { background: var(--color-surface-hover); }
+.fact .chip.labels { height: auto; min-height: 30px; flex-wrap: wrap; padding-block: 4px; }
+.task-facts + .created { margin-left: 32px; }
+.description-empty { width: 100%; min-height: 62px; padding: 10px 12px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: transparent; color: var(--color-text-muted); font: inherit; font-size: 13px; text-align: left; vertical-align: top; cursor: pointer; }
+.description-empty:hover { background: var(--color-surface-hover); }
+.description-actions { display: flex; gap: 6px; margin-top: 6px; }
+.task-side .mention-field textarea { resize: none; }
+@media (max-width: 700px) {
+  .task-actions, .task-add, .task-facts, .task-facts + .created { margin-left: 0; }
+  .task-add { grid-template-columns: 1fr; }
+}

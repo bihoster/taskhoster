@@ -9,7 +9,7 @@ type Props = { comments: Comment[]; history: Entry[]; members: User[]; onSend: (
 
 /** Conversa e historico juntos, do mais novo para o mais antigo. */
 export default function Comments({ comments, history, members, onSend, canSend, onEdit }: Props) {
-  const [showHistory, setShowHistory] = useState(true)
+  const [showHistory, setShowHistory] = useState(false)
   const [body, setBody] = useState('')
   const [editing, setEditing] = useState<{ id: number; body: string }>()
   const [caret, setCaret] = useState(0)
@@ -75,16 +75,16 @@ export default function Comments({ comments, history, members, onSend, canSend, 
   return (
     <>
       <div className="activity-head">
-        <h3><Icon name="forum" size={18} />Atividade</h3>
+        <h3><Icon name="forum" size={18} />Comentários e atividade</h3>
         <button type="button" className="add" aria-pressed={showHistory} onClick={() => setShowHistory((v) => !v)}>
-          {showHistory ? 'Ocultar histórico' : 'Mostrar histórico'}
+          {showHistory ? 'Ocultar detalhes' : 'Mostrar detalhes'}
         </button>
       </div>
       {canSend && (
         <form onSubmit={send}>
           <div className="mention-field">
-            <textarea ref={field} className="input" aria-label="Novo comentário" rows={3} maxLength={5000}
-              placeholder="Escreva um comentário. Use @ para citar alguém" value={body} onKeyDown={keys}
+            <textarea ref={field} className="input" aria-label="Novo comentário" rows={body ? 3 : 1} maxLength={5000}
+              placeholder="Escrever um comentário... @ cita alguém" value={body} onKeyDown={keys}
               onChange={(e) => { setBody(e.target.value); setCaret(e.target.selectionStart); setActive(0); setClosed(false) }}
               onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
               onBlur={() => setClosed(true)} />
@@ -100,10 +100,12 @@ export default function Comments({ comments, history, members, onSend, canSend, 
               </ul>
             )}
           </div>
-          <div className="send">
-            <small className="muted">Ctrl+Enter envia</small>
-            <button className="btn btn-primary btn-sm">Comentar</button>
-          </div>
+          {body && (
+            <div className="send">
+              <small className="muted">Ctrl+Enter envia</small>
+              <button className="btn btn-primary btn-sm">Comentar</button>
+            </div>
+          )}
         </form>
       )}
       {feed.length === 0 && <p className="muted">Nada por aqui ainda.</p>}

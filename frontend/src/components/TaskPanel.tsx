@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import type { Act, Attachment, CheckItem, Column, Comment, Entry, Label, Lane, Task, TaskChange, User, Sprint } from '../api.ts'
 import Attachments from './Attachments.tsx'
 import Checklist from './Checklist.tsx'
+import ChipMenu from './ChipMenu.tsx'
+import { useDropdownMenu } from '../hooks/useDropdownMenu.ts'
 import Comments from './Comments.tsx'
 import Description from './Description.tsx'
 import Icon from './Icon.tsx'
@@ -45,6 +47,8 @@ export default function TaskPanel({ sprints,  canEdit, canComment, canAttach, ca
   const pressed = useRef(false)
   const [labeling, setLabeling] = useState(false)
   const [dropping, setDropping] = useState(false)
+  const [checking, setChecking] = useState(0)
+  const menu = useDropdownMenu()
   const attachable = canAttach && !task.archived
 
   // Colar uma imagem anexa; colar texto continua como sempre
@@ -95,14 +99,30 @@ export default function TaskPanel({ sprints,  canEdit, canComment, canAttach, ca
         }}>
         {dropping && <div className="drop-hint"><Icon name="upload_file" size={28} />Solte para anexar</div>}
         <header>
-          <small>
-            {task.parent_id && <button type="button" className="link-button parent-link" onClick={() => onOpen(task.parent_id!)}>TH-{task.parent_id} /</button>}
-            TH-{task.id} em {columns.find((c) => c.id === task.column_id)?.name}
-          </small>
+          <div className="panel-where">
+            <fieldset className="plain" disabled={!canEdit}>
+              <ChipMenu label="Lista" tone="status" value={task.column_id} onChange={(column_id) => onChange({ column_id })}
+                options={columns.map((c) => ({ value: c.id, label: c.name }))} />
+            </fieldset>
+            <small>
+              {task.parent_id && <button type="button" className="link-button parent-link" onClick={() => onOpen(task.parent_id!)}>TH-{task.parent_id} /</button>}
+              TH-{task.id}
+            </small>
+          </div>
           <div className="panel-tools">
-            {onCopy && <button type="button" className="btn btn-ghost btn-sm" onClick={onCopy}><Icon name="content_copy" size={16} />Duplicar</button>}
-            {canEdit && !task.archived && (
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => onChange({ archived: true })}><Icon name="inventory_2" size={16} />Arquivar</button>
+            {(onCopy || (canEdit && !task.archived)) && (
+              <div ref={menu.containerRef} className="topbar-menu">
+                <button ref={menu.triggerRef} type="button" className="btn btn-ghost" title="Mais ações" aria-label="Mais ações"
+                  aria-haspopup="true" aria-expanded={menu.open} onClick={() => menu.setOpen((v) => !v)}><Icon name="more_horiz" /></button>
+                {menu.open && (
+                  <div className="topbar-menu-dropdown">
+                    {onCopy && <button type="button" className="topbar-menu-item" onClick={() => { menu.setOpen(false); onCopy() }}><Icon name="content_copy" size={18} />Duplicar</button>}
+                    {canEdit && !task.archived && (
+                      <button type="button" className="topbar-menu-item" onClick={() => { menu.setOpen(false); onChange({ archived: true }) }}><Icon name="inventory_2" size={18} />Arquivar</button>
+                    )}
+                  </div>
+                )}
+              </div>
             )}
             <button type="button" className="btn btn-ghost" onClick={close} title="Fechar" aria-label="Fechar"><Icon name="close" /></button>
           </div>
@@ -136,13 +156,13 @@ export default function TaskPanel({ sprints,  canEdit, canComment, canAttach, ca
                     else e.target.value = task.title
                   }} />
               </div>
-              <TaskProps sprints={sprints} task={task} columns={columns} lanes={lanes} members={members} onChange={onChange} canEdit={canEdit} labels={labels} labeling={labeling} onLabeling={setLabeling}
+              <TaskProps sprints={sprints} task={task} columns={columns} lanes={lanes} members={members} onChange={onChange} canEdit={canEdit} labels={labels} labeling={labeling} onLabeling={setLabeling} onChecklist={() => setChecking((n) => n + 1)}
                 createdBy={history.find((h) => h.what.startsWith('criou a tarefa'))?.who} />
             </fieldset>
             <Labels task={task} labels={labels} projectId={projectId} canManage={canManage} act={act} picking={labeling} onPicking={setLabeling} />
             <Description value={task.description} canEdit={canEdit} onSave={(description) => onChange({ description })} />
             <Relations task={task} tasks={tasks} columns={columns} canEdit={canEdit} canCreate={canCreate} act={act} onOpen={onOpen} />
-            <Checklist taskId={task.id} items={checklist} canEdit={canEdit} act={act} />
+            <Checklist taskId={task.id} items={checklist} canEdit={canEdit} act={act} open={checking} />
             {(canAttach || files.length > 0) && <section>
               <h3><Icon name="attach_file" size={18} />Anexos</h3>
               <Attachments files={files} url={filesUrl} />

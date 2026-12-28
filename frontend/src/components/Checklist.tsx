@@ -1,12 +1,13 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { Act, CheckItem } from '../api.ts'
 import Icon from './Icon.tsx'
 
-type Props = { taskId: number; items: CheckItem[]; canEdit: boolean; act: Act }
+// `open` conta os cliques no botao Checklist do topo da janela
+type Props = { taskId: number; items: CheckItem[]; canEdit: boolean; act: Act; open: number }
 
-export default function Checklist({ taskId, items, canEdit, act }: Props) {
+export default function Checklist({ taskId, items, canEdit, act, open }: Props) {
   const [text, setText] = useState('')
-  const [started, setStarted] = useState(false)
+  const field = useRef<HTMLInputElement>(null)
   // O que acabou de ser clicado aparece marcado antes da resposta do servidor
   const [pending, setPending] = useState<Record<number, boolean>>({})
   const base = `/tasks/${taskId}/checklist`
@@ -33,12 +34,15 @@ export default function Checklist({ taskId, items, canEdit, act }: Props) {
     if (!(await act(base, 'POST', { text: value }))) setText((current) => current || value)
   }
 
-  // Sem item nenhum, fica so uma linha ate a pessoa pedir
-  if (!items.length && !started) {
-    return canEdit ? (
-      <button type="button" className="add add-section" onClick={() => setStarted(true)}><Icon name="checklist" size={18} />Adicionar checklist</button>
-    ) : null
-  }
+  // Cada clique leva ao campo de novo item, mesmo com o checklist ja na tela
+  useEffect(() => {
+    if (!open) return
+    field.current?.scrollIntoView?.({ block: 'nearest' })
+    field.current?.focus()
+  }, [open])
+
+  // Sem item nenhum, o bloco so aparece quando a pessoa pede
+  if (!items.length && !(open && canEdit)) return null
 
   return (
     <section>
@@ -66,7 +70,7 @@ export default function Checklist({ taskId, items, canEdit, act }: Props) {
       </ul>
       {canEdit && (
         <form onSubmit={add}>
-          <input className="input" autoFocus={started} aria-label="Novo item do checklist" placeholder="Adicionar item e Enter" maxLength={200}
+          <input ref={field} className="input" aria-label="Novo item do checklist" placeholder="Adicionar item e Enter" maxLength={200}
             value={text} onChange={(e) => setText(e.target.value)} />
         </form>
       )}

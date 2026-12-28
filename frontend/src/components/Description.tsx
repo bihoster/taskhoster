@@ -14,7 +14,10 @@ export default function Description({ value, canEdit, onSave }: Props) {
 
   if (!value && !editing) {
     return canEdit ? (
-      <button type="button" className="add add-section" onClick={() => setEditing(true)}><Icon name="subject" size={18} />Adicionar descrição</button>
+      <section>
+        <h3><Icon name="subject" size={18} />Descrição</h3>
+        <button type="button" className="description-empty" onClick={() => setEditing(true)}>Adicione uma descrição mais detalhada...</button>
+      </section>
     ) : null
   }
 
@@ -50,6 +53,11 @@ export default function Description({ value, canEdit, onSave }: Props) {
               setEditing(false)
               if (e.target.value !== value) onSave(e.target.value)
             }} />
+          {/* Sair do campo ja grava; o Cancelar nao pode deixar o foco sair antes */}
+          <div className="description-actions">
+            <button type="button" className="btn btn-primary btn-sm">Salvar</button>
+            <button type="button" className="btn btn-ghost btn-sm" onMouseDown={(e) => e.preventDefault()} onClick={() => setEditing(false)}>Cancelar</button>
+          </div>
         </>
       ) : (
         <div className={canEdit ? 'description editable' : 'description'}

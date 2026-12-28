@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { POINTS, type Column, type Label, type Lane, type Sprint, type Task, type TaskChange, type User } from '../api.ts'
 import { day, fullDate } from '../format.ts'
 import AssigneePicker from './AssigneePicker.tsx'
@@ -20,6 +20,7 @@ type Props = {
   labels: Label[]
   labeling: boolean
   onLabeling: (open: boolean) => void
+  onChecklist: () => void
   createdBy?: string
   sprints?: Sprint[]
 }
@@ -28,8 +29,9 @@ const REPEATS = [[null, 'Não repete'], ['diaria', 'Todo dia'], ['semanal', 'Tod
 const KINDS = [['Tarefa', 'task_alt', 'task'], ['Bug', 'bug_report', 'bug'], ['História', 'auto_stories', 'story']] as const
 const PRIORITIES = [['Alta', 'keyboard_double_arrow_up', 'high'], ['Média', 'drag_handle', 'medium'], ['Baixa', 'keyboard_arrow_down', 'low']] as const
 
-/** Quadro de detalhes: cada campo tem lugar fixo, e o vazio mostra a acao no proprio lugar. */
-export default function TaskProps({ task, columns, lanes, members, onChange, canEdit, labels, labeling, onLabeling, createdBy, sprints = [] }: Props) {
+/** Botoes de acao no topo e, abaixo, so o que esta preenchido. O resto entra pelo botao Adicionar. */
+export default function TaskProps({ task, columns, lanes, members, onChange, canEdit, labels, labeling, onLabeling, onChecklist, createdBy, sprints = [] }: Props) {
+  const [adding, setAdding] = useState(false)
   const owner = members.find((m) => m.id === task.assignee_id)
   const done = !!task.done || (columns.length > 1 && columns[columns.length - 1].id === task.column_id)
   const [state, stateName] = task.due ? dueState(task.due, done) : ['', 'Prazo']
@@ -73,41 +75,79 @@ export default function TaskProps({ task, columns, lanes, members, onChange, can
     </Chip>
   )
 
-  const row = (name: string, control: ReactNode) => (
-    <div className="prop"><span>{name}</span>{control}</div>
+  const labelsButton = (
+    <button type="button" className={chosen.length ? 'chip labels' : 'chip empty'} aria-expanded={labeling}
+      aria-label={`Etiquetas: ${chosen.map((l) => l.name).join(', ') || 'Vazio'}`} onClick={() => onLabeling(!labeling)}>
+      {chosen.length === 0 && plus}
+      {chosen.length === 0 ? <span>{invite('Adicionar')}</span> : chosen.map((l) => <span key={l.id} className="label" style={{ background: l.color }}>{l.name}</span>)}
+    </button>
   )
+  const priority = (
+    <ChipMenu label="Prioridade" value={task.priority} onChange={(value) => onChange({ priority: value })}
+      options={PRIORITIES.map(([value, icon, level]) => ({ value, label: value, icon: <span className={`card-priority ${level}`}><Icon name={icon} size={16} /></span> }))} />
+  )
+  const kind = (
+    <ChipMenu label="Tipo" value={task.kind ?? 'Tarefa'} onChange={(value) => onChange({ kind: value })}
+      options={KINDS.map(([value, icon, tone]) => ({ value, label: value, icon: <span className={`card-kind ${tone}`}><Icon name={icon} size={16} /></span> }))} />
+  )
+  const sprint = (
+    <ChipMenu label="Sprint" value={task.sprint_id ?? null} onChange={(sprint_id) => onChange({ sprint_id })}
+      empty={!task.sprint_id} options={[{ value: null as number | null, label: 'Fora de sprint' }, ...sprints.filter((s) => !s.closed_at || s.id === task.sprint_id).map((s) => ({ value: s.id as number | null, label: s.name }))]} />
+  )
+  const points = (
+    <ChipMenu label="Pontos" value={task.points ?? null} onChange={(value) => onChange({ points: value })}
+      empty={!task.points} options={[{ value: null as number | null, label: 'Sem pontos' }, ...POINTS.map((n) => ({ value: n as number | null, label: String(n) }))]} />
+  )
+  const repeat = (
+    <ChipMenu label="Repete" value={task.recurrence ?? null} onChange={(recurrence) => onChange({ recurrence })}
+      icon={task.recurrence ? <Icon name="repeat" size={16} /> : undefined} empty={!task.recurrence}
+      options={REPEATS.map(([value, label]) => ({ value: value as string | null, label }))} />
+  )
+
+  // Nome, controle, se esta preenchido e se o campo existe neste projeto
+  const fields: [string, ReactNode, boolean, boolean][] = [
+    ['Responsável', assignee, hasOwner, true],
+    ['Etiquetas', labelsButton, chosen.length > 0, true],
+    ['Início', start, !!task.start, true],
+    ['Prazo', due, !!task.due, true],
+    ['Prioridade', priority, true, true],
+    ['Tipo', kind, !!task.kind && task.kind !== 'Tarefa', true],
+    ['Raia', lane, hasLane, lanes.length > 0],
+    ['Sprint', sprint, !!task.sprint_id, sprints.length > 0],
+    ['Pontos', points, !!task.points, sprints.length > 0],
+    ['Solicitante', requester, !!task.requester, true],
+    ['Repete', repeat, !!task.recurrence, true],
+  ]
+  const rest = fields.filter(([, , filled, exists]) => exists && !filled)
+  const action = (icon: string, name: string) => <><Icon name={icon} size={16} />{name}</>
+
   return (
     <>
-      <div className="details" role="group" aria-label="Detalhes">
-        <div>
-          {row('Situação', <ChipMenu label="Situação" tone="status" value={task.column_id} onChange={(column_id) => onChange({ column_id })}
-            options={columns.map((c) => ({ value: c.id, label: c.name }))} />)}
-          {row('Prioridade', <ChipMenu label="Prioridade" value={task.priority} onChange={(priority) => onChange({ priority })}
-            options={PRIORITIES.map(([value, icon, level]) => ({ value, label: value, icon: <span className={`card-priority ${level}`}><Icon name={icon} size={16} /></span> }))} />)}
-          {row('Tipo', <ChipMenu label="Tipo" value={task.kind ?? 'Tarefa'} onChange={(kind) => onChange({ kind })}
-            options={KINDS.map(([value, icon, tone]) => ({ value, label: value, icon: <span className={`card-kind ${tone}`}><Icon name={icon} size={16} /></span> }))} />)}
-          {lanes.length > 0 && row('Raia', lane)}
-          {sprints.length > 0 && row('Sprint', <ChipMenu label="Sprint" value={task.sprint_id ?? null} onChange={(sprint_id) => onChange({ sprint_id })}
-            empty={!task.sprint_id} options={[{ value: null as number | null, label: 'Fora de sprint' }, ...sprints.filter((s) => !s.closed_at || s.id === task.sprint_id).map((s) => ({ value: s.id as number | null, label: s.name }))]} />)}
-          {sprints.length > 0 && row('Pontos', <ChipMenu label="Pontos" value={task.points ?? null} onChange={(points) => onChange({ points })}
-            empty={!task.points} options={[{ value: null as number | null, label: 'Sem pontos' }, ...POINTS.map((n) => ({ value: n as number | null, label: String(n) }))]} />)}
+      {canEdit && (
+        <div className="task-actions">
+          {rest.length > 0 && (
+            <button type="button" className="task-action" aria-expanded={adding} onClick={() => setAdding((v) => !v)}>{action('add', 'Adicionar')}</button>
+          )}
+          <button type="button" className="task-action" aria-expanded={labeling} onClick={() => onLabeling(!labeling)}>{action('sell', 'Etiquetas')}</button>
+          <Chip label="Datas" value={task.due ? day(task.due) : 'Sem prazo'} text="Datas" tone="task-action" icon={<Icon name="schedule" size={16} />}>
+            {(close) => <Calendar value={task.due} onPick={(date) => { close(); if (date !== task.due) onChange({ due: date }) }} />}
+          </Chip>
+          <button type="button" className="task-action" onClick={onChecklist}>{action('check_box', 'Checklist')}</button>
+          <Chip label="Atribuir" value={owner?.name ?? 'Ninguém'} text="Responsável" tone="task-action" icon={<Icon name="person_add" size={16} />}>
+            {(close) => <AssigneePicker members={members} value={task.assignee_id}
+              onPick={(assignee_id) => { close(); if (assignee_id !== task.assignee_id) onChange({ assignee_id }) }} />}
+          </Chip>
         </div>
-        <div>
-          {row('Responsável', assignee)}
-          {row('Solicitante', requester)}
-          {row('Início', start)}
-          {row('Prazo', due)}
-          {row('Repete', <ChipMenu label="Repete" value={task.recurrence ?? null} onChange={(recurrence) => onChange({ recurrence })}
-            icon={task.recurrence ? <Icon name="repeat" size={16} /> : undefined} empty={!task.recurrence}
-            options={REPEATS.map(([value, label]) => ({ value: value as string | null, label }))} />)}
-          {row('Etiquetas', (
-            <button type="button" className={chosen.length ? 'chip labels' : 'chip empty'} aria-expanded={labeling}
-              aria-label={`Etiquetas: ${chosen.map((l) => l.name).join(', ') || 'Vazio'}`} onClick={() => onLabeling(!labeling)}>
-              {chosen.length === 0 && plus}
-              {chosen.length === 0 ? <span>{invite('Adicionar')}</span> : chosen.map((l) => <span key={l.id} className="label" style={{ background: l.color }}>{l.name}</span>)}
-            </button>
-          ))}
+      )}
+      {adding && rest.length > 0 && (
+        <div className="task-add" role="group" aria-label="Adicionar ao cartão">
+          {rest.map(([name, control]) => <div key={name} className="prop"><span>{name}</span>{control}</div>)}
         </div>
+      )}
+      <div className="task-facts" role="group" aria-label="Detalhes">
+        {fields.filter(([, , filled, exists]) => filled && exists).map(([name, control]) => (
+          <div key={name} className="fact"><span>{name}</span>{control}</div>
+        ))}
       </div>
       {task.created_at && <p className="created">Criada {createdBy ? `por ${createdBy} ` : ''}em {fullDate(task.created_at)}</p>}
     </>

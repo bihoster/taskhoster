@@ -32,6 +32,21 @@ Projetos com raias mantêm as raias; os nomes das listas continuam uma vez no to
 | Filtro num painel à direita, com palavra-chave e caixas de marcar | Marcar mais de uma opção soma os resultados do mesmo grupo |
 | Automações numa janela grande, com as regras escritas como frase | Criar, editar e excluir continuam funcionando |
 
+## Etapa 4: ações da lista e seleção
+
+Incluída depois de um segundo lote de referências, no mesmo dia.
+
+| Item | Pronto quando |
+|---|---|
+| Menu da lista com "Adicionar cartão", "Mover todos os cartões", "Ordenar por" e "Arquivar todos os cartões" | Cada ação grava na auditoria; arquivar em massa pede confirmação |
+| Selecionar vários cartões no quadro e mudar a situação, o responsável ou arquivar | Usa a mesma alteração em massa da visão Lista |
+
+## Etapa 5: página de quadros
+
+| Item | Pronto quando |
+|---|---|
+| Projetos da área em blocos, com "Criar novo quadro" no fim | Clicar em um bloco abre o quadro |
+
 ## Fora deste plano
 
-Capa de cartão (retirada a pedido em 2026-12-23), Power-Ups, caixa de entrada, planejador e compartilhar. Automações e Sprints continuam no menu "+ Novo", como pedido em 2026-12-28.
+Capa de cartão (retirada a pedido em 2026-12-23), modelos de cartão, fixar e seguir lista, copiar lista, Power-Ups, caixa de entrada, planejador e compartilhar. Automações e Sprints continuam no menu "+ Novo", como pedido em 2026-12-28.

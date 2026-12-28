@@ -55,8 +55,10 @@ test('mostra as tarefas do projeto e grava a mudança de situação', async () =
   })
   render(<App />)
   fireEvent.click(await screen.findByText('Formulário'))
+  // O historico comeca recolhido
+  fireEvent.click(await screen.findByRole('button', { name: 'Mostrar detalhes' }))
   expect(await screen.findByText(/criou a tarefa/)).toBeDefined()
-  fireEvent.click(screen.getByRole('button', { name: 'Situação: A fazer' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Lista: A fazer' }))
   fireEvent.click(screen.getByRole('option', { name: 'Concluído' }))
   await waitFor(() => expect(calls.find((c) => c.method === 'PATCH')?.body).toBe('{"column_id":2}'))
 })
