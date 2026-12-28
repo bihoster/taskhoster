@@ -6,7 +6,13 @@ Em construção: já há quadros, tarefas, comentários, permissões, auditoria 
 
 ## Instalação
 
-Precisa só do Docker. Baixe o [docker-compose.yml](docker-compose.yml) e, na mesma pasta:
+Precisa só do Docker. Enquanto o repositório for privado, a imagem também é: entre antes no registro com um token do GitHub que tenha `read:packages`.
+
+```bash
+docker login ghcr.io -u SEU_USUARIO
+```
+
+Baixe o [docker-compose.yml](docker-compose.yml) e, na mesma pasta:
 
 ```bash
 docker compose up -d
@@ -14,7 +20,7 @@ docker compose up -d
 
 Abra `http://localhost:8090` e crie o administrador na primeira tela. **Faça isso logo**: até lá, quem abrir o endereço pode criar essa conta.
 
-Enquanto não houver uma versão publicada, monte a imagem a partir do código:
+Para montar a imagem a partir do código, sem usar a publicada:
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
