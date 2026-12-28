@@ -14,7 +14,7 @@ test('soltar um cartão em Hoje muda o prazo dele', async () => {
     if (init?.method === 'PATCH') calls.push({ path, body: init.body as string })
     return new Response(JSON.stringify(path.endsWith('my-tasks') ? [task] : []), { status: 200 })
   })
-  render(<MyTasks onOpen={() => undefined} areas={[]} access={{ system: [], areas: {} } as never} onBoard={() => undefined} />)
+  render(<MyTasks onOpen={() => undefined} />)
   await screen.findByText('Formulário')
   const dataTransfer = { types: ['application/x-th-mine'], getData: () => '7', setData: () => undefined }
   fireEvent.drop(screen.getByRole('region', { name: 'Hoje' }), { dataTransfer })

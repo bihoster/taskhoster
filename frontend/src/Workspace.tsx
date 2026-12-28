@@ -134,7 +134,7 @@ export default function Workspace({ user, onUser, onLogout }: Props) {
               {page === 'account' ? (
                 <Account user={user} onUser={onUser} areas={areas} />
               ) : page === 'mine' ? (
-                <MyTasks onOpen={openTask} areas={areas} access={access} onBoard={openBoard} />
+                <MyTasks onOpen={openTask} />
               ) : page === 'boards' ? (
                 <>
                   <PageTitle icon="view_kanban">Quadros</PageTitle>

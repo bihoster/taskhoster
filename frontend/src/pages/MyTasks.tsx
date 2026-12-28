@@ -1,9 +1,8 @@
 import { useEffect, useState, type DragEvent } from 'react'
-import { api, type Access, type MyTask, type Workspace } from '../api.ts'
+import { api, type MyTask } from '../api.ts'
 import { dueState } from '../components/Card.tsx'
 import Icon from '../components/Icon.tsx'
 import PageTitle from '../components/PageTitle.tsx'
-import MyBoards from '../components/MyBoards.tsx'
 import { useToast } from '../toast.ts'
 import { day, shortDay } from '../format.ts'
 import { keep, useAutoRefresh } from '../hooks/useAutoRefresh.ts'
@@ -40,10 +39,10 @@ const CARD = 'application/x-th-mine'
 
 const where = (t: MyTask) => (t.area === t.project ? t.area : `${t.area} / ${t.project}`)
 
-type Props = { onOpen: (task: MyTask) => void; areas: Workspace[]; access: Access; onBoard: (areaId: number, projectId: number) => void }
+type Props = { onOpen: (task: MyTask) => void }
 
-/** Inicio da pessoa: o que esta com ela, de todas as areas, e os quadros logo abaixo. */
-export default function MyTasks({ onOpen, areas, access, onBoard }: Props) {
+/** Inicio da pessoa: o que esta com ela, de todas as areas. */
+export default function MyTasks({ onOpen }: Props) {
   const toast = useToast()
   const [view, setView] = useState(() => localStorage.getItem('th_home_view') ?? 'board')
   const [over, setOver] = useState('')
@@ -155,7 +154,6 @@ export default function MyTasks({ onOpen, areas, access, onBoard }: Props) {
           </ul>
         </section>
       ))}
-      <MyBoards areas={areas} access={access} onOpen={onBoard} />
     </>
   )
 }
