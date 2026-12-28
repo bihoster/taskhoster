@@ -6,7 +6,7 @@ afterEach(cleanup)
 
 it('leva ao BI e a pagina de servicos do portal', () => {
   render(<AppsMenu portal="https://bi.exemplo.com/" />)
-  fireEvent.click(screen.getByRole('button', { name: 'Módulos' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Serviços' }))
   expect(screen.getByRole('link', { name: /BI/ }).getAttribute('href')).toBe('https://bi.exemplo.com')
-  expect(screen.getByRole('link', { name: /Outros serviços/ }).getAttribute('href')).toBe('https://bi.exemplo.com/services')
+  expect(screen.getByRole('link', { name: /Ver todos/ }).getAttribute('href')).toBe('https://bi.exemplo.com/services')
 })

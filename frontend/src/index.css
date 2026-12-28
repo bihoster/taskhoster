@@ -823,10 +823,6 @@ fieldset.plain:disabled textarea.title:hover { border-color: transparent; }
 .home-tile:hover { box-shadow: var(--shadow-md); }
 .home-tile small { font-size: 12px; font-weight: 400; color: var(--color-text-muted); }
 .home-tile.new { align-items: center; justify-content: center; border: 1px dashed var(--color-border); background: transparent; color: var(--color-text-muted); font-weight: 600; }
-/* Topo com a busca no meio */
-.topbar-center { display: flex; flex: 1; align-items: center; justify-content: center; gap: 8px; min-width: 0; padding: 0 16px; }
-.topbar-center .search-bar { flex: 1; width: auto; max-width: 720px; }
-.topbar-center .search-bar-input { width: 100%; }
 /* Cabecalho do quadro: membros, automacao, filtro, estrela, compartilhar e menu */
 .board-bar .project-trigger { padding-left: 4px; }
 .board-members { display: inline-flex; align-items: center; margin-right: 6px; }
@@ -851,8 +847,6 @@ button.sidebar-sub { padding-left: 20px; font-size: 13px; }
 .home-search { width: 100%; max-width: 320px; }
 @media (hover: none) { .home-star { opacity: 1; } }
 @media (max-width: 700px) {
-  .topbar-center { justify-content: flex-end; padding: 0 4px; }
-  .topbar-center .search-bar { flex: none; max-width: none; }
   .board-share .wide-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .board-members { display: none; }
   .board-bar-end { justify-content: flex-end; }

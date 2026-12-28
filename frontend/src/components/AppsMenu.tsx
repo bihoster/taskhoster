@@ -8,12 +8,14 @@ export default function AppsMenu({ portal }: { portal: string }) {
 
   return (
     <div ref={containerRef} className="topbar-menu">
-      <button ref={triggerRef} type="button" className="btn btn-ghost" title="Módulos" aria-label="Módulos"
-        aria-haspopup="true" aria-expanded={open} onClick={() => setOpen((v) => !v)}><Icon name="apps" /></button>
+      <button ref={triggerRef} type="button" className="btn btn-ghost apps-menu-trigger" title="Serviços" aria-label="Serviços"
+        aria-haspopup="true" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        <span className="account-menu-grid"><span /><span /><span /><span /></span>
+      </button>
       {open && (
         <div className="topbar-menu-dropdown">
           <a className="topbar-menu-item" href={base}><Icon name="bar_chart" size={18} />BI</a>
-          <a className="topbar-menu-item" href={`${base}/services`}><Icon name="grid_view" size={18} />Outros serviços</a>
+          <a className="topbar-menu-item" href={`${base}/services`}><Icon name="grid_view" size={18} />Ver todos</a>
         </div>
       )}
     </div>

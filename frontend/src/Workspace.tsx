@@ -107,8 +107,6 @@ export default function Workspace({ user, onUser, onLogout }: Props) {
             <img src={brand.logo_url ?? '/icon.svg'} alt="" className="topbar-logo" />
             <span className="topbar-brand-name">{brand.company_name}</span>
           </button>
-        </div>
-        <div className="topbar-center">
           <SearchBar onOpen={openTask} />
         </div>
         <div className="flex-row gap-sm">
