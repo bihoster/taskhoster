@@ -161,7 +161,7 @@ export default function People({ me, access, areas, area, onArea, onSaved, onLef
           onClose={() => setPermissionsOf(undefined)} onSaved={onSaved} />
       )}
       {adding && (
-        <AddPerson areas={open} areaId={area && !area.public ? area.id : undefined} manage={manage}
+        <AddPerson areas={open} areaId={area && !area.public ? area.id : undefined} allAreas={areas} canGroup={editAll} manage={manage}
           onClose={() => setAdding(false)} onChange={async () => { await onSaved(); await load() }} />
       )}
     </div>
