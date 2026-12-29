@@ -3,6 +3,7 @@ export type Security = 'starttls' | 'ssl' | 'none'
 export type EmailSettings = {
   host: string | null; port: number; security: Security; username: string | null; password_configured: boolean
   from_email: string | null; from_name: string | null; allowed_domains: string | null; configured: boolean; logo_url: string | null
+  portal?: string | null // sob o BIHoster, quem envia e o portal
 }
 
 export type EmailTemplate = {

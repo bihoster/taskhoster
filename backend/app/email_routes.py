@@ -9,7 +9,7 @@ from typing import Literal
 from sqlalchemy.orm import Session
 
 from app import db as database
-from app import mail_templates, mailer, security
+from app import bihoster, mail_templates, mailer, security
 from app.appearance import MAX_BYTES, MEDIA, SIGNATURES
 from app.db import get_db
 from app.models import EmailSettings, EmailTemplate, User
@@ -61,6 +61,11 @@ class TextsTest(TextsIn):
 def _out(db: Session) -> dict:
     row = mailer.settings(db)
     values = {field: getattr(row, field) for field in LABELS}
+    if bihoster.enabled():
+        # O servidor daqui nao vale: o que a tela mostra e se o portal consegue enviar
+        return dict.fromkeys(LABELS) | {"port": 587, "security": "starttls", "password_configured": False,
+                                        "configured": bihoster.mail_configured(), "logo_url": None,
+                                        "portal": bihoster.portal()}
     return values | {"port": row.port or 587, "security": row.security or "starttls",
                      "password_configured": bool(row.password), "configured": mailer.configured(row),
                      "logo_url": "/api/email/logo" if row.logo else None}
@@ -71,6 +76,11 @@ def _log(db: Session, user: User, detail: str, action: str = "configuracao_alter
     db.commit()
 
 
+def _own_server() -> None:
+    if bihoster.enabled():
+        raise HTTPException(400, "O envio de e-mail \u00e9 configurado no BIHoster")
+
+
 @router.get("")
 def read(db: Session = Depends(get_db)):
     return _out(db)
@@ -78,6 +88,7 @@ def read(db: Session = Depends(get_db)):
 
 @router.put("")
 def change(data: SettingsIn, user: User = Depends(administrator), db: Session = Depends(get_db)):
+    _own_server()
     row = mailer.settings(db)
     changed = []
     sent = data.model_dump(exclude_unset=True)
@@ -146,6 +157,7 @@ def logo(db: Session = Depends(get_db)):
 @router.post("/logo")
 def upload(file: UploadFile, x_taskhoster: str | None = Header(default=None),
            user: User = Depends(administrator), db: Session = Depends(get_db)):
+    _own_server()
     if x_taskhoster is None:
         raise HTTPException(400, "Envio recusado")
     content = file.file.read(MAX_BYTES + 1)

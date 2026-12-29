@@ -12,6 +12,8 @@ import re
 import time
 from zoneinfo import available_timezones
 
+import httpx
+
 HEADER = "x-bh-identity"
 # Folga para relogios um pouco diferentes
 CLOCK_SKEW = 30
@@ -28,6 +30,49 @@ def enabled() -> bool:
 def portal() -> str | None:
     """Endereco do BIHoster, para onde vai quem clica em Sair."""
     return (os.environ.get("BIHOSTER_PORTAL_URL", "").strip().rstrip("/") or None) if enabled() else None
+
+
+class PortalError(Exception):
+    """Falha ao falar com o portal, com mensagem segura para mostrar na tela."""
+
+
+def _mail_call(suffix: str, payload: dict) -> httpx.Response:
+    """Pedido assinado para o envio de e-mail do portal. O "mail." separa esta assinatura da de identidade."""
+    address = portal()
+    if not address:
+        raise PortalError("O endere\u00e7o do portal n\u00e3o foi informado a este servi\u00e7o")
+    # O nome com que o portal instala este servico
+    slug = os.environ.get("BIHOSTER_SERVICE_SLUG", "").strip() or "taskhoster"
+    body = json.dumps(payload).encode()
+    timestamp = str(int(time.time()))
+    digest = hmac.new(key().encode(), f"mail.{slug}.{timestamp}.".encode() + body, hashlib.sha256).digest()
+    headers = {"content-type": "application/json", "x-bh-timestamp": timestamp,
+               "x-bh-signature": base64.urlsafe_b64encode(digest).decode().rstrip("=")}
+    try:
+        response = httpx.post(f"{address}/api/service-mail/{slug}{suffix}", content=body, headers=headers, timeout=60)
+    except httpx.HTTPError:
+        raise PortalError("N\u00e3o foi poss\u00edvel falar com o portal") from None
+    if response.status_code >= 400:
+        detail = None
+        try:
+            detail = response.json().get("detail")
+        except (ValueError, AttributeError):
+            pass
+        if response.status_code == 404:
+            detail = "O portal ainda n\u00e3o envia e-mails deste servi\u00e7o. Atualize o BIHoster."
+        raise PortalError(detail if isinstance(detail, str) else "O portal recusou o envio")
+    return response
+
+
+def send_mail(to: str, subject: str, text: str, page: str) -> None:
+    _mail_call("", {"to": to, "subject": subject, "text": text, "html": page})
+
+
+def mail_configured() -> bool:
+    try:
+        return _mail_call("/status", {}).json().get("configured") is True
+    except (PortalError, ValueError, AttributeError):
+        return False
 
 
 def _decode(text: str) -> bytes:

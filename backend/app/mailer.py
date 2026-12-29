@@ -13,7 +13,7 @@ from cryptography.fernet import Fernet, InvalidToken
 from sqlalchemy import event
 from sqlalchemy.orm import Session
 
-from app import db as database
+from app import bihoster, db as database
 from app import mail_templates
 from app.appearance import MEDIA, current
 from app.models import EmailSettings, EmailTemplate
@@ -45,10 +45,16 @@ def settings(db: Session) -> EmailSettings:
 
 
 def configured(row: EmailSettings) -> bool:
+    # Sob o portal quem sabe do servidor e ele: sem SMTP la, o envio falha e fica no registro
+    if bihoster.enabled():
+        return True
     return bool(row.host and row.from_email)
 
 
 def domain_allowed(row: EmailSettings, address: str) -> bool:
+    # Sob o portal a regra e dele: so recebe quem tem conta
+    if bihoster.enabled():
+        return True
     domains = [d.strip().lower() for d in (row.allowed_domains or "").split(",") if d.strip()]
     return not domains or address.rsplit("@", 1)[-1].lower() in domains
 
@@ -75,6 +81,8 @@ def compose(db: Session, key: str, values: dict[str, str], link: str | None, tex
     source = None
     if logo:
         source = f"data:{logo[1]};base64,{base64.b64encode(logo[0]).decode()}" if preview else "cid:logo"
+    elif bihoster.enabled() and not preview:
+        source = "cid:logo"  # o portal anexa o logo dele
     subject, plain, page = mail_templates.render(
         texts or texts_of(db, key), values | {"empresa": brand["company_name"]}, brand["company_name"],
         brand["primary_color"], link, source)
@@ -82,6 +90,8 @@ def compose(db: Session, key: str, values: dict[str, str], link: str | None, tex
 
 
 def server_of(row: EmailSettings) -> dict:
+    if bihoster.enabled():
+        return {"portal": True}
     try:
         password = _fernet().decrypt(row.password.encode()).decode() if row.password else None
     except InvalidToken:
@@ -91,6 +101,12 @@ def server_of(row: EmailSettings) -> dict:
 
 
 def send(server: dict, to: str, content: dict) -> None:
+    if server.get("portal"):
+        try:
+            bihoster.send_mail(to, content["subject"], content["text"], content["html"])
+        except bihoster.PortalError as error:
+            raise EmailError(str(error)) from None
+        return
     message = EmailMessage()
     message["From"] = formataddr((" ".join((server["from_name"] or "").split()), server["from_email"]))
     message["To"] = to

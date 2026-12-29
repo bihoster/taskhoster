@@ -168,20 +168,27 @@ export default function EmailTab() {
   if (failed) return <p className="auth-error">Não foi possível carregar as configurações de e-mail.</p>
   if (!settings) return <p className="muted">Carregando...</p>
   const close = () => setEditing(undefined)
+  const portal = settings.portal
 
   return (
     <div className="brand-layout">
       <div className="settings-section">
         <h2 className="settings-section-title">Servidor e envio</h2>
-        <p className="settings-section-desc">O servidor usado para enviar os avisos do sistema por e-mail. Abra uma parte para ajustar e salvar.</p>
+        <p className="settings-section-desc">
+          {portal ? 'Os avisos saem pelo e-mail configurado no BIHoster e chegam s\u00f3 a quem tem conta nele.'
+            : 'O servidor usado para enviar os avisos do sistema por e-mail. Abra uma parte para ajustar e salvar.'}
+        </p>
         <SettingsRowList rows={[
-          { key: 'server', label: 'Servidor de e-mail (SMTP)', description: 'O servidor que envia os avisos, o remetente e os domínios que podem receber.',
+          portal ? { key: 'server', label: 'Servidor de e-mail (SMTP)', description: 'Configurado na Administra\u00e7\u00e3o do BIHoster, para o portal e os servi\u00e7os.',
+            status: settings.configured ? 'Configurado' : 'N\u00e3o configurado', highlight: settings.configured,
+            actionLabel: 'Abrir', ariaLabel: 'Abrir o e-mail no BIHoster', onEdit: () => window.location.assign(`${portal}/settings?tab=email`) }
+          : { key: 'server', label: 'Servidor de e-mail (SMTP)', description: 'O servidor que envia os avisos, o remetente e os domínios que podem receber.',
             summary: settings.configured ? `${settings.host}:${settings.port} · de ${settings.from_email}` : 'Informe o servidor e o e-mail de origem para poder enviar.',
             status: settings.configured ? 'Configurado' : 'Não configurado', highlight: settings.configured, onEdit: () => setEditing('server') },
           { key: 'test', label: 'E-mail de teste', description: 'Manda um e-mail para você conferir se o servidor está funcionando.',
             actionLabel: 'Enviar', ariaLabel: 'Enviar e-mail de teste', onEdit: () => setEditing('test'), disabled: !settings.configured },
-          { key: 'logo', label: 'Logo dos e-mails', description: 'O logo do topo dos e-mails. Sem um logo próprio, usa o da marca.',
-            status: settings.logo_url ? 'Personalizado' : 'Padrão', highlight: !!settings.logo_url, onEdit: () => setEditing('logo') },
+          ...(portal ? [] : [{ key: 'logo', label: 'Logo dos e-mails', description: 'O logo do topo dos e-mails. Sem um logo próprio, usa o da marca.',
+            status: settings.logo_url ? 'Personalizado' : 'Padrão', highlight: !!settings.logo_url, onEdit: () => setEditing('logo') }]),
         ]} />
       </div>
 
