@@ -48,6 +48,9 @@ Pessoas no projeto:
 - Tarefa de outra pessoa não é tomada: só depois de liberada, ou por um administrador.
 - Assumir uma tarefa num projeto livre torna a pessoa responsável pelo projeto; num projeto com responsável, não.
 
+Regras fechadas na P3: quem só lê não assume; o gestor do quadro pode o mesmo que o administrador; projeto encerrado não
+recebe tarefa nova.
+
 Tempo: medido por tarefa, automático enquanto ela está em Fazendo, só em horário de expediente, com correção manual.
 Em revisão não conta. O tempo do projeto é a soma das tarefas e continua guardado se o projeto trocar de mãos.
 
@@ -57,7 +60,7 @@ Etapas de construção, cada uma publicada e aprovada antes da próxima:
 |---|---|---|
 | P1 (feita) | Pastas, com acesso em cascata | Quem tem acesso à pasta vê os projetos dela, e projeto restrito continua escondido |
 | P2 (feita) | Painel de projetos em lista e em quadros, com busca, filtros e favoritos | Achar um projeto entre 50 sem abrir quadro por quadro |
-| P3 | Situações, dono, responsáveis, Assumir e Liberar | O ciclo completo funciona pelos três pontinhos e arrastando |
+| P3 (feita) | Situações, dono, responsáveis, Assumir e Liberar | O ciclo completo funciona pelos três pontinhos e arrastando |
 | P4 | Assumir tarefa e tempo automático | O tempo por tarefa e por projeto aparece e pode ser corrigido |
 | P5 | Converter em projetos (só administrador) | Mostra como vai ficar antes; quadros antigos ficam arquivados, não apagados |
 

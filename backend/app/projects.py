@@ -115,9 +115,14 @@ def list_projects(archived: bool = False, workspace: Workspace = Depends(member_
     hidden = Project.archived.is_(True) if archived else Project.archived.is_not(True)
     projects = db.scalars(select(Project).where(Project.workspace_id == workspace.id, hidden, Project.id.in_(open_projects(user.id)))
                           .order_by(Project.name))
+    projects = list(projects)
+    from app.lifecycle import responsibles_of  # lifecycle importa este modulo
+    people = responsibles_of(db, workspace.id, [p.id for p in projects])
     return [ProjectListOut(id=p.id, name=p.name, description=p.description, tasks=counts.get(p.id, 0), created_at=p.created_at,
                            **({"open": pending[p.id].open, "overdue": pending[p.id].overdue, "next_due": pending[p.id].next_due} if p.id in pending else {}),
                            restricted=base_of(db, p) == 0, manage=manages(db, user, p), folder_id=p.folder_id,
+                           situation=p.situation or "planejado", owner_id=p.owner_id, responsibles=people.get(p.id, []),
+                           edit="tarefa.editar" in access.keys_for(db, user, workspace.id, p.id),
                            keys=sorted(access.keys_for(db, user, workspace.id, p.id) & access.BOARD_KEYS))
             for p in projects]
 
@@ -127,7 +132,7 @@ def new_project(data: NewProject, workspace: Workspace = Depends(member_workspac
                 user: User = Depends(security.current_user), db: Session = Depends(get_db)):
     access.require(db, user, "quadro.criar", workspace.id)
     folder_for(db, user, workspace, data.folder_id)
-    project = Project(workspace_id=workspace.id, name=data.name, folder_id=data.folder_id)
+    project = Project(workspace_id=workspace.id, name=data.name, folder_id=data.folder_id, owner_id=user.id)
     db.add(project)
     db.flush()
     db.add_all(BoardColumn(project_id=project.id, name=name, position=i) for i, name in enumerate(DEFAULT_COLUMNS))
@@ -242,6 +247,8 @@ def new_task(project_id: int, data: NewTask, workspace: Workspace = Depends(memb
              user: User = Depends(security.current_user), db: Session = Depends(get_db)):
     access.require(db, user, "tarefa.criar", workspace.id)
     project = _project(db, workspace, project_id)
+    if project.situation == "encerrado":
+        raise HTTPException(409, "O projeto está encerrado. Reabra para criar tarefas.")
     column = _column(db, project.id, data.column_id)
     lane_id = _lane(db, project.id, data.lane_id).id if data.lane_id is not None else None
     task = Task(project_id=project.id, column_id=column.id, lane_id=lane_id, title=data.title,

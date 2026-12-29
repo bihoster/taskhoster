@@ -106,6 +106,14 @@ class NewProject(Named):
     folder_id: int | None = None
 
 
+class Responsible(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    picture_url: str | None = None
+
+
 class ProjectOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -127,6 +135,11 @@ class ProjectListOut(ProjectOut):
     keys: list[str] = []
     manage: bool = False
     folder_id: int | None = None
+    situation: str = "planejado"
+    owner_id: int | None = None
+    responsibles: list[Responsible] = []
+    # Se quem pediu pode editar tarefas, e entao assumir um projeto livre
+    edit: bool = False
 
 
 class ProjectPatch(BaseModel):

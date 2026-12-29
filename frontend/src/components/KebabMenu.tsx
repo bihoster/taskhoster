@@ -27,11 +27,14 @@ export default function KebabMenu({
     if (open) return close();
     if (floating && triggerRef.current) {
       const rect = triggerRef.current.getBoundingClientRect();
-      // Perto do rodape, abre para cima para a janela caber
-      const opensUp = window.innerHeight - rect.bottom < 280 && rect.top > 280;
+      // Abre para o lado com mais espaco quando embaixo e curto, e rola se ainda assim nao couber
+      const below = window.innerHeight - rect.bottom;
+      const opensUp = below < 420 && rect.top > below;
       setFloatStyle({
         position: "fixed",
         right: window.innerWidth - rect.right,
+        maxHeight: (opensUp ? rect.top : below) - 12,
+        overflowY: "auto",
         // O CSS da classe define top; ao abrir para cima o top precisa voltar a auto, senao top e bottom juntos
         // jogam a janela para fora da tela com altura quase zero
         ...(opensUp ? { top: "auto", bottom: window.innerHeight - rect.top + 4 } : { top: rect.bottom + 4 }),
@@ -54,14 +57,17 @@ export default function KebabMenu({
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") close();
     }
+    function scrolled(event: Event) {
+      if (!containerRef.current?.contains(event.target as Node)) close();
+    }
     document.addEventListener("mousedown", handleClickOutside);
     document.addEventListener("keydown", handleKeyDown);
     if (floating) {
-      window.addEventListener("scroll", close, true);
+      window.addEventListener("scroll", scrolled, true);
       window.addEventListener("resize", close);
     }
     return () => {
-      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("scroll", scrolled, true);
       window.removeEventListener("resize", close);
       document.removeEventListener("mousedown", handleClickOutside);
       document.removeEventListener("keydown", handleKeyDown);

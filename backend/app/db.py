@@ -91,12 +91,18 @@ def _add_board_columns(bind) -> None:
     with bind.begin() as connection:
         columns = (("projects", "base_level", "INTEGER"), ("project_access", "level", "INTEGER NOT NULL DEFAULT 3"),
                    ("audit_log", "project_id", "INTEGER"), ("project_access", "keys", "VARCHAR(200)"),
-                   ("projects", "deleted", "BOOLEAN"), ("projects", "folder_id", "INTEGER"))
+                   ("projects", "deleted", "BOOLEAN"), ("projects", "folder_id", "INTEGER"),
+                   ("projects", "situation", "VARCHAR(12)"), ("projects", "owner_id", "INTEGER"))
         for table, column, kind in columns:
             existing = {row[1] for row in connection.exec_driver_sql(f"PRAGMA table_info({table})")}
             if not existing or column in existing:
                 continue
             connection.exec_driver_sql(f"ALTER TABLE {table} ADD COLUMN {column} {kind}")
+            # O dono dos quadros que ja existem e quem aparece na auditoria criando cada um
+            if column == "owner_id" and connection.exec_driver_sql("PRAGMA table_info(audit_log)").first():
+                connection.exec_driver_sql(
+                    "UPDATE projects SET owner_id = (SELECT actor_id FROM audit_log a WHERE a.project_id = projects.id "
+                    "AND a.action = 'projeto_criado' ORDER BY a.id LIMIT 1)")
             # Criar quadros saiu de "Organizar o quadro": quem tinha continua criando. Roda so nesta atualizacao,
             # para nao devolver a permissao depois que alguem a tirar
             if column == "base_level" and connection.exec_driver_sql("PRAGMA table_info(grants)").first():

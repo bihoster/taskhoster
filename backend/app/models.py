@@ -130,6 +130,10 @@ class Project(Base):
     workspace_id: Mapped[int] = mapped_column(ForeignKey("workspaces.id"))
     name: Mapped[str] = mapped_column(String(80))
     description: Mapped[str | None] = mapped_column(Text)
+    # planejado, andamento, manutencao, pausado ou encerrado. Vazio vale planejado
+    situation: Mapped[str | None] = mapped_column(String(12))
+    # Quem criou: manda no quadro junto com os responsaveis
+    owner_id: Mapped[int | None]
     # Vazio: fora de pasta
     folder_id: Mapped[int | None] = mapped_column(ForeignKey("folders.id"))
     # Nivel do restante da area neste quadro (0 sem acesso a 3 editor). Vazio: segue a pasta, ou a area
@@ -140,6 +144,16 @@ class Project(Base):
     # antiga passar a apontar para ele
     deleted: Mapped[bool | None] = mapped_column(default=False)
     created_at: Mapped[datetime] = mapped_column(default=now)
+
+
+class ProjectResponsible(Base):
+    """Quem cuida de um projeto. Sem ninguem, o projeto esta livre."""
+
+    __tablename__ = "project_responsibles"
+
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    since: Mapped[datetime] = mapped_column(default=now)
 
 
 class ProjectAccess(Base):
