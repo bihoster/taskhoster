@@ -75,7 +75,7 @@ export default function AreaBoard({ area, target, access, userId, areas, onBoard
   const [switching, setSwitching] = useState(false)
   const [stars, setStars] = useState(readStars)
   const closeMenu = useCallback(() => setMenuOpen(false), [])
-  const [projectAction, setProjectAction] = useState<'rename' | 'archive' | 'about' | 'share'>()
+  const [projectAction, setProjectAction] = useState<'archive' | 'about' | 'share'>()
   const [archivedProjects, setArchivedProjects] = useState<Project[]>([])
 
   const project = projects?.find((p) => p.id === projectId) ?? projects?.[0]
@@ -286,13 +286,8 @@ export default function AreaBoard({ area, target, access, userId, areas, onBoard
     }
   }
 
-  async function renameProject(name: string) {
-    await api(`${base}/projects/${project!.id}`, 'PATCH', { name })
-    await loadProjects()
-  }
-
-  async function describeProject(description: string) {
-    await api(`${base}/projects/${project!.id}`, 'PATCH', { description })
+  async function changeProject(change: { name?: string; description?: string }) {
+    await api(`${base}/projects/${project!.id}`, 'PATCH', change)
     await loadProjects()
   }
 
@@ -393,7 +388,7 @@ export default function AreaBoard({ area, target, access, userId, areas, onBoard
               <ProjectPicker projects={projects} current={project}
                 onPick={(id) => { setProjectId(id); setOpenId(null); setFilter(NO_FILTER); setSelected(null) }}
                 onNew={can(access, 'quadro.criar', area.id) ? () => setNaming('project') : undefined}
-                onRename={allowed('projeto.criar') ? () => setProjectAction('rename') : undefined}
+                onAbout={() => setProjectAction('about')}
                 onArchive={allowed('projeto.criar') ? () => setProjectAction('archive') : undefined}
                 archived={archivedProjects} onRestore={allowed('projeto.criar') ? (id) => void archiveProject(id, false) : undefined} />
             </>
@@ -512,13 +507,10 @@ export default function AreaBoard({ area, target, access, userId, areas, onBoard
         <NameModal title={renaming.kind === 'column' ? 'Renomear coluna' : 'Renomear raia'} label="Nome" initial={renaming.name}
           onClose={() => setRenaming(undefined)} onSave={(name) => rename(renaming, name)} />
       )}
-      {project && projectAction === 'rename' && (
-        <NameModal title="Renomear projeto" label="Nome" initial={project.name} maxLength={60}
-          onClose={() => setProjectAction(undefined)} onSave={renameProject} />
-      )}
       {project && projectAction === 'about' && (
-        <AboutBoard name={project.name} initial={project.description ?? ''} canEdit={allowed('projeto.criar')}
-          onClose={() => setProjectAction(undefined)} onSave={describeProject} />
+        <AboutBoard key={project.id} project={project} area={area.name} columns={board?.columns ?? []} tasks={board?.tasks ?? []} members={members}
+          canEdit={allowed('projeto.criar')} onClose={() => setProjectAction(undefined)} onSave={changeProject}
+          onShare={canShare ? () => setProjectAction('share') : undefined} />
       )}
       {project && projectAction === 'share' && (
         <BoardAccess areaId={area.id} projectId={project.id} name={project.name} me={userId} isPublic={!!area.public}
@@ -535,8 +527,7 @@ export default function AreaBoard({ area, target, access, userId, areas, onBoard
         <BoardMenu onClose={closeMenu} items={[
           { icon: project.restricted ? 'lock' : 'person_add', label: 'Compartilhar', onSelect: () => setProjectAction('share'), show: canShare },
           { icon: 'star', label: stars.includes(project.id) ? 'Tirar a estrela' : 'Marcar com estrela', onSelect: () => setStars(toggleStar(project.id)), show: true },
-          { icon: 'info', label: 'Sobre este quadro', onSelect: () => setProjectAction('about'), show: allowed('projeto.criar') || !!project.description },
-          { icon: 'edit', label: 'Renomear quadro', onSelect: () => setProjectAction('rename'), show: allowed('projeto.criar') },
+          { icon: 'info', label: 'Sobre o quadro', onSelect: () => setProjectAction('about'), show: true },
           { icon: 'bolt', label: rules.length ? `Automação (${rules.length})` : 'Automação', onSelect: () => setShowRules(true), show: !!board && allowed('projeto.criar'), divider: true },
           { icon: 'sprint', label: 'Sprints', onSelect: () => setShowSprints(true), show: !!board && allowed('projeto.criar') },
           { icon: 'table_rows', label: 'Nova raia', onSelect: () => setNaming('lane'), show: allowed('projeto.criar') },

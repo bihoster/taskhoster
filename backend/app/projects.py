@@ -96,7 +96,7 @@ def list_projects(archived: bool = False, workspace: Workspace = Depends(member_
     hidden = Project.archived.is_(True) if archived else Project.archived.is_not(True)
     projects = db.scalars(select(Project).where(Project.workspace_id == workspace.id, hidden, Project.id.in_(open_projects(user.id)))
                           .order_by(Project.name))
-    return [ProjectListOut(id=p.id, name=p.name, description=p.description, tasks=counts.get(p.id, 0),
+    return [ProjectListOut(id=p.id, name=p.name, description=p.description, tasks=counts.get(p.id, 0), created_at=p.created_at,
                            restricted=p.base_level == 0, manage=manages(db, user, p),
                            keys=sorted(access.keys_for(db, user, workspace.id, p.id) & access.BOARD_KEYS))
             for p in projects]

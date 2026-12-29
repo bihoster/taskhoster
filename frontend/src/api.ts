@@ -85,7 +85,7 @@ export type MyTask = { assignee?: string | null;
   area: string
   project: string
 }
-export type Project = { id: number; name: string; tasks?: number; description?: string | null; restricted?: boolean; keys?: string[]; manage?: boolean }
+export type Project = { id: number; name: string; tasks?: number; description?: string | null; restricted?: boolean; keys?: string[]; manage?: boolean; created_at?: string }
 export type Column = { id: number; name: string }
 export type Lane = Column
 export type Task = {

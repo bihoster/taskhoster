@@ -9,15 +9,15 @@ type Props = {
   current: Project
   onPick: (id: number) => void
   onNew?: () => void
-  // So aparecem para quem pode organizar o quadro
-  onRename?: () => void
+  onAbout?: () => void
+  // So aparece para quem pode organizar o quadro
   onArchive?: () => void
   archived?: Project[]
   onRestore?: (id: number) => void
 }
 
 /** Nome do projeto que abre a lista de todos, com busca. */
-export default function ProjectPicker({ projects, current, onPick, onNew, onRename, onArchive, archived = [], onRestore }: Props) {
+export default function ProjectPicker({ projects, current, onPick, onNew, onAbout, onArchive, archived = [], onRestore }: Props) {
   const { open, setOpen, containerRef, triggerRef } = useDropdownMenu()
   const [query, setQuery] = useState('')
   const found = projects.filter((p) => plain(p.name).includes(plain(query.trim())))
@@ -55,7 +55,7 @@ export default function ProjectPicker({ projects, current, onPick, onNew, onRena
           </ul>
           {found.length === 0 && <p className="muted">Nenhum projeto encontrado</p>}
           {onNew && action('add', 'Novo projeto', onNew)}
-          {onRename && action('edit', 'Renomear este projeto', onRename)}
+          {onAbout && action('info', 'Sobre este quadro', onAbout)}
           {onArchive && action('inventory_2', 'Arquivar este projeto', onArchive)}
           {onRestore && archived.length > 0 && (
             <details className="project-archived">
