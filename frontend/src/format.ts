@@ -27,3 +27,12 @@ export const initials = (name: string) =>
 
 // Para buscar sem diferenciar acento nem maiuscula
 export const plain = (text: string) => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
+
+/** Tempo trabalhado, curto: "45min", "3h", "3h 20min". */
+export function duration(seconds: number): string {
+  const sign = seconds < 0 ? '-' : ''
+  const minutes = Math.round(Math.abs(seconds) / 60)
+  const hours = Math.floor(minutes / 60)
+  const rest = minutes % 60
+  return sign + (hours ? `${hours}h${rest ? ` ${rest}min` : ''}` : `${rest}min`)
+}

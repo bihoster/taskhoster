@@ -140,6 +140,8 @@ class ProjectListOut(ProjectOut):
     responsibles: list[Responsible] = []
     # Se quem pediu pode editar tarefas, e entao assumir um projeto livre
     edit: bool = False
+    # Tempo somado das tarefas
+    seconds: int = 0
 
 
 class ProjectPatch(BaseModel):
@@ -165,7 +167,13 @@ class MyTask(BaseModel):
 
 
 class ColumnOut(ProjectOut):
-    pass
+    # Se o tempo conta nesta coluna
+    timed: bool = False
+
+    @field_validator("timed", mode="before")
+    @classmethod
+    def unset(cls, value):
+        return bool(value)
 
 
 class LaneOut(ProjectOut):
@@ -233,6 +241,8 @@ class TaskOut(BaseModel):
     label_ids: list[int] = []
     check_done: int = 0
     check_total: int = 0
+    seconds: int = 0
+    running: bool = False
     requester: str | None = None
     start: date | None = None
     parent_id: int | None = None

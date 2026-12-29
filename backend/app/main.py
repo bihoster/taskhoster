@@ -8,6 +8,7 @@ from app import bihoster, proxy, web
 from app.boards import router as boards_router
 from app.folders import router as folders_router
 from app.lifecycle import router as lifecycle_router
+from app.time_routes import router as time_router, settings_router as work_time_router
 from app.appearance import router as appearance_router
 from app.attachments import router as attachments_router
 from app.audit_log import router as audit_router
@@ -59,6 +60,8 @@ app.include_router(automations_router)
 app.include_router(boards_router)
 app.include_router(folders_router)
 app.include_router(lifecycle_router)
+app.include_router(time_router)
+app.include_router(work_time_router)
 app.include_router(sprints_router)
 app.include_router(my_tasks_router)
 

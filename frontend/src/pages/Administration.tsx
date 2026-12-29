@@ -13,6 +13,7 @@ import PageTitle from '../components/PageTitle.tsx'
 import SettingsEditModal from '../components/SettingsEditModal.tsx'
 import { Field, ToggleField } from '../components/SettingsFields.tsx'
 import SettingsRowList from '../components/SettingsRowList.tsx'
+import WorkTimeModal from '../components/WorkTimeModal.tsx'
 import { SCREENS, type ScreenId } from '../screens.ts'
 import { useToast } from '../toast.ts'
 import { getUtcOffsetLabel } from '../utils/datetime.ts'
@@ -219,7 +220,7 @@ function IdentityForm({ brand, onClose }: { brand: Appearance; onClose: () => vo
 export default function Administration({ isAdmin, portal }: { isAdmin: boolean; portal?: string | null }) {
   const brand = useAppearance()
   const [tab, setTab] = useState<'general' | 'brand' | 'auth' | 'email'>('general')
-  const [editing, setEditing] = useState<'app' | 'https' | 'identity' | 'login' | 'registration' | 'google' | ScreenId>()
+  const [editing, setEditing] = useState<'app' | 'https' | 'time' | 'identity' | 'login' | 'registration' | 'google' | ScreenId>()
   const custom = Boolean(brand.logo_url || brand.favicon_url || brand.primary_color !== DEFAULT.primary_color
     || brand.secondary_color !== DEFAULT.secondary_color)
 
@@ -251,6 +252,7 @@ export default function Administration({ isAdmin, portal }: { isAdmin: boolean; 
                 description: portal ? 'Endereço deste serviço, usado nos e-mails, e e-mail de suporte.' : 'Nome do site, endereço, e-mail de suporte e fuso horário.',
                 summary: portal ? brand.site_url ?? undefined : `${brand.company_name} · ${getUtcOffsetLabel(brand.timezone)}`,
                 status: brand.site_url ? 'Com endereço' : 'Sem endereço', highlight: Boolean(brand.site_url), onEdit: () => setEditing('app') },
+              ...(isAdmin ? [{ key: 'time', label: 'Tempo de trabalho', description: 'O expediente em que o tempo das tarefas conta.', onEdit: () => setEditing('time') }] : []),
               ...(portal ? [] : [{ key: 'https', label: 'Acesso seguro (HTTPS)', description: 'Leva quem abrir o sistema por http para https.',
                 status: brand.force_https ? 'Ligado' : 'Desligado', highlight: brand.force_https, onEdit: () => setEditing('https') }]),
             ]} />
@@ -283,6 +285,7 @@ export default function Administration({ isAdmin, portal }: { isAdmin: boolean; 
         )}
       </div>
       {editing === 'app' && <AppModal brand={brand} portal={portal} onClose={() => setEditing(undefined)} />}
+      {editing === 'time' && <WorkTimeModal onClose={() => setEditing(undefined)} />}
       {editing === 'https' && <HttpsModal brand={brand} onClose={() => setEditing(undefined)} />}
       {editing === 'identity' && <IdentityForm brand={brand} onClose={() => setEditing(undefined)} />}
       {editing === 'registration' && <RegistrationModal brand={brand} onClose={() => setEditing(undefined)} />}

@@ -14,6 +14,7 @@ type Props = {
   canManage: boolean
   onRename: (item: BoardItem) => void
   onDelete: (item: BoardItem) => void
+  onTimed?: (column: Column) => void
   canAdd: boolean
   canMove: boolean
   columns: Column[]
@@ -45,7 +46,7 @@ type Props = {
 const CARD = 'application/x-th-card'
 const COLUMN = 'application/x-th-column'
 
-export default function Board({ canManage, onRename, onDelete, canAdd, canMove, columns, lanes, tasks, labels, onDone, onChange, all, members, onOpen, onMove, onMoveColumn, onAdd, onQuickAdd, onAddList, onMoveAll, onSort, onCopyColumn, onArchiveAll, marked, checklist }: Props) {
+export default function Board({ canManage, onRename, onDelete, onTimed, canAdd, canMove, columns, lanes, tasks, labels, onDone, onChange, all, members, onOpen, onMove, onMoveColumn, onAdd, onQuickAdd, onAddList, onMoveAll, onSort, onCopyColumn, onArchiveAll, marked, checklist }: Props) {
   const [dragging, setDragging] = useState<number | null>(null)
   // Cartoes com os itens do checklist a mostra
   const [expanded, setExpanded] = useState<number[]>([])
@@ -98,6 +99,7 @@ export default function Board({ canManage, onRename, onDelete, canAdd, canMove, 
     <header className="column-head" draggable={canManage}
       onDragStart={(e) => { e.dataTransfer.setData(COLUMN, String(column.id)); e.dataTransfer.effectAllowed = 'move' }}>
       <h2>{column.name}</h2>
+      {column.timed && <span className="column-timed" title="O tempo conta nesta coluna"><Icon name="timer" size={14} /></span>}
       <span className="column-count">{count}</span>
       {(canManage || canAdd || canMove) && (
         <ItemMenu name={column.name}
@@ -109,6 +111,7 @@ export default function Board({ canManage, onRename, onDelete, canAdd, canMove, 
           onRename={canManage ? () => onRename({ kind: 'column', id: column.id, name: column.name }) : undefined}
           onCopy={canManage && canAdd ? () => onCopyColumn(column) : undefined}
           onDelete={canManage ? () => onDelete({ kind: 'column', id: column.id, name: column.name }) : undefined}
+          timed={canManage && onTimed ? { on: !!column.timed, toggle: () => onTimed(column) } : undefined}
           onLeft={canManage && position > 0 ? () => onMoveColumn(column.id, position - 1) : undefined}
           onRight={canManage && position < columns.length - 1 ? () => onMoveColumn(column.id, position + 1) : undefined} />
       )}

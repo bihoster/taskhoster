@@ -24,6 +24,7 @@ import Sprints, { CloseSprint, SprintBar } from '../components/Sprints.tsx'
 import ProjectPicker from '../components/ProjectPicker.tsx'
 import ViewTabs from '../components/ViewTabs.tsx'
 import TaskPanel from '../components/TaskPanel.tsx'
+import TaskTime from '../components/TaskTime.tsx'
 import { useToast } from '../toast.ts'
 import { isEditing, keep, useAutoRefresh } from '../hooks/useAutoRefresh.ts'
 
@@ -241,8 +242,23 @@ export default function AreaBoard({ area, target, access, userId, areas, onBoard
     }
   }
 
-  // A tela muda na hora; a resposta do servidor confirma em seguida
+  // Levar um cartao sem responsavel para onde o tempo conta pergunta antes se a pessoa assume
+  const [starting, setStarting] = useState<{ id: number; column_id: number; lane_id: number | null; before_id: number | null }>()
   function moveTask(id: number, column_id: number, lane_id: number | null, before_id: number | null) {
+    const task = board?.tasks.find((t) => t.id === id)
+    const starts = task && task.column_id !== column_id && !task.done && board?.columns.find((c) => c.id === column_id)?.timed
+    if (starts && task.assignee_id === null) return setStarting({ id, column_id, lane_id, before_id })
+    place(id, column_id, lane_id, before_id)
+  }
+
+  async function assumeAndMove() {
+    const { id, column_id, lane_id, before_id } = starting!
+    setStarting(undefined)
+    if (await save(() => api(`${base}/tasks/${id}/assume`, 'POST'))) place(id, column_id, lane_id, before_id)
+  }
+
+  // A tela muda na hora; a resposta do servidor confirma em seguida
+  function place(id: number, column_id: number, lane_id: number | null, before_id: number | null) {
     setData((d) => {
       const task = d?.tasks.find((t) => t.id === id)
       if (!d || !task) return d
@@ -440,7 +456,7 @@ export default function AreaBoard({ area, target, access, userId, areas, onBoard
               onApply={async (patch) => { await changeMany(selected, patch); setSelected([]) }} onClear={() => setSelected([])} />
           )}
           {board && view === 'board' && (
-            <Board checklist={{ load: (id) => api<CheckList[]>(`${base}/tasks/${id}/checklists`), toggle: (id, item, done) => act(`/tasks/${id}/checklist/${item}`, 'PATCH', { done }) }} canManage={!selected && allowed('projeto.criar')} onRename={setRenaming} onDelete={setRemoving} canAdd={!selected && allowed('tarefa.criar')} canMove={!selected && allowed('tarefa.editar')} columns={board.columns} lanes={board.lanes} tasks={visible} all={board.tasks} labels={board.labels ?? []} onDone={setDone} onChange={(id, patch) => void change(id, patch)} members={members} onOpen={selected ? toggleSelected : setOpenId} marked={selected ?? undefined}
+            <Board checklist={{ load: (id) => api<CheckList[]>(`${base}/tasks/${id}/checklists`), toggle: (id, item, done) => act(`/tasks/${id}/checklist/${item}`, 'PATCH', { done }) }} canManage={!selected && allowed('projeto.criar')} onRename={setRenaming} onDelete={setRemoving} onTimed={(column) => void act(`/projects/${project!.id}/columns/${column.id}/timed`, 'PUT', { timed: !column.timed })} canAdd={!selected && allowed('tarefa.criar')} canMove={!selected && allowed('tarefa.editar')} columns={board.columns} lanes={board.lanes} tasks={visible} all={board.tasks} labels={board.labels ?? []} onDone={setDone} onChange={(id, patch) => void change(id, patch)} members={members} onOpen={selected ? toggleSelected : setOpenId} marked={selected ?? undefined}
               onMoveAll={(from, target) => void changeMany(inColumn(from).map((t) => t.id), { column_id: target })}
               onSort={(columnId, by) => void sortColumn(columnId, by)} onCopyColumn={setCopying} onArchiveAll={setEmptying}
               onMove={moveTask} onMoveColumn={moveColumn}
@@ -462,6 +478,10 @@ export default function AreaBoard({ area, target, access, userId, areas, onBoard
           </div>
         )}
       </div>
+      {starting && (
+        <ConfirmDialog safe title="Assumir e iniciar" confirmLabel="Assumir e iniciar" onCancel={() => setStarting(undefined)}
+          message="Assumir esta tarefa e começar a contar o tempo?" onConfirm={() => void assumeAndMove()} />
+      )}
       {showRules && board && (
         <Automations columns={board.columns} members={members} rules={rules} onClose={() => setShowRules(false)}
           onSave={async (rule) => { await api(rulesPath, 'PUT', rule); await loadRules() }}
@@ -562,6 +582,8 @@ export default function AreaBoard({ area, target, access, userId, areas, onBoard
       {open && board && (
         <TaskPanel key={open.id} sprints={sprints} error={error} fresh={open.id === freshId} canEdit={allowed('tarefa.editar')} canComment={allowed('tarefa.comentar')} canAttach={allowed('tarefa.anexar')}
           tasks={board.tasks} canCreate={allowed('tarefa.criar')} onOpen={setOpenId}
+          time={<TaskTime path={`${base}/tasks/${open.id}/time`} me={userId} members={members} manage={manages} canEdit={allowed('tarefa.editar')}
+            refresh={`${open.column_id}-${open.assignee_id}-${open.seconds}`} onChange={() => loadBoard(project!.id)} />}
           task={open} columns={board.columns} lanes={board.lanes} members={members}
           history={history?.taskId === open.id ? history.entries : []}
           files={files?.taskId === open.id ? files.items : []}

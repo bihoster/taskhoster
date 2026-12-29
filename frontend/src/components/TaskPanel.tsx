@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Act, Attachment, CheckList, Column, Comment, Entry, Label, Lane, Task, TaskChange, User, Sprint } from '../api.ts'
 import Attachments from './Attachments.tsx'
 import Checklist from './Checklist.tsx'
@@ -41,9 +41,11 @@ type Props = {
   canCreate: boolean
   onOpen: (id: number) => void
   error?: string
+  /** Tempo trabalhado, logo abaixo da descrição */
+  time?: ReactNode
 }
 
-export default function TaskPanel({ sprints,  canEdit, canComment, canAttach, canManage, fresh, task, columns, lanes, members, history, files, filesUrl, onClose, onChange, onUpload, comments, onComment, labels, projectId, checklists, act, onCopy, tasks, canCreate, onOpen, error }: Props) {
+export default function TaskPanel({ sprints,  canEdit, canComment, canAttach, canManage, fresh, task, columns, lanes, members, history, files, filesUrl, onClose, onChange, onUpload, comments, onComment, labels, projectId, checklists, act, onCopy, tasks, canCreate, onOpen, error, time }: Props) {
   const pressed = useRef(false)
   const [labeling, setLabeling] = useState(false)
   const [dropping, setDropping] = useState(false)
@@ -162,6 +164,7 @@ export default function TaskPanel({ sprints,  canEdit, canComment, canAttach, ca
             </fieldset>
             <Labels task={task} labels={labels} projectId={projectId} canManage={canManage} act={act} picking={labeling} onPicking={setLabeling} />
             <Description value={task.description} canEdit={canEdit} onSave={(description) => onChange({ description })} />
+            {time}
             <Relations task={task} tasks={tasks} columns={columns} canEdit={canEdit} canCreate={canCreate} act={act} onOpen={onOpen} />
             <Checklist taskId={task.id} lists={checklists} canEdit={canEdit} act={act} open={checking} />
             {(canAttach || files.length > 0) && <section>

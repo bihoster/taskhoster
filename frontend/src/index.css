@@ -1041,7 +1041,7 @@ p.card-items { padding-top: 8px; font-size: 12px; }
 .project-views button[aria-pressed="true"] { background: var(--color-surface-hover); color: inherit; font-weight: 700; }
 .project-list { margin: 0; padding: 0; list-style: none; border: 1px solid var(--color-border); border-radius: var(--radius-md); }
 .project-list > li + li { border-top: 1px solid var(--color-border); }
-.project-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) 120px 120px 80px 90px 44px 32px; align-items: center; gap: 8px; padding: 4px 8px; font-size: 13px; }
+.project-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) 120px 120px 80px 90px 44px 70px 32px; align-items: center; gap: 8px; padding: 4px 8px; font-size: 13px; }
 .project-row:hover { background: var(--color-surface-hover); }
 .project-name { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 6px 0; border: 0; background: transparent; color: inherit; font: inherit; font-size: 14px; font-weight: 600; text-align: left; cursor: pointer; }
 .project-name small { color: var(--color-text-muted); font-size: 12px; font-weight: 400; }
@@ -1067,3 +1067,18 @@ p.card-items { padding-top: 8px; font-size: 12px; }
 .responsible-list { display: flex; flex-direction: column; gap: 8px; margin: 0 0 12px; padding: 0; list-style: none; }
 .responsible-list li { display: flex; align-items: center; gap: 8px; }
 .responsible-list li > span { flex: 1; }
+/* Tempo das tarefas */
+.card-time { display: inline-flex; align-items: center; gap: 2px; }
+.card-time.running { color: var(--color-secondary); font-weight: 700; }
+.column-timed { display: inline-grid; color: var(--color-text-muted); }
+.task-time p { display: flex; align-items: center; gap: 10px; margin: 0 0 6px; }
+.task-time-running { color: var(--color-secondary); font-size: 12px; font-weight: 700; }
+.task-time ul { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.task-time li { display: flex; justify-content: space-between; gap: 12px; }
+.task-time-form { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.task-time-form .input { width: auto; flex: 1 1 140px; }
+.work-time { display: flex; flex-direction: column; gap: 14px; }
+.work-days { display: flex; flex-wrap: wrap; gap: 12px; margin: 0; padding: 0; border: 0; }
+.work-days label { display: inline-flex; align-items: center; gap: 4px; }
+/* Sobre o fundo do quadro o erro precisa de base clara para ser lido */
+.board-canvas > .auth-error { width: fit-content; margin: 0 0 10px; padding: 6px 12px; border-radius: 6px; background: var(--color-surface); }

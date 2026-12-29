@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { can } from '../access.ts'
 import { api, type Access, type Folder, type Project, type Situation, type Workspace } from '../api.ts'
-import { plain } from '../format.ts'
+import { duration, plain } from '../format.ts'
 import { readStars, toggleStar } from '../stars.ts'
 import { SITUATIONS, situationName, situationOf, standing } from '../situation.ts'
 import AboutBoard from './AboutBoard.tsx'
@@ -212,6 +212,7 @@ export default function MyBoards({ areas, access, onOpen, search, share }: Props
       <span>{p.open === 1 ? '1 aberta' : `${p.open ?? 0} abertas`}</span>
       <span className={p.overdue ? 'project-late' : 'muted'}>{p.overdue ? (p.overdue === 1 ? '1 atrasada' : `${p.overdue} atrasadas`) : ''}</span>
       <span className="muted">{p.next_due ? day(p.next_due) : ''}</span>
+      <span className="muted" title="Tempo trabalhado">{p.seconds ? duration(p.seconds) : ''}</span>
       <div role="group" aria-label={`Opções de ${p.name}`}>{menuOf(area, p)}</div>
     </li>
   )
@@ -240,6 +241,7 @@ export default function MyBoards({ areas, access, onOpen, search, share }: Props
             {who_of(p)}
             <span>{p.open === 1 ? '1 aberta' : `${p.open ?? 0} abertas`}</span>
             {!!p.overdue && <span className="project-late">{p.overdue === 1 ? '1 atrasada' : `${p.overdue} atrasadas`}</span>}
+            {!!p.seconds && <span className="muted" title="Tempo trabalhado">{duration(p.seconds)}</span>}
           </div>
         </>
       ),

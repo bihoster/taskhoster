@@ -156,6 +156,38 @@ class ProjectResponsible(Base):
     since: Mapped[datetime] = mapped_column(default=now)
 
 
+class TimeEntry(Base):
+    """Um periodo em que a tarefa esteve em andamento com uma pessoa, ou uma correcao a mao."""
+
+    __tablename__ = "time_entries"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    task_id: Mapped[int] = mapped_column(ForeignKey("tasks.id"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    started_at: Mapped[datetime]
+    ended_at: Mapped[datetime | None]
+    # Tempo contado, gravado ao parar: mudar o expediente depois nao mexe no que passou
+    seconds: Mapped[int | None]
+    manual: Mapped[bool] = mapped_column(default=False)
+    reason: Mapped[str | None] = mapped_column(String(200))
+
+
+class WorkTime(Base):
+    """Expediente em que o tempo conta e o que fazer com duas tarefas da mesma pessoa. Uma linha so."""
+
+    __tablename__ = "work_time"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    # Dias da semana, 0 e segunda
+    days: Mapped[str] = mapped_column(String(20), default="0,1,2,3,4")
+    start: Mapped[str] = mapped_column(String(5), default="08:00")
+    end: Mapped[str] = mapped_column(String(5), default="18:00")
+    lunch_start: Mapped[str] = mapped_column(String(5), default="12:00")
+    lunch_end: Mapped[str] = mapped_column(String(5), default="13:00")
+    # split divide o tempo, single conta so a ultima iniciada, full conta inteiro em cada uma
+    overlap: Mapped[str] = mapped_column(String(10), default="split")
+
+
 class ProjectAccess(Base):
     """Nivel proprio de uma pessoa ou grupo num quadro que nao segue a area."""
 
@@ -179,6 +211,8 @@ class BoardColumn(Base):
     position: Mapped[int]
     # Excluida some do quadro, mas a linha fica: o historico aponta para ela e o numero nao e reaproveitado
     removed: Mapped[bool | None] = mapped_column(default=False)
+    # Se o tempo conta nesta coluna. Vazio: conta na que se chama "Em andamento"
+    timed: Mapped[bool | None]
 
 
 class Lane(Base):

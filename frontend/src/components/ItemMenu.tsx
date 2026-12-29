@@ -5,10 +5,12 @@ import Icon from './Icon.tsx'
 
 type Props = { name: string; onAdd?: () => void; onRename?: () => void; onDelete?: () => void; onLeft?: () => void; onRight?: () => void; onCopy?: () => void
   // Acoes sobre os cartoes da lista
-  targets?: { id: number; name: string }[]; onMoveAll?: (target: number) => void; onSort?: (by: SortKey) => void; onArchiveAll?: () => void }
+  targets?: { id: number; name: string }[]; onMoveAll?: (target: number) => void; onSort?: (by: SortKey) => void; onArchiveAll?: () => void
+  /** Liga e desliga a contagem de tempo na coluna */
+  timed?: { on: boolean; toggle: () => void } }
 
 /** Menu de tres pontos de uma coluna ou raia. So aparece o que a pessoa pode fazer. */
-export default function ItemMenu({ name, onAdd, onRename, onDelete, onLeft, onRight, onCopy, targets = [], onMoveAll, onSort, onArchiveAll }: Props) {
+export default function ItemMenu({ name, onAdd, onRename, onDelete, onLeft, onRight, onCopy, targets = [], onMoveAll, onSort, onArchiveAll, timed }: Props) {
   const [page, setPage] = useState<'main' | 'move' | 'sort'>('main')
   const { open, setOpen, containerRef, triggerRef } = useDropdownMenu()
   const [place, setPlace] = useState<CSSProperties>({})
@@ -70,6 +72,11 @@ export default function ItemMenu({ name, onAdd, onRename, onDelete, onLeft, onRi
           )}
           {onArchiveAll && (
             <button type="button" className="topbar-menu-item" onClick={() => { setOpen(false); onArchiveAll() }}><Icon name="inventory_2" size={18} />Arquivar todos os cartões</button>
+          )}
+          {timed && (
+            <button type="button" className="topbar-menu-item" onClick={() => { setOpen(false); timed.toggle() }}>
+              <Icon name={timed.on ? 'timer_off' : 'timer'} size={18} />{timed.on ? 'Não contar tempo aqui' : 'Contar tempo aqui'}
+            </button>
           )}
           {onRename && (
             <button type="button" className="topbar-menu-item" onClick={() => { setOpen(false); onRename() }}>

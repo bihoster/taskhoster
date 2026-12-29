@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app import access, recurrence, rules, security
+from app import access, recurrence, rules, security, timing
 from app.db import get_db
 from app.membership import base_of, level_of, open_folders, open_projects, sees_project, takes_part
 from app.models import Attachment, AuditLog, BoardColumn, ChecklistItem, Comment, Folder, Label, Lane, Project, Sprint, Task, TaskLink, TaskLabel, User, Workspace, now
@@ -99,6 +99,17 @@ def _place(db: Session, task: Task, before_id: int | None) -> bool:
     return True
 
 
+def _others_task(db: Session, user: User, task: Task, data: TaskPatch) -> None:
+    """Tarefa de outra pessoa nao e tomada nem iniciada por quem nao e gestor do quadro."""
+    if task.assignee_id in (None, user.id) or manages(db, user, db.get(Project, task.project_id)):
+        return
+    takes = "assignee_id" in data.model_fields_set and data.assignee_id == user.id
+    starts = data.column_id is not None and data.column_id != task.column_id \
+        and data.column_id in timing.timed_columns(db, task.project_id)
+    if takes or starts:
+        raise HTTPException(409, f"A tarefa é de {db.get(User, task.assignee_id).name}")
+
+
 @router.get("/projects", response_model=list[ProjectListOut])
 def list_projects(archived: bool = False, workspace: Workspace = Depends(member_workspace),
                   user: User = Depends(security.current_user), db: Session = Depends(get_db)):
@@ -118,10 +129,14 @@ def list_projects(archived: bool = False, workspace: Workspace = Depends(member_
     projects = list(projects)
     from app.lifecycle import responsibles_of  # lifecycle importa este modulo
     people = responsibles_of(db, workspace.id, [p.id for p in projects])
+    of = dict(db.execute(select(Task.id, Task.project_id).where(Task.project_id.in_([p.id for p in projects]))).all())
+    spent = {}
+    for task_id, seconds in timing.totals(db, list(of))[0].items():
+        spent[of[task_id]] = spent.get(of[task_id], 0) + seconds
     return [ProjectListOut(id=p.id, name=p.name, description=p.description, tasks=counts.get(p.id, 0), created_at=p.created_at,
                            **({"open": pending[p.id].open, "overdue": pending[p.id].overdue, "next_due": pending[p.id].next_due} if p.id in pending else {}),
                            restricted=base_of(db, p) == 0, manage=manages(db, user, p), folder_id=p.folder_id,
-                           situation=p.situation or "planejado", owner_id=p.owner_id, responsibles=people.get(p.id, []),
+                           seconds=spent.get(p.id, 0), situation=p.situation or "planejado", owner_id=p.owner_id, responsibles=people.get(p.id, []),
                            edit="tarefa.editar" in access.keys_for(db, user, workspace.id, p.id),
                            keys=sorted(access.keys_for(db, user, workspace.id, p.id) & access.BOARD_KEYS))
             for p in projects]
@@ -204,7 +219,11 @@ def board(project_id: int, workspace: Workspace = Depends(member_workspace), db:
     for link in db.scalars(select(TaskLink).join(Task, Task.id == TaskLink.task_id)
                            .where(Task.project_id == project.id).order_by(TaskLink.other_id)):
         waits.setdefault(link.task_id, []).append(link.other_id)
+    spent, running = timing.totals(db, [t.id for t in tasks])
+    counted = timing.timed_columns(db, project.id)
+    columns = [ColumnOut(id=c.id, name=c.name, timed=c.id in counted) for c in columns]
     cards = [TaskOut.model_validate(t).model_copy(update={
+        "seconds": spent.get(t.id, 0), "running": t.id in running,
         "comments": counts[Comment].get(t.id, 0), "files": counts[Attachment].get(t.id, 0), "label_ids": tagged.get(t.id, []), "depends": waits.get(t.id, []),
         "check_done": checks.get(t.id, (0, 0))[0], "check_total": checks.get(t.id, (0, 0))[1]}) for t in tasks]
     return {"columns": columns, "lanes": lanes, "labels": labels, "tasks": cards}
@@ -321,6 +340,7 @@ def change_task(task_id: int, data: TaskPatch, workspace: Workspace = Depends(me
                 user: User = Depends(security.current_user), db: Session = Depends(get_db)):
     access.require(db, user, "tarefa.editar", workspace.id)
     task = _task(db, workspace, task_id)
+    _others_task(db, user, task, data)
     place = (task.column_id, task.lane_id)
     was_finished = recurrence.finished(db, task)
     for field in data.model_fields_set - {"before_id"}:
@@ -388,6 +408,7 @@ def rename_column(project_id: int, column_id: int, data: Named, workspace: Works
                   user: User = Depends(security.current_user), db: Session = Depends(get_db)):
     access.require(db, user, "projeto.criar", workspace.id)
     column = _column(db, _project(db, workspace, project_id).id, column_id)
+    timing.pin_columns(db, column.project_id)
     _rename(db, user, workspace, column, data.name, "coluna", "coluna_renomeada")
     return column
 

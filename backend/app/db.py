@@ -92,7 +92,7 @@ def _add_board_columns(bind) -> None:
         columns = (("projects", "base_level", "INTEGER"), ("project_access", "level", "INTEGER NOT NULL DEFAULT 3"),
                    ("audit_log", "project_id", "INTEGER"), ("project_access", "keys", "VARCHAR(200)"),
                    ("projects", "deleted", "BOOLEAN"), ("projects", "folder_id", "INTEGER"),
-                   ("projects", "situation", "VARCHAR(12)"), ("projects", "owner_id", "INTEGER"))
+                   ("projects", "situation", "VARCHAR(12)"), ("projects", "owner_id", "INTEGER"), ("columns", "timed", "BOOLEAN"))
         for table, column, kind in columns:
             existing = {row[1] for row in connection.exec_driver_sql(f"PRAGMA table_info({table})")}
             if not existing or column in existing:

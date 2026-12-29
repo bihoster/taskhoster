@@ -1,6 +1,6 @@
 import type { DragEvent } from 'react'
 import type { Label, Task, User } from '../api.ts'
-import { day, isoToday, shortDay } from '../format.ts'
+import { day, duration, isoToday, shortDay } from '../format.ts'
 import Icon from './Icon.tsx'
 import UserAvatar from './UserAvatar.tsx'
 
@@ -72,6 +72,11 @@ export default function Card({ task, owner, done, labels, subtasks, blocked, par
           </span>
         )}
         {!!subtasks?.[1] && <span title="Subtarefas"><Icon name="account_tree" size={14} />{subtasks[0]}/{subtasks[1]}</span>}
+        {(task.running || !!task.seconds) && (
+          <span className={task.running ? 'card-time running' : 'card-time'} title={task.running ? 'Tempo contando' : 'Tempo trabalhado'}>
+            <Icon name="timer" size={14} />{duration(task.seconds ?? 0)}
+          </span>
+        )}
         {!!task.comments && <span title="Comentários"><Icon name="chat_bubble" size={14} />{task.comments}</span>}
         {!!task.files && <span title="Anexos"><Icon name="attach_file" size={14} />{task.files}</span>}
         {/* A prioridade media e o padrao e fica fora do cartao */}

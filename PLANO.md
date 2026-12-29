@@ -61,14 +61,15 @@ Etapas de construção, cada uma publicada e aprovada antes da próxima:
 | P1 (feita) | Pastas, com acesso em cascata | Quem tem acesso à pasta vê os projetos dela, e projeto restrito continua escondido |
 | P2 (feita) | Painel de projetos em lista e em quadros, com busca, filtros e favoritos | Achar um projeto entre 50 sem abrir quadro por quadro |
 | P3 (feita) | Situações, dono, responsáveis, Assumir e Liberar | O ciclo completo funciona pelos três pontinhos e arrastando |
-| P4 | Assumir tarefa e tempo automático | O tempo por tarefa e por projeto aparece e pode ser corrigido |
+| P4 (feita) | Assumir tarefa e tempo automático | O tempo por tarefa e por projeto aparece e pode ser corrigido |
 | P5 | Converter em projetos (só administrador) | Mostra como vai ficar antes; quadros antigos ficam arquivados, não apagados |
 
 Na conversão: quadro vira pasta, cartão vira projeto (quem criou o cartão é o dono, o responsável continua), checklist e
 subtarefas viram tarefas. A fazer vira Planejado, Em andamento e Em revisão viram Em andamento, Concluído vira Em manutenção.
 
-A definir nas etapas: horário de expediente (sugestão: segunda a sexta, 8h às 18h) e o que fazer quando uma pessoa tem
-duas tarefas em Fazendo ao mesmo tempo.
+Fechado na P4: o expediente (dias, horários e almoço) e a regra para duas tarefas da mesma pessoa (dividir, contar só a
+última ou contar inteiro) ficam em Administração > Geral. Padrão: segunda a sexta, 8h às 18h, almoço 12h às 13h,
+dividindo o tempo. O tempo conta na coluna "Em andamento", e cada projeto pode marcar outra.
 
 ## Em aberto
 
