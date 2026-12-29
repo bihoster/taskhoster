@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app import access, security
 from app.db import get_db
 from app.membership import areas_of, groups_in, takes_part
-from app.models import Grant, Group, GroupArea, GroupMember, Membership, User, Workspace
+from app.models import Grant, Group, GroupArea, GroupMember, Membership, ProjectAccess, User, Workspace
 from app.schemas import Named
 
 router = APIRouter(prefix="/api")
@@ -270,6 +270,7 @@ def delete_group(group_id: int, actor: User = Depends(editor), db: Session = Dep
     db.execute(delete(Grant).where(Grant.subject_type == "group", Grant.subject_id == group.id))
     db.execute(delete(GroupMember).where(GroupMember.group_id == group.id))
     db.execute(delete(GroupArea).where(GroupArea.group_id == group.id))
+    db.execute(delete(ProjectAccess).where(ProjectAccess.subject_type == "group", ProjectAccess.subject_id == group.id))
     security.audit(db, actor, "grupo_excluido", group.name)
     db.delete(group)
     db.commit()

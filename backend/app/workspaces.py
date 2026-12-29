@@ -2,7 +2,7 @@
 
 import uuid
 
-from fastapi import APIRouter, Depends, Header, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, HTTPException, Header, Request, UploadFile
 from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -11,8 +11,8 @@ from app import access, security
 from app import db as database
 from app.appearance import MAX_BYTES, MEDIA, SIGNATURES
 from app.db import get_db
-from app.membership import areas_of, groups_in, people_of, takes_part
-from app.models import Grant, Membership, User, Workspace
+from app.membership import areas_of, groups_in, people_of, sees_project, takes_part
+from app.models import Grant, Membership, Project, Task, User, Workspace
 from app.schemas import MemberOut, NewMember, NewWorkspace, UserOut, WorkspaceOut, WorkspacePatch
 
 router = APIRouter(prefix="/api/workspaces")
@@ -37,13 +37,25 @@ def create_workspace(db: Session, name: str, creator: User, **fields) -> Workspa
     return workspace
 
 
-def member_workspace(workspace_id: int, user: User = Depends(security.current_user),
+def member_workspace(request: Request, workspace_id: int, user: User = Depends(security.current_user),
                      db: Session = Depends(get_db)) -> Workspace:
     """Toda rota que mexe no conteudo de uma area passa por aqui. Quem nao participa recebe o mesmo 404 de uma
-    area que nao existe, inclusive o administrador, que precisa se incluir (e isso fica registrado)."""
+    area que nao existe, inclusive o administrador, que precisa se incluir (e isso fica registrado). O mesmo vale
+    para o quadro restrito: qualquer rota com o numero dele, ou de uma tarefa dele, passa por esta conferencia."""
     workspace = db.get(Workspace, workspace_id)
     if not workspace or workspace.archived or not takes_part(db, workspace_id, user.id):
         raise HTTPException(404, "Área não encontrada")
+    for key, missing in (("project_id", "Projeto não encontrado"), ("task_id", "Tarefa não encontrada")):
+        value = request.path_params.get(key, "")
+        if not value.isdecimal():
+            continue
+        task = db.get(Task, int(value)) if key == "task_id" else None
+        project_id = int(value) if key == "project_id" else task.project_id if task else None
+        project = db.get(Project, project_id) if project_id is not None else None
+        if project and project.workspace_id == workspace.id:
+            if not sees_project(db, project.id, user.id):
+                raise HTTPException(404, missing)
+            db.info["project_id"] = project.id
     return workspace
 
 

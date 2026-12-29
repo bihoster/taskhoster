@@ -18,8 +18,8 @@ type Catalog = { items: PermissionItem[] }
 type Section = { title: string; has: (item: PermissionItem) => boolean }
 
 const AREA_SECTIONS: Section[] = [
-  { title: 'Tarefas e quadros', has: (i) => i.scope === 'area' && /^(tarefa|projeto)\./.test(i.key) },
-  { title: 'Área de trabalho', has: (i) => i.scope === 'area' && !/^(tarefa|projeto)\./.test(i.key) },
+  { title: 'Tarefas e quadros', has: (i) => i.scope === 'area' && /^(tarefa|projeto|quadro)\./.test(i.key) },
+  { title: 'Área de trabalho', has: (i) => i.scope === 'area' && !/^(tarefa|projeto|quadro)\./.test(i.key) },
 ]
 const SYSTEM_SECTION: Section = { title: 'Sistema', has: (i) => i.scope === 'system' }
 const DEFAULT_SECTION: Section = { title: 'Padrão em todas as áreas', has: (i) => i.scope === 'area' }

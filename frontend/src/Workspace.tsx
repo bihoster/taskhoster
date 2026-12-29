@@ -35,7 +35,7 @@ export default function Workspace({ user, onUser, onLogout }: Props) {
   const [chosenId, setChosenId] = useState<number | undefined>(() => Number(localStorage.getItem('th_area')) || undefined)
   const [access, setAccess] = useState<Access>(NO_ACCESS)
   const [page, setPage] = useState<Page>('mine')
-  const [areaModal, setAreaModal] = useState<{ id?: number }>()
+  const [creatingArea, setCreatingArea] = useState(false)
   const [dark, setDark] = useState(() => document.documentElement.dataset.theme === 'dark')
   // Em tela estreita o menu comeca fechado e abre por cima do conteudo
   const [collapsed, setCollapsed] = useState(() => window.innerWidth < 768)
@@ -67,7 +67,7 @@ export default function Workspace({ user, onUser, onLogout }: Props) {
   async function areaChanged(saved?: Area) {
     await Promise.all([loadAreas(), loadAccess()])
     // Area recem-criada ja abre
-    if (saved && areaModal && areaModal.id === undefined) {
+    if (saved && creatingArea) {
       setChosenId(saved.id)
       go('board')
     }
@@ -129,7 +129,7 @@ export default function Workspace({ user, onUser, onLogout }: Props) {
         {!collapsed && <div className="app-body-overlay" onClick={() => setCollapsed(true)} />}
         {!collapsed && (
           <Sidebar page={page} access={access} areas={areas} areaId={area?.id} onPage={go}
-            onArea={(id) => { setChosenId(id); go('boards'); setBoardsArea(id) }} onNewArea={() => setAreaModal({})} onRestored={() => Promise.all([loadAreas(), loadAccess()])} onAreaSettings={(id, tab) => { setChosenId(id); go(tab === 'people' ? 'members' : 'area-settings') }} />
+            onArea={(id) => { setChosenId(id); go('boards'); setBoardsArea(id) }} onNewArea={() => setCreatingArea(true)} onRestored={() => Promise.all([loadAreas(), loadAccess()])} onAreaSettings={(id, tab) => { setChosenId(id); go(tab === 'people' ? 'members' : 'area-settings') }} />
         )}
         <main className="main">
           <div className="main-content">
@@ -141,7 +141,8 @@ export default function Workspace({ user, onUser, onLogout }: Props) {
               ) : page === 'boards' ? (
                 <>
                   <PageTitle icon="view_kanban">Quadros</PageTitle>
-                  <MyBoards key={boardsArea ?? 'all'} areas={boardsArea ? areas.filter((a) => a.id === boardsArea) : areas} access={access} onOpen={openBoard} search />
+                  <MyBoards key={boardsArea ?? 'all'} areas={boardsArea ? areas.filter((a) => a.id === boardsArea) : areas} access={access} onOpen={openBoard} search
+                    share={{ me: user.id, onAreas: () => Promise.all([loadAreas(), loadAccess()]) }} />
                 </>
               ) : page === 'reports' ? (
                 <Reports onOpen={openTask} />
@@ -159,14 +160,14 @@ export default function Workspace({ user, onUser, onLogout }: Props) {
                 <AreaSettings key={area.id} area={area} onChange={() => Promise.all([loadAreas(), loadAccess()])} onArchived={() => go('mine')} />
               ) : (
                 <AreaBoard key={`${area.id}-${target?.seq ?? 0}`} area={area} target={target} access={access} userId={user.id}
-                  areas={areas} onBoard={openBoard} onShare={() => setAreaModal({ id: area.id })} />
+                  areas={areas} onBoard={openBoard} onMembers={() => Promise.all([loadAreas(), loadAccess()])} />
               )}
             </div>
           </div>
         </main>
       </div>
-      {areaModal && (
-        <AreaModal area={areas.find((a) => a.id === areaModal.id)} onClose={() => setAreaModal(undefined)} onChange={areaChanged} />
+      {creatingArea && (
+        <AreaModal onClose={() => setCreatingArea(false)} onChange={areaChanged} />
       )}
     </div>
     </Pictures.Provider>

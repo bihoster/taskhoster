@@ -54,6 +54,8 @@ class AuditLog(Base):
     actor_id: Mapped[int | None]
     workspace_id: Mapped[int | None]
     task_id: Mapped[int | None]
+    # Quadro da acao, para esconder o registro de quem nao ve um quadro restrito
+    project_id: Mapped[int | None]
     detail: Mapped[str | None] = mapped_column(Text)
     # Como desfazer (JSON) e, numa reversao, qual registro ela desfez
     undo: Mapped[str | None] = mapped_column(Text)
@@ -101,9 +103,25 @@ class Project(Base):
     workspace_id: Mapped[int] = mapped_column(ForeignKey("workspaces.id"))
     name: Mapped[str] = mapped_column(String(80))
     description: Mapped[str | None] = mapped_column(Text)
+    # Nivel do restante da area neste quadro (0 sem acesso a 3 editor). Vazio: valem as permissoes da area
+    base_level: Mapped[int | None]
     # Projeto arquivado some das telas, sem apagar nada
     archived: Mapped[bool | None] = mapped_column(default=False)
     created_at: Mapped[datetime] = mapped_column(default=now)
+
+
+class ProjectAccess(Base):
+    """Nivel proprio de uma pessoa ou grupo num quadro que nao segue a area."""
+
+    __tablename__ = "project_access"
+
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), primary_key=True)
+    subject_type: Mapped[str] = mapped_column(String(10), primary_key=True)
+    subject_id: Mapped[int] = mapped_column(primary_key=True)
+    # 1 leitor, 2 colaborador, 3 editor, 4 gestor
+    level: Mapped[int] = mapped_column(default=3)
+    # Personalizar: os itens marcados, separados por virgula. A entrada fica no nivel 1 (ver) e soma estes itens
+    keys: Mapped[str | None] = mapped_column(String(200))
 
 
 class BoardColumn(Base):

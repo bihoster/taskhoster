@@ -1,6 +1,7 @@
 import { useState, type ClipboardEvent, type KeyboardEvent } from 'react'
 import type { Person } from '../api.ts'
 import { plain } from '../format.ts'
+import Icon from './Icon.tsx'
 import UserAvatar from './UserAvatar.tsx'
 
 // Participantes por pagina, para a janela nao crescer sem fim
@@ -10,10 +11,12 @@ type Props = {
   people: Person[]; chosen: number[]; onAdd: (ids: number[]) => void; onRemove: (id: number) => void
   /** Lista de participantes de uma area que ja existe, em linhas, no lugar das etiquetas */
   rows?: { me: number | undefined }
+  /** Texto do campo, quando a lista tem mais que pessoas. Numero negativo e um grupo */
+  placeholder?: string
 }
 
 /** Convite como no Trello e no Notion: digita o nome ou e-mail, escolhe na sugestao e a pessoa vira uma etiqueta. */
-export default function PeoplePicker({ people, chosen, onAdd, onRemove, rows }: Props) {
+export default function PeoplePicker({ people, chosen, onAdd, onRemove, rows, placeholder = 'Digite um nome ou e-mail' }: Props) {
   const [text, setText] = useState('')
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
@@ -78,7 +81,7 @@ export default function PeoplePicker({ people, chosen, onAdd, onRemove, rows }: 
       )}
       <div className="people-field">
       <input className="input" role="combobox" aria-label="Convidar pessoas" aria-expanded={open} aria-autocomplete="list"
-        placeholder="Digite um nome ou e-mail" value={text} autoComplete="off" onKeyDown={keyDown} onPaste={paste}
+        placeholder={placeholder} value={text} autoComplete="off" onKeyDown={keyDown} onPaste={paste}
         onFocus={() => setOpen(true)} onClick={() => setOpen(true)} onBlur={() => setOpen(false)}
         onChange={(e) => { setText(e.target.value); setActive(0); setOpen(true); setNotice('') }} />
       {open && (
@@ -86,7 +89,7 @@ export default function PeoplePicker({ people, chosen, onAdd, onRemove, rows }: 
         <ul className="people-options" role="listbox" onMouseDown={(e) => e.preventDefault()}>
           {found.map((p, i) => (
             <li key={p.id} role="option" aria-selected={i === index} className="people-option" onMouseEnter={() => setActive(i)} onClick={() => add([p.id])}>
-              <UserAvatar name={p.name} />
+              {p.id < 0 ? <Icon name="group" /> : <UserAvatar name={p.name} />}
               <span><strong>{p.name}</strong><span className="muted">{p.email}</span></span>
             </li>
           ))}

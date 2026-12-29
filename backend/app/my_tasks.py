@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app import access, security
 from app.db import get_db
-from app.membership import areas_of
+from app.membership import areas_of, open_projects
 from app.models import BoardColumn, Project, Task, User, Workspace
 from app.schemas import MyTask
 
@@ -37,7 +37,7 @@ def mine(scope: Literal["mine", "all", "unassigned"] = "mine",
         .join(BoardColumn, BoardColumn.id == Task.column_id)
         .join(last, last.c.project_id == Project.id)
         .outerjoin(User, User.id == Task.assignee_id)
-        .where(wanted, Workspace.id.in_(areas_of(user.id)), Task.done.is_not(True), Task.archived.is_not(True),
+        .where(wanted, Workspace.id.in_(areas_of(user.id)), Task.project_id.in_(open_projects(user.id)), Task.done.is_not(True), Task.archived.is_not(True),
                Project.archived.is_not(True), Workspace.archived.is_not(True), BoardColumn.position < last.c.position)
         .order_by(Task.due.is_(None), Task.due, Task.id)
     )

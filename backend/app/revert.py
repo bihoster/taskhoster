@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import access, security
-from app.membership import takes_part
+from app.membership import sees_project, takes_part
 from app.models import AuditLog, BoardColumn, Lane, LoginSession, Membership, Project, Sprint, Task, User, Workspace
 
 CHANGED = "O item mudou depois desta ação, então ela não pode ser revertida."
@@ -30,7 +30,8 @@ def allowed(db: Session, user: User, log: AuditLog) -> bool:
     if area and db.get(Workspace, area).archived:
         return False
     if kind == "task":
-        return takes_part(db, area, user.id) and access.can(db, user, "tarefa.editar", area)
+        board = db.get(Task, json.loads(log.undo)["task_id"]).project_id
+        return takes_part(db, area, user.id) and sees_project(db, board, user.id) and "tarefa.editar" in access.keys_for(db, user, area, board)
     if kind == "member":
         return access.can(db, user, "area.participantes", area) and (user.is_admin or takes_part(db, area, user.id))
     return access.can(db, user, "usuarios.gerenciar")
@@ -66,11 +67,13 @@ def revert(db: Session, actor: User, log_id: int) -> str:
             area = db.get(Project, task.project_id).workspace_id
             if not takes_part(db, area, before):
                 raise HTTPException(409, "A pessoa que era responsável saiu da área.")
+            if not sees_project(db, task.project_id, before):
+                raise HTTPException(409, "A pessoa que era responsável saiu do quadro.")
         if field == "archived" and not before and db.get(BoardColumn, task.column_id).removed:
             raise HTTPException(409, "A coluna desta tarefa foi excluída. Restaure pelo próprio cartão.")
         setattr(task, field, before)
         security.audit(db, actor, "tarefa_alterada", f"TH-{task.id}", task_id=task.id,
-                       detail=f"reverteu: {log.detail}", **extra)
+                       detail=f"reverteu: {log.detail}", project_id=task.project_id, **extra)
     elif undo["type"] == "member":
         person = db.get(User, undo["user_id"])
         row = db.get(Membership, (log.workspace_id, person.id))

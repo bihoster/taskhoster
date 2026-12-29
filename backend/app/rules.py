@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app import security
 from app.appearance import zone_of
-from app.membership import takes_part
+from app.membership import sees_project, takes_part
 from app.models import Automation, BoardColumn, Task, User
 from app.notifications import notify
 
@@ -19,7 +19,7 @@ def apply(db: Session, actor: User, workspace_id: int, task: Task, skip: set[str
         return
     column = db.get(BoardColumn, task.column_id).name
     changes: list[tuple[str, object, str]] = []
-    if rule.assignee_id and takes_part(db, workspace_id, rule.assignee_id):
+    if rule.assignee_id and takes_part(db, workspace_id, rule.assignee_id) and sees_project(db, task.project_id, rule.assignee_id):
         person = db.get(User, rule.assignee_id)
         if person.active:
             changes.append(("assignee_id", person.id, f"definiu {person.name} como respons\u00e1vel"))
