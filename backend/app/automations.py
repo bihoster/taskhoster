@@ -9,7 +9,8 @@ from sqlalchemy.orm import Session
 
 from app import access, security
 from app.db import get_db
-from app.models import Automation, BoardColumn, Membership, User, Workspace
+from app.membership import takes_part
+from app.models import Automation, BoardColumn, User, Workspace
 from app.projects import _column, _project
 from app.workspaces import member_workspace
 
@@ -57,7 +58,7 @@ def save_rule(project_id: int, data: Rule, workspace: Workspace = Depends(member
     column = _column(db, project.id, data.column_id)
     if data.assignee_id is None and data.priority is None and data.due_days is None:
         raise HTTPException(422, "Escolha ao menos uma a\u00e7\u00e3o")
-    if data.assignee_id is not None and not db.get(Membership, (workspace.id, data.assignee_id)):
+    if data.assignee_id is not None and not takes_part(db, workspace.id, data.assignee_id):
         raise HTTPException(400, "O respons\u00e1vel precisa participar da \u00e1rea")
     rule = db.scalar(select(Automation).where(Automation.column_id == column.id))
     if not rule:

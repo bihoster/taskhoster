@@ -3,7 +3,7 @@ import type { Access, Workspace } from '../api.ts'
 import AreaSwitcher from './AreaSwitcher.tsx'
 import Icon from './Icon.tsx'
 
-export type Page = 'board' | 'mine' | 'boards' | 'reports' | 'people' | 'audit' | 'admin' | 'account'
+export type Page = 'board' | 'mine' | 'boards' | 'reports' | 'people' | 'audit' | 'admin' | 'account' | 'members' | 'area-settings'
 
 type Props = {
   page: Page
@@ -25,7 +25,6 @@ export default function Sidebar({ page, access, areas, areaId, onArea, onNewArea
   ]
   const modules: typeof main = [
     { show: areas.length > 0, page: 'reports', icon: 'bar_chart', label: 'Relatórios' },
-    { show: can(access, 'usuarios.gerenciar') || can(access, 'permissoes.editar'), page: 'people', icon: 'group', label: 'Gerenciar usuários' },
     { show: canSomewhere(access, 'auditoria.ver') || can(access, 'auditoria.ver-tudo'), page: 'audit', icon: 'fact_check', label: 'Auditoria' },
     { show: can(access, 'sistema.administrar'), page: 'admin', icon: 'admin_panel_settings', label: 'Administração' },
   ]
@@ -52,8 +51,8 @@ export default function Sidebar({ page, access, areas, areaId, onArea, onNewArea
             {areaId !== undefined && (
               <div className="sidebar-area" role="group" aria-label="Nesta área">
                 {sub('view_kanban', 'Quadros', () => onArea(areaId), page === 'boards')}
-                {can(access, 'area.participantes', areaId) && sub('group', 'Membros', () => onAreaSettings(areaId, 'people'))}
-                {can(access, 'area.configurar', areaId) && sub('settings', 'Configurações', () => onAreaSettings(areaId, 'general'))}
+                {(can(access, 'area.participantes', areaId) || can(access, 'area.permissoes', areaId)) && sub('group', 'Membros', () => onAreaSettings(areaId, 'people'), page === 'members')}
+                {can(access, 'area.configurar', areaId) && sub('settings', 'Configurações', () => onAreaSettings(areaId, 'general'), page === 'area-settings')}
               </div>
             )}
           </div>

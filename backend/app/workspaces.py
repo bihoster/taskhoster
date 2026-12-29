@@ -11,6 +11,7 @@ from app import access, security
 from app import db as database
 from app.appearance import MAX_BYTES, MEDIA, SIGNATURES
 from app.db import get_db
+from app.membership import areas_of, people_of, takes_part
 from app.models import Grant, Membership, User, Workspace
 from app.schemas import NewMember, NewWorkspace, UserOut, WorkspaceOut, WorkspacePatch
 
@@ -41,7 +42,7 @@ def member_workspace(workspace_id: int, user: User = Depends(security.current_us
     """Toda rota que mexe no conteudo de uma area passa por aqui. Quem nao participa recebe o mesmo 404 de uma
     area que nao existe, inclusive o administrador, que precisa se incluir (e isso fica registrado)."""
     workspace = db.get(Workspace, workspace_id)
-    if not workspace or workspace.archived or not db.get(Membership, (workspace_id, user.id)):
+    if not workspace or workspace.archived or not takes_part(db, workspace_id, user.id):
         raise HTTPException(404, "Área não encontrada")
     return workspace
 
@@ -55,7 +56,7 @@ def _existing(db: Session, workspace_id: int) -> Workspace:
 
 @router.get("", response_model=list[WorkspaceOut])
 def my_workspaces(user: User = Depends(security.current_user), db: Session = Depends(get_db)):
-    query = select(Workspace).join(Membership).where(Membership.user_id == user.id, Workspace.archived.is_not(True)) \
+    query = select(Workspace).where(Workspace.id.in_(areas_of(user.id)), Workspace.archived.is_not(True)) \
         .order_by(Workspace.name)
     return db.scalars(query).all()
 
@@ -67,7 +68,7 @@ def all_workspaces(user: User = Depends(security.current_user), db: Session = De
         raise HTTPException(403, "Você não pode cuidar de áreas")
     query = select(Workspace).order_by(Workspace.name)
     if not user.is_admin:
-        query = query.join(Membership).where(Membership.user_id == user.id)
+        query = query.where(Workspace.id.in_(areas_of(user.id)))
     return db.scalars(query).all()
 
 
@@ -84,7 +85,7 @@ def new_workspace(data: NewWorkspace, user: User = Depends(security.current_user
 
 @router.get("/{workspace_id}/members", response_model=list[UserOut])
 def members(workspace: Workspace = Depends(member_workspace), db: Session = Depends(get_db)):
-    query = select(User).join(Membership).where(Membership.workspace_id == workspace.id).order_by(User.name)
+    query = select(User).where(people_of(db, workspace.id)).order_by(User.name)
     return db.scalars(query).all()
 
 
@@ -98,7 +99,7 @@ def _manageable(workspace_id: int, user: User, db: Session, key: str = "area.par
                 archived: bool = False) -> Workspace:
     """Fora da area so o administrador mexe nela; os demais nem sabem se ela existe."""
     workspace = db.get(Workspace, workspace_id)
-    if not workspace or not (user.is_admin or db.get(Membership, (workspace_id, user.id))):
+    if not workspace or not (user.is_admin or takes_part(db, workspace_id, user.id)):
         raise HTTPException(404, "Área não encontrada")
     access.require(db, user, key, workspace.id)
     if workspace.archived and not archived:
@@ -137,7 +138,12 @@ def change(workspace_id: int, data: WorkspacePatch, actor: User = Depends(securi
     workspace = _manageable(workspace_id, actor, db, "area.configurar")
     labels = {"name": "nome", "description": "descrição", "color": "cor", "symbol": "ícone"}
     changed = []
-    for field, value in data.model_dump(exclude_unset=True).items():
+    sent = data.model_dump(exclude_unset=True)
+    public = sent.pop("public", None)
+    if public is not None and public != bool(workspace.public):
+        workspace.public = public
+        changed.append("tornou a área pública" if public else "tornou a área privada")
+    for field, value in sent.items():
         value = value or None
         if (field == "name" and not value) or value == getattr(workspace, field):
             continue
@@ -217,7 +223,7 @@ def remove_icon(workspace_id: int, actor: User = Depends(security.current_user),
 @router.get("/{workspace_id}/icon")
 def icon(workspace_id: int, user: User = Depends(security.current_user), db: Session = Depends(get_db)):
     workspace = db.get(Workspace, workspace_id)
-    if not workspace or not workspace.icon or not (user.is_admin or db.get(Membership, (workspace_id, user.id))):
+    if not workspace or not workspace.icon or not (user.is_admin or takes_part(db, workspace_id, user.id)):
         raise HTTPException(404, "Imagem não encontrada")
     path = database.DATA_DIR / "areas" / workspace.icon
     if not path.is_file():

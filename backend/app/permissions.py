@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app import access, security
 from app.db import get_db
+from app.membership import areas_of, people_of, takes_part
 from app.models import Grant, Group, GroupMember, Membership, User, Workspace
 from app.schemas import Named
 
@@ -18,9 +19,27 @@ class GrantsIn(BaseModel):
     keys: list[str] = Field(max_length=40)
 
 
-def editor(user: User = Depends(security.current_user), db: Session = Depends(get_db)) -> User:
-    access.require(db, user, "permissoes.editar")
-    return user
+class GroupIn(Named):
+    workspace_id: int | None = None
+
+
+def _require_scope(db: Session, actor: User, workspace_id: int | None) -> None:
+    """Quem edita permissões no sistema mexe em tudo; quem administra uma área, só no que é dela."""
+    if access.can(db, actor, "permissoes.editar"):
+        return
+    if workspace_id is None or not takes_part(db, workspace_id, actor.id):
+        access.require(db, actor, "permissoes.editar")
+    access.require(db, actor, "area.permissoes", workspace_id)
+
+
+def _require_subject(db: Session, actor: User, kind: str, subject: User | Group, workspace_id: int | None) -> None:
+    """O administrador de área só alcança membros e grupos da própria área."""
+    _require_scope(db, actor, workspace_id)
+    if access.can(db, actor, "permissoes.editar"):
+        return
+    inside = takes_part(db, workspace_id, subject.id) if kind == "user" else subject.workspace_id == workspace_id
+    if not inside:
+        raise HTTPException(404, "Não encontrado")
 
 
 def _group(db: Session, group_id: int) -> Group:
@@ -42,9 +61,26 @@ def _require_all(db: Session, actor: User, grants: list[Grant]) -> None:
 
 @router.get("/access/me")
 def my_access(user: User = Depends(security.current_user), db: Session = Depends(get_db)):
-    areas = db.scalars(select(Membership.workspace_id).where(Membership.user_id == user.id))
+    areas = db.scalars(areas_of(user.id))
     return {"system": sorted(access.keys_for(db, user)),
             "areas": {str(wid): sorted(access.keys_for(db, user, wid)) for wid in areas}}
+
+
+@router.get("/users/{user_id}/areas")
+def person_areas(user_id: int, actor: User = Depends(security.current_user), db: Session = Depends(get_db)):
+    """As áreas em que quem pede pode incluir ou remover a pessoa, e onde ela já está."""
+    if not db.get(User, user_id):
+        raise HTTPException(404, "Pessoa não encontrada")
+    query = select(Workspace).where(Workspace.archived.is_not(True)).order_by(Workspace.name)
+    if not actor.is_admin:
+        query = query.where(Workspace.id.in_(areas_of(actor.id)))
+    areas = [w for w in db.scalars(query) if access.can(db, actor, "area.participantes", w.id)]
+    if not areas:
+        raise HTTPException(403, "Você não pode incluir pessoas em áreas")
+    # Aqui é o convite em si, que numa área pública continua guardado para quando ela voltar a ser privada
+    invited = set(db.scalars(select(Membership.workspace_id).where(Membership.user_id == user_id)))
+    return [{"id": w.id, "name": w.name, "color": w.color, "symbol": w.symbol, "icon_url": w.icon_url,
+             "public": bool(w.public), "member": w.id in invited} for w in areas]
 
 
 @router.get("/users/names")
@@ -58,11 +94,12 @@ def names(user: User = Depends(security.current_user), db: Session = Depends(get
 
 
 @router.get("/permissions/catalog")
-def catalog(_: User = Depends(editor), db: Session = Depends(get_db)):
+def catalog(actor: User = Depends(security.current_user), db: Session = Depends(get_db)):
+    if not (access.can(db, actor, "permissoes.editar") or access.can_somewhere(db, actor, "area.permissoes")):
+        access.require(db, actor, "permissoes.editar")
     return {"items": [{"key": key, "label": label, "description": text, "scope": scope}
                       for scope, keys in (("area", access.AREA_KEYS), ("system", access.SYSTEM_KEYS))
-                      for key, (label, text) in keys.items()],
-            "areas": [{"id": a.id, "name": a.name} for a in db.scalars(select(Workspace).order_by(Workspace.name))]}
+                      for key, (label, text) in keys.items()]}
 
 
 def _subject(db: Session, kind: str, subject_id: int) -> User | Group:
@@ -75,21 +112,30 @@ def _subject(db: Session, kind: str, subject_id: int) -> User | Group:
 
 
 @router.get("/permissions/{kind}/{subject_id}")
-def grants(kind: str, subject_id: int, _: User = Depends(editor), db: Session = Depends(get_db)):
+def grants(kind: str, subject_id: int, workspace_id: int | None = None,
+           actor: User = Depends(security.current_user), db: Session = Depends(get_db)):
     subject = _subject(db, kind, subject_id)
+    _require_subject(db, actor, kind, subject, workspace_id)
     direct = db.scalars(select(Grant).where(Grant.subject_type == kind, Grant.subject_id == subject_id))
     inherited = []
     if kind == "user":
         names = {g.id: g.name for g in db.scalars(select(Group))}
         inherited = [{"key": g.key, "workspace_id": g.workspace_id, "group": names[g.subject_id]}
                      for g in access.grants_of(db, subject) if g.subject_type == "group"]
-    return {"direct": [{"key": g.key, "workspace_id": g.workspace_id} for g in direct], "inherited": inherited}
+    rows = [{"key": g.key, "workspace_id": g.workspace_id} for g in direct]
+    if not access.can(db, actor, "permissoes.editar"):
+        # De fora da área, só o padrão que vale nela; nada de outras áreas nem do sistema
+        def here(row):
+            return row["workspace_id"] == workspace_id or (row["workspace_id"] is None and row["key"] in access.AREA_KEYS)
+        rows, inherited = [r for r in rows if here(r)], [r for r in inherited if here(r)]
+    return {"direct": rows, "inherited": inherited}
 
 
 @router.put("/permissions/{kind}/{subject_id}", status_code=204)
-def set_grants(kind: str, subject_id: int, data: GrantsIn, actor: User = Depends(editor),
+def set_grants(kind: str, subject_id: int, data: GrantsIn, actor: User = Depends(security.current_user),
                db: Session = Depends(get_db)):
     subject = _subject(db, kind, subject_id)
+    _require_subject(db, actor, kind, subject, data.workspace_id)
     if kind == "user" and subject.is_admin:
         raise HTTPException(400, "O administrador já tem todas as permissões")
     area = None
@@ -97,6 +143,8 @@ def set_grants(kind: str, subject_id: int, data: GrantsIn, actor: User = Depends
         area = db.get(Workspace, data.workspace_id)
         if not area:
             raise HTTPException(404, "Área não encontrada")
+    if kind == "group" and subject.workspace_id is not None and data.workspace_id != subject.workspace_id:
+        raise HTTPException(400, "Este grupo vale só na área dele")
     allowed = access.AREA_KEYS if area else access.CATALOG
     if not set(data.keys) <= set(allowed):
         raise HTTPException(400, "Permissão inválida para este alcance")
@@ -119,57 +167,81 @@ def set_grants(kind: str, subject_id: int, data: GrantsIn, actor: User = Depends
         db.commit()
 
 
+def _own_area(db: Session, actor: User, workspace_id: int) -> Workspace:
+    area = db.get(Workspace, workspace_id)
+    if not area or not (actor.is_admin or takes_part(db, workspace_id, actor.id)):
+        raise HTTPException(404, "Área não encontrada")
+    return area
+
+
 @router.get("/groups")
-def groups(_: User = Depends(editor), db: Session = Depends(get_db)):
+def groups(workspace_id: int | None = None, actor: User = Depends(security.current_user), db: Session = Depends(get_db)):
+    """Sem área, os grupos gerais; com área, os dela, só com quem continua membro."""
+    _require_scope(db, actor, workspace_id)
+    inside = None
+    if workspace_id is not None:
+        _own_area(db, actor, workspace_id)
+        inside = set(db.scalars(select(User.id).where(people_of(db, workspace_id))))
     members: dict[int, list[int]] = {}
     for row in db.scalars(select(GroupMember)):
-        members.setdefault(row.group_id, []).append(row.user_id)
+        if inside is None or row.user_id in inside:
+            members.setdefault(row.group_id, []).append(row.user_id)
     return [{"id": g.id, "name": g.name, "is_default": g.is_default, "members": members.get(g.id, [])}
-            for g in db.scalars(select(Group).order_by(Group.is_default.desc(), Group.name))]
+            for g in db.scalars(select(Group).where(Group.workspace_id == workspace_id)
+                                .order_by(Group.is_default.desc(), Group.name))]
 
 
 @router.post("/groups", status_code=201)
-def new_group(data: Named, actor: User = Depends(editor), db: Session = Depends(get_db)):
+def new_group(data: GroupIn, actor: User = Depends(security.current_user), db: Session = Depends(get_db)):
+    _require_scope(db, actor, data.workspace_id)
     if db.scalar(select(Group).where(Group.name == data.name)):
         raise HTTPException(409, "Já existe um grupo com este nome")
-    group = Group(name=data.name)
+    if data.workspace_id is not None:
+        _own_area(db, actor, data.workspace_id)
+    group = Group(name=data.name, workspace_id=data.workspace_id)
     db.add(group)
-    security.audit(db, actor, "grupo_criado", group.name)
+    security.audit(db, actor, "grupo_criado", group.name, workspace_id=data.workspace_id)
     db.commit()
     return {"id": group.id, "name": group.name, "is_default": False, "members": []}
 
 
 @router.delete("/groups/{group_id}", status_code=204)
-def delete_group(group_id: int, actor: User = Depends(editor), db: Session = Depends(get_db)):
+def delete_group(group_id: int, actor: User = Depends(security.current_user), db: Session = Depends(get_db)):
     group = _group(db, group_id)
+    _require_scope(db, actor, group.workspace_id)
     if group.is_default:
         raise HTTPException(400, "Este grupo não pode ser excluído")
     _require_all(db, actor, _group_grants(db, group.id))
     db.execute(delete(Grant).where(Grant.subject_type == "group", Grant.subject_id == group.id))
     db.execute(delete(GroupMember).where(GroupMember.group_id == group.id))
-    security.audit(db, actor, "grupo_excluido", group.name)
+    security.audit(db, actor, "grupo_excluido", group.name, workspace_id=group.workspace_id)
     db.delete(group)
     db.commit()
 
 
 @router.put("/groups/{group_id}/members/{user_id}", status_code=204)
-def add_to_group(group_id: int, user_id: int, actor: User = Depends(editor), db: Session = Depends(get_db)):
+def add_to_group(group_id: int, user_id: int, actor: User = Depends(security.current_user), db: Session = Depends(get_db)):
     group, user = _group(db, group_id), db.get(User, user_id)
+    _require_scope(db, actor, group.workspace_id)
     if not user or group.is_default:
         raise HTTPException(404, "Não encontrado")
+    if group.workspace_id is not None and not takes_part(db, group.workspace_id, user.id):
+        raise HTTPException(400, "Só quem é membro da área entra neste grupo")
     _require_all(db, actor, _group_grants(db, group.id))
     if not db.get(GroupMember, (group.id, user.id)):
         db.add(GroupMember(group_id=group.id, user_id=user.id))
-        security.audit(db, actor, "grupo_membro_incluido", f"{user.email} em {group.name}")
+        security.audit(db, actor, "grupo_membro_incluido", f"{user.email} em {group.name}", workspace_id=group.workspace_id)
         db.commit()
 
 
 @router.delete("/groups/{group_id}/members/{user_id}", status_code=204)
-def remove_from_group(group_id: int, user_id: int, actor: User = Depends(editor), db: Session = Depends(get_db)):
+def remove_from_group(group_id: int, user_id: int, actor: User = Depends(security.current_user), db: Session = Depends(get_db)):
     group = _group(db, group_id)
+    _require_scope(db, actor, group.workspace_id)
     row = db.get(GroupMember, (group.id, user_id))
     if row:
         _require_all(db, actor, _group_grants(db, group.id))
         db.delete(row)
-        security.audit(db, actor, "grupo_membro_removido", f"{db.get(User, user_id).email} de {group.name}")
+        security.audit(db, actor, "grupo_membro_removido", f"{db.get(User, user_id).email} de {group.name}",
+                       workspace_id=group.workspace_id)
         db.commit()

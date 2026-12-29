@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react'
 import { AREA_ICONS } from '../areaIcons.ts'
 import { plain } from '../format.ts'
 import Icon from './Icon.tsx'
@@ -24,6 +24,17 @@ type Props = {
 export default function IconPicker({ name, color, symbol, onColor, onSymbol, onClose, image }: Props) {
   const [query, setQuery] = useState('')
   const found = AREA_ICONS.filter(([, label]) => plain(label).includes(plain(query.trim())))
+  const panel = useRef<HTMLDivElement>(null)
+
+  // Sem botao de fechar: clicar fora fecha (o botao que abre o painel cuida do proprio clique)
+  useEffect(() => {
+    function outside(event: MouseEvent) {
+      const target = event.target as Element
+      if (!panel.current?.contains(target) && !target.closest('.area-icon-button')) onClose()
+    }
+    document.addEventListener('mousedown', outside)
+    return () => document.removeEventListener('mousedown', outside)
+  }, [onClose])
 
   function keyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key === 'Escape') {
@@ -47,7 +58,7 @@ export default function IconPicker({ name, color, symbol, onColor, onSymbol, onC
   )
 
   return (
-    <div className="icon-picker" role="group" aria-label="Ícone e cor" onKeyDown={keyDown}>
+    <div ref={panel} className="icon-picker" role="group" aria-label="Ícone e cor" onKeyDown={keyDown}>
       <div className="area-colors">
         {COLORS.map(([value, label]) => (
           <button key={value} type="button" className="area-color" style={{ background: value }} aria-label={label} title={label}
@@ -69,18 +80,15 @@ export default function IconPicker({ name, color, symbol, onColor, onSymbol, onC
         {found.map(([id, label]) => tile(id, label))}
       </div>
       {found.length === 0 && <p className="muted">Nenhum ícone com esse nome.</p>}
-      <div className="icon-picker-foot">
-        {image && (
-          <>
-            <label className="btn btn-ghost btn-sm">
-              <Icon name="upload" size={16} />{image.present ? 'Trocar imagem' : 'Enviar imagem'}
-              <input type="file" accept="image/png,image/jpeg" className="visually-hidden" onChange={upload} />
-            </label>
-            {image.present && <button type="button" className="btn btn-ghost btn-sm" onClick={image.onRemove}>Remover imagem</button>}
-          </>
-        )}
-        <button type="button" className="btn btn-secondary btn-sm icon-picker-done" onClick={onClose}>Pronto</button>
-      </div>
+      {image && (
+        <div className="icon-picker-foot">
+          <label className="btn btn-ghost btn-sm">
+            <Icon name="upload" size={16} />{image.present ? 'Trocar imagem' : 'Enviar imagem'}
+            <input type="file" accept="image/png,image/jpeg" className="visually-hidden" onChange={upload} />
+          </label>
+          {image.present && <button type="button" className="btn btn-ghost btn-sm" onClick={image.onRemove}>Remover imagem</button>}
+        </div>
+      )}
     </div>
   )
 }

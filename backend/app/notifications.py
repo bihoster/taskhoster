@@ -11,7 +11,8 @@ from sqlalchemy.orm import Session
 from app import mailer, security
 from app.appearance import zone_of
 from app.db import get_db
-from app.models import BoardColumn, Membership, Notification, Project, Task, User, Workspace
+from app.membership import areas_of
+from app.models import BoardColumn, Notification, Project, Task, User, Workspace
 from app.schemas import NotificationOut
 
 router = APIRouter(prefix="/api/notifications")
@@ -41,9 +42,8 @@ def _warn_due(db: Session, user: User) -> None:
     today = datetime.now(zone_of(db)[1]).date()
     tasks = db.scalars(
         select(Task).join(Project, Project.id == Task.project_id)
-        .join(Membership, (Membership.workspace_id == Project.workspace_id) & (Membership.user_id == user.id))
         .join(Workspace, Workspace.id == Project.workspace_id)
-        .where(Task.assignee_id == user.id, Task.due <= today + timedelta(days=1), Task.done.is_not(True),
+        .where(Workspace.id.in_(areas_of(user.id)), Task.assignee_id == user.id, Task.due <= today + timedelta(days=1), Task.done.is_not(True),
                Task.archived.is_not(True), Workspace.archived.is_not(True),
                Project.archived.is_not(True))
     ).all()
@@ -85,9 +85,8 @@ def mine(user: User = Depends(security.current_user), db: Session = Depends(get_
         select(Notification, Task, Project)
         .join(Task, Task.id == Notification.task_id)
         .join(Project, Project.id == Task.project_id)
-        .join(Membership, (Membership.workspace_id == Project.workspace_id) & (Membership.user_id == user.id))
         .join(Workspace, Workspace.id == Project.workspace_id)
-        .where(Notification.user_id == user.id, Workspace.archived.is_not(True), Project.archived.is_not(True))
+        .where(Workspace.id.in_(areas_of(user.id)), Notification.user_id == user.id, Workspace.archived.is_not(True), Project.archived.is_not(True))
         .order_by(Notification.id.desc())
     )
     result, others, last = [], 0, {}

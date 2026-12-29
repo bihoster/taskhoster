@@ -54,7 +54,8 @@ export default function Modal({
 
     previouslyFocusedRef.current = document.activeElement as HTMLElement | null;
     const firstFocusable = panelRef.current?.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
-    (firstFocusable ?? panelRef.current)?.focus();
+    // Se um campo de dentro ja pegou o foco (autoFocus), ele fica; senao o foco iria para o botao de fechar
+    if (!panelRef.current?.contains(document.activeElement)) (firstFocusable ?? panelRef.current)?.focus();
 
     return () => {
       document.removeEventListener("keydown", handleKey);

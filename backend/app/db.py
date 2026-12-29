@@ -40,9 +40,11 @@ def _add_missing_columns(bind) -> None:
             if "removed" not in {row[1] for row in connection.exec_driver_sql(f"PRAGMA table_info({table})")}:
                 connection.exec_driver_sql(f"ALTER TABLE {table} ADD COLUMN removed BOOLEAN")
         existing = {row[1] for row in connection.exec_driver_sql("PRAGMA table_info(workspaces)")}
-        for name, kind in (("description", "TEXT"), ("color", "TEXT"), ("icon", "TEXT"), ("archived", "BOOLEAN"), ("symbol", "TEXT")):
+        for name, kind in (("description", "TEXT"), ("color", "TEXT"), ("icon", "TEXT"), ("archived", "BOOLEAN"), ("symbol", "TEXT"), ("public", "BOOLEAN")):
             if name not in existing:
                 connection.exec_driver_sql(f"ALTER TABLE workspaces ADD COLUMN {name} {kind}")
+        if "workspace_id" not in {row[1] for row in connection.exec_driver_sql("PRAGMA table_info(groups)")}:
+            connection.exec_driver_sql("ALTER TABLE groups ADD COLUMN workspace_id INTEGER")
         existing = {row[1] for row in connection.exec_driver_sql("PRAGMA table_info(sprints)")}
         for name, kind in (("closed_at", "DATETIME"), ("result", "TEXT")):
             if name not in existing:

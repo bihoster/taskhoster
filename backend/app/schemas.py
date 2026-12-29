@@ -64,6 +64,7 @@ class NewWorkspace(AreaFields):
 
 
 class WorkspacePatch(AreaFields):
+    public: bool | None = None
     # Ausente mantem; descricao vazia apaga
     name: str | None = Field(default=None, min_length=2, max_length=80)
 
@@ -78,6 +79,7 @@ class WorkspaceOut(BaseModel):
     symbol: str | None = None
     icon_url: str | None = None
     archived: bool | None = False
+    public: bool | None = False
 
 
 class NewMember(BaseModel):

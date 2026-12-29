@@ -8,7 +8,8 @@ from sqlalchemy.orm import Session
 
 from app import access, security
 from app.db import get_db
-from app.models import BoardColumn, Membership, Project, Task, User, Workspace
+from app.membership import areas_of
+from app.models import BoardColumn, Project, Task, User, Workspace
 from app.schemas import MyTask
 
 router = APIRouter(prefix="/api/my-tasks")
@@ -19,7 +20,7 @@ def mine(scope: Literal["mine", "all", "unassigned"] = "mine",
          user: User = Depends(security.current_user), db: Session = Depends(get_db)):
     wanted = Task.assignee_id == user.id
     if scope != "mine":
-        areas = db.scalars(select(Membership.workspace_id).where(Membership.user_id == user.id))
+        areas = db.scalars(areas_of(user.id))
         team = [area for area in areas if access.can(db, user, "relatorios.equipe", area)]
         if not team:
             raise HTTPException(403, "Você não tem a permissão “Ver a equipe”")
@@ -33,11 +34,10 @@ def mine(scope: Literal["mine", "all", "unassigned"] = "mine",
         select(Task, Project, Workspace.name, BoardColumn.name, User.name)
         .join(Project, Project.id == Task.project_id)
         .join(Workspace, Workspace.id == Project.workspace_id)
-        .join(Membership, (Membership.workspace_id == Workspace.id) & (Membership.user_id == user.id))
         .join(BoardColumn, BoardColumn.id == Task.column_id)
         .join(last, last.c.project_id == Project.id)
         .outerjoin(User, User.id == Task.assignee_id)
-        .where(wanted, Task.done.is_not(True), Task.archived.is_not(True),
+        .where(wanted, Workspace.id.in_(areas_of(user.id)), Task.done.is_not(True), Task.archived.is_not(True),
                Project.archived.is_not(True), Workspace.archived.is_not(True), BoardColumn.position < last.c.position)
         .order_by(Task.due.is_(None), Task.due, Task.id)
     )

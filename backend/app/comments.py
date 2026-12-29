@@ -8,7 +8,8 @@ from sqlalchemy.orm import Session
 
 from app import access, security
 from app.db import get_db
-from app.models import Comment, Membership, User, Workspace, now
+from app.membership import people_of
+from app.models import Comment, User, Workspace, now
 from app.notifications import mentioned, notify
 from app.projects import _task
 from app.schemas import CommentOut, NewComment
@@ -42,8 +43,7 @@ def new_comment(task_id: int, data: NewComment, workspace: Workspace = Depends(m
     security.audit(db, user, "comentario", f"TH-{task.id}", workspace_id=workspace.id, task_id=task.id,
                    detail="comentou")
     # So quem participa da area pode ser mencionado
-    members = db.scalars(select(User).join(Membership)
-                         .where(Membership.workspace_id == workspace.id, User.active)).all()
+    members = db.scalars(select(User).where(people_of(db, workspace.id), User.active)).all()
     for person in mentioned(data.body, list(members)):
         notify(db, person, user, task, f'mencionou você em TH-{task.id} "{task.title}"', "mentioned")
     db.commit()

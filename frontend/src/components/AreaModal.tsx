@@ -1,6 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { can } from '../access.ts'
-import { api, type Access, type Person, type User, type Workspace } from '../api.ts'
+import { api, type Person, type User, type Workspace } from '../api.ts'
 import { useToast } from '../toast.ts'
 import AreaIcon from './AreaIcon.tsx'
 import ConfirmDialog from './ConfirmDialog.tsx'
@@ -10,32 +9,26 @@ import Modal from './Modal.tsx'
 import PeoplePicker from './PeoplePicker.tsx'
 
 type Props = {
-  /** Sem area, a janela cria uma */
+  /** Sem area, a janela cria uma; com area, cuida de quem participa dela */
   area?: Workspace
-  initialTab?: 'general' | 'people'
-  access: Access
   onClose: () => void
   onChange: (saved?: Workspace) => unknown
 }
 
-export default function AreaModal({ area: initial, initialTab = 'general', access, onClose, onChange }: Props) {
+export default function AreaModal({ area, onClose, onChange }: Props) {
   const toast = useToast()
-  const [area, setArea] = useState(initial)
-  const [name, setName] = useState(initial?.name ?? '')
-  const [description, setDescription] = useState(initial?.description ?? '')
-  const [color, setColor] = useState(initial?.color ?? DEFAULT_COLOR)
-  const [symbol, setSymbol] = useState(initial?.symbol ?? '')
+  const [name, setName] = useState('')
+  const [description, setDescription] = useState('')
+  const [color, setColor] = useState(DEFAULT_COLOR)
+  const [symbol, setSymbol] = useState('')
   const [picking, setPicking] = useState(false)
   const [me, setMe] = useState<number>()
   const [leaving, setLeaving] = useState(false)
   const [people, setPeople] = useState<Person[]>([])
   const [members, setMembers] = useState<number[]>([])
   const [outside, setOutside] = useState(false)
-  const [archiving, setArchiving] = useState(false)
   const [error, setError] = useState('')
 
-  const configure = !area || can(access, 'area.configurar', area.id)
-  const manage = !!area && can(access, 'area.participantes', area.id)
   const fail = (e: unknown) => setError((e as Error).message)
 
   async function loadMembers(id: number) {
@@ -54,23 +47,20 @@ export default function AreaModal({ area: initial, initialTab = 'general', acces
     Promise.all([api<Person[]>('/users/names'), api<User>('/auth/me')])
       .then(([all, user]) => {
         setMe(user.id)
-        setPeople(initial ? all : all.filter((p) => p.id !== user.id))
+        setPeople(area ? all : all.filter((p) => p.id !== user.id))
       })
       .catch(() => setPeople([]))
-    if (initial && areaId !== undefined) loadMembers(areaId)
+    if (areaId !== undefined) loadMembers(areaId)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [areaId])
 
-  async function save(event: FormEvent) {
+  async function create(event: FormEvent) {
     event.preventDefault()
     setError('')
     try {
-      const body = { name, description, color, symbol }
-      const saved = area
-        ? await api<Workspace>(`/workspaces/${area.id}`, 'PATCH', body)
-        : await api<Workspace>('/workspaces', 'POST', { ...body, member_ids: members })
+      const saved = await api<Workspace>('/workspaces', 'POST', { name, description, color, symbol, member_ids: members })
       await onChange(saved)
-      toast(area ? 'Área atualizada.' : 'Área criada.')
+      toast('Área criada.')
       onClose()
     } catch (e) {
       fail(e)
@@ -111,39 +101,6 @@ export default function AreaModal({ area: initial, initialTab = 'general', acces
     }
   }
 
-  async function changeIcon(file?: File) {
-    setError('')
-    try {
-      const body = new FormData()
-      if (file) body.append('file', file)
-      const saved = await api<Workspace>(`/workspaces/${area!.id}/icon`, file ? 'POST' : 'DELETE', file ? body : undefined)
-      setArea(saved)
-      if (file) setSymbol('')
-      await onChange()
-    } catch (e) {
-      fail(e)
-    }
-  }
-
-  async function archive() {
-    try {
-      await api(`/workspaces/${area!.id}/archive`, 'POST')
-      await onChange()
-      toast('Área arquivada.')
-      onClose()
-    } catch (e) {
-      setArchiving(false)
-      fail(e)
-    }
-  }
-
-  if (archiving) {
-    return (
-      <ConfirmDialog title="Arquivar área" confirmLabel="Arquivar" onConfirm={() => void archive()} onCancel={() => setArchiving(false)}
-        message={`A área "${area!.name}" some para todos, com os projetos dela. Nada é apagado, e dá para restaurar em Áreas de trabalho.`} />
-    )
-  }
-
   if (leaving) {
     return (
       <ConfirmDialog title="Sair da área" confirmLabel="Sair" onConfirm={() => void leave()} onCancel={() => setLeaving(false)}
@@ -151,27 +108,25 @@ export default function AreaModal({ area: initial, initialTab = 'general', acces
     )
   }
 
-  // Membros e configuracoes sao janelas separadas: cada item do menu abre so a sua
-  const showPeople = manage && (initialTab === 'people' || !configure)
-  const title = showPeople ? 'Membros da área' : initial ? 'Configurações da área' : 'Criar área de trabalho'
-
   return (
-    <Modal title={title} onClose={onClose}>
-      {!initial && <p className="settings-section-desc">Um espaço para uma equipe: só quem participa vê os projetos e tarefas.</p>}
-      {showPeople ? (
+    <Modal title={area ? 'Membros da área' : 'Criar área de trabalho'} onClose={onClose}>
+      {area?.public ? (
+        <p className="settings-section-desc">Esta área é pública: todos os usuários do task já têm acesso. Para escolher quem entra, torne-a privada em Configurações.</p>
+      ) : area ? (
         <>
           {outside && <p className="muted">Você não participa desta área. Adicione o seu nome para entrar.</p>}
           <PeoplePicker people={people} chosen={members} onAdd={(ids) => void include(ids)}
             onRemove={(id) => (id === me ? setLeaving(true) : void exclude(id))} rows={{ me }} />
           {error && <p className="auth-error" role="alert">{error}</p>}
         </>
-      ) : configure && (
+      ) : (
         <>
-          <form className="auth-form" onSubmit={save}>
+          <p className="settings-section-desc">Um espaço para uma equipe: só quem participa vê os projetos e tarefas.</p>
+          <form className="auth-form" onSubmit={create}>
             <div className="area-heading">
               <button type="button" className="area-icon-button" aria-label="Escolher ícone e cor" title="Escolher ícone e cor"
                 aria-expanded={picking} onClick={() => setPicking(!picking)}>
-                <AreaIcon area={{ name, color, symbol, icon_url: symbol ? null : area?.icon_url }} />
+                <AreaIcon area={{ name, color, symbol }} />
                 <span className="area-icon-edit" aria-hidden="true"><Icon name="edit" size={13} /></span>
               </button>
               <label className="field">Nome
@@ -179,15 +134,12 @@ export default function AreaModal({ area: initial, initialTab = 'general', acces
                   placeholder="Marketing, Financeiro, Projeto X" autoFocus />
               </label>
             </div>
-            {picking && (
-              <IconPicker name={name} color={color} symbol={symbol} onColor={setColor} onSymbol={setSymbol} onClose={() => setPicking(false)}
-                image={area ? { present: !!area.icon_url && !symbol, onUpload: (file) => void changeIcon(file), onRemove: () => void changeIcon() } : undefined} />
-            )}
+            {picking && <IconPicker name={name} color={color} symbol={symbol} onColor={setColor} onSymbol={setSymbol} onClose={() => setPicking(false)} />}
             <label className="field">Descrição (opcional)
               <textarea className="input" rows={2} maxLength={300} value={description} onChange={(e) => setDescription(e.target.value)}
                 placeholder="Para que serve esta área" />
             </label>
-            {!area && people.length > 0 && (
+            {people.length > 0 && (
               <div className="field">Convidar pessoas (opcional)
                 <PeoplePicker people={people} chosen={members} onAdd={(ids) => void include(ids)} onRemove={(id) => void exclude(id)} />
               </div>
@@ -195,15 +147,9 @@ export default function AreaModal({ area: initial, initialTab = 'general', acces
             {error && <p className="auth-error" role="alert">{error}</p>}
             <div className="form-actions">
               <button type="button" className="btn btn-ghost" onClick={onClose}>Cancelar</button>
-              <button className="btn btn-primary">{area ? 'Salvar' : 'Criar área'}</button>
+              <button className="btn btn-primary">Criar área</button>
             </div>
           </form>
-          {area && (
-            <div className="area-danger">
-              <span><strong>Arquivar esta área</strong><span className="muted">Some para todos. Nada é apagado e dá para restaurar.</span></span>
-              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setArchiving(true)}>Arquivar área</button>
-            </div>
-          )}
         </>
       )}
     </Modal>

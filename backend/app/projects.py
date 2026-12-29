@@ -8,7 +8,8 @@ from sqlalchemy.orm import Session
 
 from app import access, recurrence, rules, security
 from app.db import get_db
-from app.models import Attachment, AuditLog, BoardColumn, ChecklistItem, Comment, Label, Lane, Membership, Project, Sprint, Task, TaskLink, TaskLabel, User, Workspace, now
+from app.membership import takes_part
+from app.models import Attachment, AuditLog, BoardColumn, ChecklistItem, Comment, Label, Lane, Project, Sprint, Task, TaskLink, TaskLabel, User, Workspace, now
 from app.notifications import notify
 from app.schemas import BoardOut, ColumnMove, ColumnOut, HistoryOut, LaneOut, Named, NewTask, ProjectListOut, ProjectOut, ProjectPatch, TaskOut, TaskPatch
 from app.workspaces import member_workspace
@@ -221,7 +222,7 @@ def _describe(db: Session, workspace: Workspace, task: Task, field: str, value) 
     if field == "assignee_id":
         if value is None:
             return "tirou o responsável"
-        if not db.get(Membership, (workspace.id, value)):
+        if not takes_part(db, workspace.id, value):
             raise HTTPException(400, "O responsável precisa participar da área")
         return f"definiu {db.get(User, value).name} como responsável"
     if field == "title":
