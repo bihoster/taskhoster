@@ -26,7 +26,6 @@ export default function AreaModal({ area: initial, initialTab = 'general', acces
   const [color, setColor] = useState(initial?.color ?? DEFAULT_COLOR)
   const [symbol, setSymbol] = useState(initial?.symbol ?? '')
   const [picking, setPicking] = useState(false)
-  const [tab, setTab] = useState<'general' | 'people'>(initialTab)
   const [me, setMe] = useState<number>()
   const [leaving, setLeaving] = useState(false)
   const [people, setPeople] = useState<Person[]>([])
@@ -152,19 +151,13 @@ export default function AreaModal({ area: initial, initialTab = 'general', acces
     )
   }
 
-  const showPeople = manage && (tab === 'people' || !configure)
+  // Membros e configuracoes sao janelas separadas: cada item do menu abre so a sua
+  const showPeople = manage && (initialTab === 'people' || !configure)
+  const title = showPeople ? 'Membros da área' : initial ? 'Configurações da área' : 'Criar área de trabalho'
 
   return (
-    <Modal title={initial ? 'Configurações da área' : 'Criar área de trabalho'} onClose={onClose}>
+    <Modal title={title} onClose={onClose}>
       {!initial && <p className="settings-section-desc">Um espaço para uma equipe: só quem participa vê os projetos e tarefas.</p>}
-      {configure && manage && (
-        <div className="settings-tabs" role="tablist">
-          {([['general', 'Geral', 'settings'], ['people', 'Participantes', 'group']] as const).map(([id, label, icon]) => (
-            <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? 'settings-tab settings-tab-active' : 'settings-tab'}
-              onClick={() => { setError(''); setTab(id) }}><Icon name={icon} size={18} />{label}</button>
-          ))}
-        </div>
-      )}
       {showPeople ? (
         <>
           {outside && <p className="muted">Você não participa desta área. Adicione o seu nome para entrar.</p>}
