@@ -73,7 +73,7 @@ test('marcar uma área inclui a pessoa na hora, e a pública fica travada', asyn
 test('adicionar pessoa cria a conta e já inclui na área escolhida', async () => {
   mocks.api.mockImplementation(async (path: string, method?: string) => (path === '/users' && method === 'POST' ? { id: 9 } : []))
   const onClose = vi.fn()
-  render(<AddPerson areas={[area]} areaId={1} manage onClose={onClose} onChange={vi.fn()} />)
+  render(<AddPerson allAreas={[area]} canGroup={false} areas={[area]} areaId={1} manage onClose={onClose} onChange={vi.fn()} />)
   fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'Caio' } })
   fireEvent.change(screen.getByLabelText('E-mail'), { target: { value: 'caio@example.com' } })
   fireEvent.change(screen.getByLabelText('Senha inicial'), { target: { value: 'senha-de-teste-1' } })
@@ -92,4 +92,19 @@ test('permissões na área não mostram as do sistema, e as gerais não mostram 
   render(<PermissionsModal kind="user" id={2} name="Beto" access={access} onClose={vi.fn()} onSaved={vi.fn()} />)
   expect(await screen.findByRole('switch', { name: 'Criar áreas' })).toBeTruthy()
   expect(screen.queryByRole('switch', { name: 'Criar tarefas' })).toBeNull()
+})
+
+test('com grupo, a conta nova entra só nele, sem acesso direto à área', async () => {
+  const group = { id: 7, name: 'Analistas', is_default: false, members: [], areas: [1] }
+  mocks.api.mockImplementation((path: string, method?: string) =>
+    Promise.resolve(path === '/groups' ? [group] : path === '/users' && method === 'POST' ? { id: 9 } : []))
+  render(<AddPerson areas={[area]} areaId={1} allAreas={[area]} canGroup manage onClose={vi.fn()} onChange={vi.fn()} />)
+  fireEvent.change(await screen.findByRole('combobox', { name: /^Grupo/ }), { target: { value: '7' } })
+  expect(screen.getByText(/entra em: Dados/)).toBeTruthy()
+  fireEvent.change(screen.getByRole('textbox', { name: 'Nome' }), { target: { value: 'Carla' } })
+  fireEvent.change(screen.getByRole('textbox', { name: 'E-mail' }), { target: { value: 'carla@example.com' } })
+  fireEvent.change(screen.getByLabelText('Senha inicial'), { target: { value: 'exemplo-de-teste' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Criar conta' }))
+  await waitFor(() => expect(mocks.api).toHaveBeenCalledWith('/groups/7/members/9', 'PUT'))
+  expect(mocks.api).not.toHaveBeenCalledWith('/workspaces/1/members', 'POST', expect.anything())
 })
