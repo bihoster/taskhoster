@@ -85,7 +85,7 @@ export type MyTask = { assignee?: string | null;
   area: string
   project: string
 }
-export type Project = { id: number; name: string; tasks?: number; description?: string | null; restricted?: boolean; keys?: string[]; manage?: boolean; created_at?: string; folder_id?: number | null }
+export type Project = { id: number; name: string; tasks?: number; description?: string | null; restricted?: boolean; keys?: string[]; manage?: boolean; created_at?: string; folder_id?: number | null; open?: number; overdue?: number; next_due?: string | null }
 export type Folder = { id: number; name: string; restricted: boolean; manage: boolean }
 export type Column = { id: number; name: string }
 export type Lane = Column

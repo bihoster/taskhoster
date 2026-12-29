@@ -78,3 +78,15 @@ def test_quadro_apagado_de_pasta_restrita_nao_aparece_na_auditoria_de_quem_nao_v
     assert admin.delete(f"{base}/folders/{folder}").status_code == 204
     _as_bruno(admin)
     assert SECRET not in admin.get("/api/audit/search?page_size=100").text
+
+
+def test_painel_conta_abertas_atrasadas_e_proximo_prazo(admin):
+    base, _, board, _ = _setup(admin)
+    column = admin.get(f"{base}/projects/{board}/board").json()["columns"][0]["id"]
+    new = lambda title: admin.post(f"{base}/projects/{board}/tasks", json={"title": title, "column_id": column}).json()["id"]
+    late, soon, done = new("atrasada"), new("futura"), new("feita")
+    admin.patch(f"{base}/tasks/{late}", json={"due": "2020-01-01"})
+    admin.patch(f"{base}/tasks/{soon}", json={"due": "2999-01-01"})
+    admin.patch(f"{base}/tasks/{done}", json={"due": "2020-01-01", "done": True})
+    found = admin.get(f"{base}/projects").json()[0]
+    assert (found["open"], found["overdue"], found["next_due"]) == (2, 1, "2999-01-01")

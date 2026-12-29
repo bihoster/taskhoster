@@ -117,6 +117,10 @@ class ProjectListOut(ProjectOut):
     description: str | None = None
     # Sem contar as arquivadas
     tasks: int = 0
+    # Abertas sao as nao concluidas; atrasadas, as abertas com prazo vencido; e o proximo prazo entre as que faltam
+    open: int = 0
+    overdue: int = 0
+    next_due: date | None = None
     restricted: bool = False
     created_at: datetime | None = None
     # As permissoes de quadro de quem pediu, e se pode mudar o acesso

@@ -50,7 +50,7 @@ export default function Sidebar({ page, access, areas, areaId, onArea, onNewArea
               canRestore={(id) => can(access, 'area.configurar', id)} onRestored={onRestored} />
             {areaId !== undefined && (
               <div className="sidebar-area" role="group" aria-label="Nesta área">
-                {sub('view_kanban', 'Quadros', () => onArea(areaId), page === 'boards')}
+                {sub('view_kanban', 'Projetos', () => onArea(areaId), page === 'boards')}
                 {(can(access, 'area.participantes', areaId) || can(access, 'area.permissoes', areaId)) && sub('group', 'Membros', () => onAreaSettings(areaId, 'people'), page === 'members')}
                 {can(access, 'area.configurar', areaId) && sub('settings', 'Configurações', () => onAreaSettings(areaId, 'general'), page === 'area-settings')}
               </div>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { can } from '../access.ts'
 import { api, type Access, type Folder, type Project, type Workspace } from '../api.ts'
 import { plain } from '../format.ts'
@@ -19,6 +19,8 @@ type Props = {
 }
 
 const CLOSED_KEY = 'closed-folders'
+const VIEW_KEY = 'projects-view'
+const day = (iso: string) => iso.split('-').reverse().slice(0, 2).join('/')
 const readClosed = (): number[] => {
   try { return JSON.parse(localStorage.getItem(CLOSED_KEY) ?? '[]') as number[] } catch { return [] }
 }
@@ -33,6 +35,9 @@ export default function MyBoards({ areas, access, onOpen, search, share }: Props
   const [folderAccess, setFolderAccess] = useState<{ area: Workspace; folder: Folder }>()
   const [droppingFolder, setDroppingFolder] = useState<{ areaId: number; folder: Folder }>()
   const [moving, setMoving] = useState<{ area: Workspace; board: Project }>()
+  const [view, setView] = useState(() => (localStorage.getItem(VIEW_KEY) === 'blocks' ? 'blocks' : 'list'))
+  // Vazio: todas as pastas. 'loose': só os sem pasta
+  const [only, setOnly] = useState('')
   const [error, setError] = useState('')
   const [creating, setCreating] = useState<number>()
   const [stars, setStars] = useState(readStars)
@@ -88,63 +93,110 @@ export default function MyBoards({ areas, access, onOpen, search, share }: Props
   const [leaving, setLeaving] = useState<{ area: Workspace; board: Project; action: 'archive' | 'delete' }>()
   const manages = (area: Workspace, p: Project) => p.manage ?? can(access, 'area.configurar', area.id)
 
-  const tile = (area: Workspace, p: Project) => {
-    const on = stars.includes(p.id)
-    const invite = can(access, 'area.participantes', area.id)
-    const canShare = invite || manages(area, p)
+  const menuOf = (area: Workspace, p: Project) => {
+    const canShare = can(access, 'area.participantes', area.id) || manages(area, p)
     const organize = p.keys ? p.keys.includes('projeto.criar') : can(access, 'projeto.criar', area.id)
-    const menu = !!share
     return (
-      <div key={p.id} className="home-tile-box">
-        <button type="button" className="home-tile" style={area.color ? { '--tile': area.color } as object : undefined} onClick={() => onOpen(area.id, p.id)}>
-          <span>{p.restricted && <Icon name="lock" size={14} />} {p.name}</span>
-          <small>{p.tasks === 1 ? '1 tarefa' : `${p.tasks ?? 0} tarefas`}</small>
-        </button>
-        <button type="button" className={`home-star${on ? ' on' : ''}${menu ? ' beside-menu' : ''}`} aria-pressed={on} title={on ? 'Tirar a estrela' : 'Marcar com estrela'}
-          aria-label={`Estrela em ${p.name}`} onClick={() => setStars(toggleStar(p.id))}><Icon name="star" size={18} /></button>
-        {menu && (
-          <div className="home-menu" role="group" aria-label={`Opções de ${p.name}`}>
-            <KebabMenu floating>
-              {(close) => (
-                <>
-                  <button type="button" onClick={() => { close(); onOpen(area.id, p.id) }}><Icon name="open_in_new" size={18} />Abrir quadro</button>
-                  <button type="button" onClick={() => { close(); setAbout({ area, board: p }) }}><Icon name="info" size={18} />Sobre o quadro</button>
-                  {canShare && <button type="button" onClick={() => { close(); setSharing({ area, board: p }) }}><Icon name="person_add" size={18} />Gerenciar usuários</button>}
-                  {manages(area, p) && <button type="button" onClick={() => { close(); setMoving({ area, board: p }) }}><Icon name="drive_file_move" size={18} />Mover para pasta</button>}
-                  {organize && <button type="button" className="divided" onClick={() => { close(); setLeaving({ area, board: p, action: 'archive' }) }}><Icon name="inventory_2" size={18} />Arquivar quadro</button>}
-                  {manages(area, p) && <button type="button" className="danger" onClick={() => { close(); setLeaving({ area, board: p, action: 'delete' }) }}><Icon name="delete_forever" size={18} />Apagar quadro</button>}
-                </>
-              )}
-            </KebabMenu>
-          </div>
+      <KebabMenu floating>
+        {(close) => (
+          <>
+            <button type="button" onClick={() => { close(); onOpen(area.id, p.id) }}><Icon name="open_in_new" size={18} />Abrir quadro</button>
+            <button type="button" onClick={() => { close(); setAbout({ area, board: p }) }}><Icon name="info" size={18} />Sobre o quadro</button>
+            {canShare && <button type="button" onClick={() => { close(); setSharing({ area, board: p }) }}><Icon name="person_add" size={18} />Gerenciar usuários</button>}
+            {manages(area, p) && <button type="button" onClick={() => { close(); setMoving({ area, board: p }) }}><Icon name="drive_file_move" size={18} />Mover para pasta</button>}
+            {organize && <button type="button" className="divided" onClick={() => { close(); setLeaving({ area, board: p, action: 'archive' }) }}><Icon name="inventory_2" size={18} />Arquivar quadro</button>}
+            {manages(area, p) && <button type="button" className="danger" onClick={() => { close(); setLeaving({ area, board: p, action: 'delete' }) }}><Icon name="delete_forever" size={18} />Apagar quadro</button>}
+          </>
         )}
-      </div>
+      </KebabMenu>
     )
+  }
+
+  const star = (p: Project, extra: string) => {
+    const on = stars.includes(p.id)
+    return (
+      <button type="button" className={`${extra}${on ? ' on' : ''}`} aria-pressed={on} title={on ? 'Tirar a estrela' : 'Marcar com estrela'}
+        aria-label={`Estrela em ${p.name}`} onClick={() => setStars(toggleStar(p.id))}><Icon name="star" size={18} /></button>
+    )
+  }
+
+  const tile = (area: Workspace, p: Project) => (
+    <div key={p.id} className="home-tile-box">
+      <button type="button" className="home-tile" style={area.color ? { '--tile': area.color } as object : undefined} onClick={() => onOpen(area.id, p.id)}>
+        <span>{p.restricted && <Icon name="lock" size={14} />} {p.name}</span>
+        <small>{p.tasks === 1 ? '1 tarefa' : `${p.tasks ?? 0} tarefas`}</small>
+      </button>
+      {star(p, `home-star${share ? ' beside-menu' : ''}`)}
+      {share && <div className="home-menu" role="group" aria-label={`Opções de ${p.name}`}>{menuOf(area, p)}</div>}
+    </div>
+  )
+
+  const row = (area: Workspace, p: Project, where?: string) => (
+    <li key={p.id} className="project-row">
+      {star(p, 'project-star')}
+      <button type="button" className="project-name" onClick={() => onOpen(area.id, p.id)}>
+        {p.restricted && <Icon name="lock" size={14} />} {p.name}{where && <small>{where}</small>}
+      </button>
+      <span>{p.open === 1 ? '1 aberta' : `${p.open ?? 0} abertas`}</span>
+      <span className={p.overdue ? 'project-late' : 'muted'}>{p.overdue ? (p.overdue === 1 ? '1 atrasada' : `${p.overdue} atrasadas`) : ''}</span>
+      <span className="muted">{p.next_due ? day(p.next_due) : ''}</span>
+      <div role="group" aria-label={`Opções de ${p.name}`}>{menuOf(area, p)}</div>
+    </li>
+  )
+
+  // Na tela Projetos vale a escolha entre lista e blocos; na troca de quadro, sempre blocos
+  const asList = !!share && view === 'list'
+  const items = (area: Workspace, projects: Project[], create: ReactNode) => asList
+    ? <ul className="project-list">{projects.map((p) => row(area, p))}{create && <li>{create}</li>}</ul>
+    : <div className="home-tiles">{projects.map((p) => tile(area, p))}{create}</div>
+  const where = (area: Workspace, p: Project) => (folders[area.id] ?? []).find((f) => f.id === p.folder_id)?.name
+
+  function choose(next: string) {
+    setView(next)
+    localStorage.setItem(VIEW_KEY, next)
   }
 
   return (
     <section className="home-boards" aria-label="Seus quadros">
-      <h2>Seus quadros</h2>
-      {search && <input className="input home-search" type="search" autoFocus aria-label="Buscar quadro" placeholder="Buscar quadro" value={query} onChange={(e) => setQuery(e.target.value)} />}
+      {!share && <h2>Seus quadros</h2>}
+      <div className="project-tools">
+        {search && <input className="input home-search" type="search" autoFocus aria-label="Buscar quadro" placeholder={share ? 'Buscar projeto' : 'Buscar quadro'} value={query} onChange={(e) => setQuery(e.target.value)} />}
+        {share && (
+          <>
+            <select className="input" aria-label="Filtrar por pasta" value={only} onChange={(e) => setOnly(e.target.value)}>
+              <option value="">Todas as pastas</option>
+              {areas.flatMap((area) => (folders[area.id] ?? []).map((f) => <option key={f.id} value={f.id}>{f.name}</option>))}
+              <option value="loose">Sem pasta</option>
+            </select>
+            <div className="project-views" role="group" aria-label="Modo de ver">
+              {([['list', 'Lista', 'view_list'], ['blocks', 'Quadros', 'grid_view']] as const).map(([key, label, icon]) => (
+                <button key={key} type="button" aria-pressed={view === key} onClick={() => choose(key)}><Icon name={icon} size={16} />{label}</button>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
       {error && <p className="auth-error" role="alert">{error}</p>}
-      {starred.length > 0 && (
+      {starred.length > 0 && !only && (
         <div>
-          <h3>Com estrela</h3>
-          <div className="home-tiles">{starred.map(({ area, p }) => tile(area, p))}</div>
+          <h3>{share ? 'Favoritos' : 'Com estrela'}</h3>
+          {asList
+            ? <ul className="project-list">{starred.map(({ area, p }) => row(area, p, where(area, p)))}</ul>
+            : <div className="home-tiles">{starred.map(({ area, p }) => tile(area, p))}</div>}
         </div>
       )}
       {areas.map((area) => {
         const creates = can(access, 'quadro.criar', area.id) && !query
         const groups = folders[area.id] ?? []
         const newBoard = (folderId?: number) => (
-          <button type="button" className="home-tile new" onClick={() => { setCreatingIn(folderId); setCreating(area.id) }}>Criar novo quadro</button>
+          <button type="button" className={asList ? 'project-new' : 'home-tile new'} onClick={() => { setCreatingIn(folderId); setCreating(area.id) }}>{share ? 'Novo projeto' : 'Criar novo quadro'}</button>
         )
         // Quem ve um quadro mas nao a pasta dele continua achando o quadro entre os soltos
         const loose = found(area).filter((p) => !groups.some((f) => f.id === p.folder_id))
         return (
           <div key={area.id}>
             <h3>{area.name}</h3>
-            {groups.map((folder) => {
+            {groups.filter((f) => !only || String(f.id) === only).map((folder) => {
               const inside = found(area).filter((p) => p.folder_id === folder.id)
               const shown = !!query || !collapsed.includes(folder.id)
               if (query && !inside.length) return null
@@ -171,16 +223,17 @@ export default function MyBoards({ areas, access, onOpen, search, share }: Props
                       </div>
                     )}
                   </header>
-                  {shown && <div className="home-tiles">{inside.map((p) => tile(area, p))}{creates && newBoard(folder.id)}</div>}
+                  {shown && items(area, inside, creates && newBoard(folder.id))}
                 </section>
               )
             })}
-            {groups.length > 0 && (!query || loose.length > 0) && <h4>Sem pasta</h4>}
-            <div className="home-tiles">
-              {loose.map((p) => tile(area, p))}
-              {creates && newBoard()}
-              {creates && share && <button type="button" className="home-tile new" onClick={() => setNaming({ areaId: area.id })}>Criar pasta</button>}
-            </div>
+            {(!only || only === 'loose') && (
+              <>
+                {groups.length > 0 && (!query || loose.length > 0) && <h4>Sem pasta</h4>}
+                {items(area, loose, creates && newBoard())}
+              </>
+            )}
+            {creates && share && !only && <button type="button" className="project-new" onClick={() => setNaming({ areaId: area.id })}><Icon name="create_new_folder" size={18} />Criar pasta</button>}
           </div>
         )
       })}

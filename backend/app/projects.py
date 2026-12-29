@@ -1,6 +1,6 @@
 """Projetos, colunas e tarefas. Toda rota passa por `member_workspace` e confere que o item e daquela area."""
 
-from datetime import date, timezone
+from datetime import date, datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func, select
@@ -11,6 +11,7 @@ from app.db import get_db
 from app.membership import base_of, level_of, open_folders, open_projects, sees_project, takes_part
 from app.models import Attachment, AuditLog, BoardColumn, ChecklistItem, Comment, Folder, Label, Lane, Project, Sprint, Task, TaskLink, TaskLabel, User, Workspace, now
 from app.notifications import notify
+from app.appearance import zone_of
 from app.schemas import BoardOut, ColumnMove, ColumnOut, HistoryOut, LaneOut, Named, NewProject, NewTask, ProjectListOut, ProjectOut, ProjectPatch, TaskOut, TaskPatch
 from app.workspaces import member_workspace
 
@@ -104,10 +105,18 @@ def list_projects(archived: bool = False, workspace: Workspace = Depends(member_
     counts = dict(db.execute(select(Task.project_id, func.count()).join(Project, Project.id == Task.project_id)
                              .where(Project.workspace_id == workspace.id, Task.archived.is_not(True))
                              .group_by(Task.project_id)).all())
+    today = datetime.now(zone_of(db)[1]).date()
+    pending = {row.project_id: row for row in db.execute(
+        select(Task.project_id, func.count().label("open"), func.count().filter(Task.due < today).label("overdue"),
+               func.min(Task.due).filter(Task.due >= today).label("next_due"))
+        .join(Project, Project.id == Task.project_id)
+        .where(Project.workspace_id == workspace.id, Task.archived.is_not(True), Task.done.is_not(True))
+        .group_by(Task.project_id))}
     hidden = Project.archived.is_(True) if archived else Project.archived.is_not(True)
     projects = db.scalars(select(Project).where(Project.workspace_id == workspace.id, hidden, Project.id.in_(open_projects(user.id)))
                           .order_by(Project.name))
     return [ProjectListOut(id=p.id, name=p.name, description=p.description, tasks=counts.get(p.id, 0), created_at=p.created_at,
+                           **({"open": pending[p.id].open, "overdue": pending[p.id].overdue, "next_due": pending[p.id].next_due} if p.id in pending else {}),
                            restricted=base_of(db, p) == 0, manage=manages(db, user, p), folder_id=p.folder_id,
                            keys=sorted(access.keys_for(db, user, workspace.id, p.id) & access.BOARD_KEYS))
             for p in projects]

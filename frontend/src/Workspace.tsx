@@ -140,7 +140,7 @@ export default function Workspace({ user, onUser, onLogout }: Props) {
                 <MyTasks onOpen={openTask} canTeam={canSomewhere(access, 'relatorios.equipe')} />
               ) : page === 'boards' ? (
                 <>
-                  <PageTitle icon="view_kanban">Quadros</PageTitle>
+                  <PageTitle icon="view_kanban">Projetos</PageTitle>
                   <MyBoards key={boardsArea ?? 'all'} areas={boardsArea ? areas.filter((a) => a.id === boardsArea) : areas} access={access} onOpen={openBoard} search
                     share={{ me: user.id, onAreas: () => Promise.all([loadAreas(), loadAccess()]) }} />
                 </>

@@ -56,7 +56,7 @@ Etapas de construção, cada uma publicada e aprovada antes da próxima:
 | Etapa | Entrega | Pronto quando |
 |---|---|---|
 | P1 (feita) | Pastas, com acesso em cascata | Quem tem acesso à pasta vê os projetos dela, e projeto restrito continua escondido |
-| P2 | Painel de projetos em lista e em quadros, com busca, filtros e favoritos | Achar um projeto entre 50 sem abrir quadro por quadro |
+| P2 (feita) | Painel de projetos em lista e em quadros, com busca, filtros e favoritos | Achar um projeto entre 50 sem abrir quadro por quadro |
 | P3 | Situações, dono, responsáveis, Assumir e Liberar | O ciclo completo funciona pelos três pontinhos e arrastando |
 | P4 | Assumir tarefa e tempo automático | O tempo por tarefa e por projeto aparece e pode ser corrigido |
 | P5 | Converter em projetos (só administrador) | Mostra como vai ficar antes; quadros antigos ficam arquivados, não apagados |
