@@ -8,10 +8,10 @@ from sqlalchemy.orm import Session
 
 from app import access, recurrence, rules, security
 from app.db import get_db
-from app.membership import level_of, open_projects, sees_project, takes_part
-from app.models import Attachment, AuditLog, BoardColumn, ChecklistItem, Comment, Label, Lane, Project, Sprint, Task, TaskLink, TaskLabel, User, Workspace, now
+from app.membership import base_of, level_of, open_folders, open_projects, sees_project, takes_part
+from app.models import Attachment, AuditLog, BoardColumn, ChecklistItem, Comment, Folder, Label, Lane, Project, Sprint, Task, TaskLink, TaskLabel, User, Workspace, now
 from app.notifications import notify
-from app.schemas import BoardOut, ColumnMove, ColumnOut, HistoryOut, LaneOut, Named, NewTask, ProjectListOut, ProjectOut, ProjectPatch, TaskOut, TaskPatch
+from app.schemas import BoardOut, ColumnMove, ColumnOut, HistoryOut, LaneOut, Named, NewProject, NewTask, ProjectListOut, ProjectOut, ProjectPatch, TaskOut, TaskPatch
 from app.workspaces import member_workspace
 
 router = APIRouter(prefix="/api/workspaces/{workspace_id}")
@@ -23,6 +23,17 @@ def manages(db: Session, user: User, project: Project) -> bool:
     if access.can(db, user, "area.configurar", project.workspace_id):
         return True
     return level_of(db, project, user.id) == 4
+
+
+def folder_for(db: Session, user: User, workspace: Workspace, folder_id: int | None) -> Folder | None:
+    """A pasta onde a pessoa vai por um quadro: precisa ser desta area e estar aberta para ela."""
+    if folder_id is None:
+        return None
+    folder = db.get(Folder, folder_id)
+    if not folder or folder.deleted or folder.workspace_id != workspace.id \
+            or db.scalar(open_folders(user.id).where(Folder.id == folder_id)) is None:
+        raise HTTPException(404, "Pasta não encontrada")
+    return folder
 
 
 def _project(db: Session, workspace: Workspace, project_id: int) -> Project:
@@ -97,16 +108,17 @@ def list_projects(archived: bool = False, workspace: Workspace = Depends(member_
     projects = db.scalars(select(Project).where(Project.workspace_id == workspace.id, hidden, Project.id.in_(open_projects(user.id)))
                           .order_by(Project.name))
     return [ProjectListOut(id=p.id, name=p.name, description=p.description, tasks=counts.get(p.id, 0), created_at=p.created_at,
-                           restricted=p.base_level == 0, manage=manages(db, user, p),
+                           restricted=base_of(db, p) == 0, manage=manages(db, user, p), folder_id=p.folder_id,
                            keys=sorted(access.keys_for(db, user, workspace.id, p.id) & access.BOARD_KEYS))
             for p in projects]
 
 
 @router.post("/projects", response_model=ProjectOut, status_code=201)
-def new_project(data: Named, workspace: Workspace = Depends(member_workspace),
+def new_project(data: NewProject, workspace: Workspace = Depends(member_workspace),
                 user: User = Depends(security.current_user), db: Session = Depends(get_db)):
     access.require(db, user, "quadro.criar", workspace.id)
-    project = Project(workspace_id=workspace.id, name=data.name)
+    folder_for(db, user, workspace, data.folder_id)
+    project = Project(workspace_id=workspace.id, name=data.name, folder_id=data.folder_id)
     db.add(project)
     db.flush()
     db.add_all(BoardColumn(project_id=project.id, name=name, position=i) for i, name in enumerate(DEFAULT_COLUMNS))

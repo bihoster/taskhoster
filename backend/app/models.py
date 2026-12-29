@@ -96,6 +96,33 @@ class Membership(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
 
 
+class Folder(Base):
+    """Agrupa projetos de uma area e da o acesso a todos de uma vez."""
+
+    __tablename__ = "folders"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    workspace_id: Mapped[int] = mapped_column(ForeignKey("workspaces.id"))
+    name: Mapped[str] = mapped_column(String(60))
+    # Nivel do restante da area na pasta (0 sem acesso a 3 editor). Vazio: valem as permissoes da area
+    base_level: Mapped[int | None]
+    # Apagada so some da tela: os quadros apagados dela continuam protegidos pelo mesmo acesso
+    deleted: Mapped[bool | None] = mapped_column(default=False)
+    created_at: Mapped[datetime] = mapped_column(default=now)
+
+
+class FolderAccess(Base):
+    """Nivel proprio de uma pessoa ou grupo numa pasta."""
+
+    __tablename__ = "folder_access"
+
+    folder_id: Mapped[int] = mapped_column(ForeignKey("folders.id"), primary_key=True)
+    subject_type: Mapped[str] = mapped_column(String(10), primary_key=True)
+    subject_id: Mapped[int] = mapped_column(primary_key=True)
+    level: Mapped[int] = mapped_column(default=3)
+    keys: Mapped[str | None] = mapped_column(String(200))
+
+
 class Project(Base):
     __tablename__ = "projects"
 
@@ -103,7 +130,9 @@ class Project(Base):
     workspace_id: Mapped[int] = mapped_column(ForeignKey("workspaces.id"))
     name: Mapped[str] = mapped_column(String(80))
     description: Mapped[str | None] = mapped_column(Text)
-    # Nivel do restante da area neste quadro (0 sem acesso a 3 editor). Vazio: valem as permissoes da area
+    # Vazio: fora de pasta
+    folder_id: Mapped[int | None] = mapped_column(ForeignKey("folders.id"))
+    # Nivel do restante da area neste quadro (0 sem acesso a 3 editor). Vazio: segue a pasta, ou a area
     base_level: Mapped[int | None]
     # Projeto arquivado some das telas, sem apagar nada
     archived: Mapped[bool | None] = mapped_column(default=False)

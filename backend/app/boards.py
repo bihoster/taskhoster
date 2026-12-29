@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app import access, security
 from app.db import get_db
 from app.membership import open_projects, people_of, sees_project
-from app.models import Group, GroupMember, Project, ProjectAccess, User, Workspace
+from app.models import Folder, Group, GroupMember, Project, ProjectAccess, User, Workspace
 from app.projects import manages
 from app.workspaces import member_workspace
 
@@ -45,9 +45,9 @@ def _managed(db: Session, user: User, workspace: Workspace, project_id: int) -> 
     return project
 
 
-def _listed(db: Session, project_id: int, kind: str) -> dict[int, tuple[int, str | None]]:
-    rows = db.execute(select(ProjectAccess.subject_id, ProjectAccess.level, ProjectAccess.keys)
-                      .where(ProjectAccess.project_id == project_id, ProjectAccess.subject_type == kind))
+def listed(db: Session, model, target, target_id: int, kind: str) -> dict[int, tuple[int, str | None]]:
+    """Quem tem nivel proprio num quadro (ProjectAccess) ou numa pasta (FolderAccess)."""
+    rows = db.execute(select(model.subject_id, model.level, model.keys).where(target == target_id, model.subject_type == kind))
     return {subject: (level, keys) for subject, level, keys in rows}
 
 
@@ -63,45 +63,61 @@ def _entries(entries: list[Entry]) -> dict[int, tuple[int, str | None]]:
     return found
 
 
+def read_access(db: Session, workspace: Workspace, model, target, target_id: int, base_level: int | None) -> dict:
+    people = db.scalars(select(User).where(User.active, people_of(db, workspace.id)).order_by(User.name))
+    groups = db.scalars(select(Group).where(Group.is_default.is_(False)).order_by(Group.name))
+    entries = lambda kind: [{"id": i, "level": level, **({} if keys is None else {"keys": [k for k in keys.split(",") if k]})}
+                            for i, (level, keys) in sorted(listed(db, model, target, target_id, kind).items())]
+    return {"base_level": base_level, "users": entries("user"), "groups": entries("group"),
+            "people": [{"id": p.id, "name": p.name, "email": p.email} for p in people],
+            "all_groups": [{"id": g.id, "name": g.name} for g in groups]}
+
+
+def write_access(db: Session, user: User, workspace: Workspace, model, field: str, item, data: BoardAccess,
+                 inherits: str) -> str | None:
+    """Grava o acesso de um quadro ou pasta. Devolve o resumo para a auditoria, ou None se nada mudou."""
+    target = getattr(model, field)
+    users, groups = _entries(data.users), _entries(data.groups)
+    area = set(db.scalars(select(User.id).where(people_of(db, workspace.id))))
+    if not set(users) <= area | set(listed(db, model, target, item.id, "user")):
+        raise HTTPException(400, "Só quem participa da área entra aqui")
+    if set(groups) - set(db.scalars(select(Group.id).where(Group.is_default.is_(False)))):
+        raise HTTPException(404, "Grupo não encontrado")
+    # Quem muda o acesso nao se tranca para fora: com niveis proprios fica gestor, e seguindo a area tambem, se era o
+    # nivel de gestor que dava a ele este poder
+    if data.base_level is not None or not access.can(db, user, "area.configurar", workspace.id):
+        mine = set(db.scalars(select(GroupMember.group_id).where(GroupMember.user_id == user.id)))
+        if not any(groups.get(group, (0, None))[0] == 4 for group in mine):
+            users[user.id] = (4, None)
+    if item.base_level == data.base_level and users == listed(db, model, target, item.id, "user") \
+            and groups == listed(db, model, target, item.id, "group"):
+        return None
+    db.execute(delete(model).where(target == item.id))
+    for kind, found in (("user", users), ("group", groups)):
+        db.add_all([model(**{field: item.id}, subject_type=kind, subject_id=i, level=level, keys=keys)
+                    for i, (level, keys) in found.items()])
+    item.base_level = data.base_level
+    rest = inherits if data.base_level is None else access.LEVELS[data.base_level]
+    return f"restante da área: {rest}; {len(users)} pessoa(s) e {len(groups)} grupo(s) com nível próprio"
+
+
 @router.get("/projects/{project_id}/access")
 def board_access(project_id: int, workspace: Workspace = Depends(member_workspace),
                  user: User = Depends(security.current_user), db: Session = Depends(get_db)):
     project = _managed(db, user, workspace, project_id)
-    people = db.scalars(select(User).where(User.active, people_of(db, workspace.id)).order_by(User.name))
-    groups = db.scalars(select(Group).where(Group.is_default.is_(False)).order_by(Group.name))
-    entries = lambda kind: [{"id": i, "level": level, **({} if keys is None else {"keys": [k for k in keys.split(",") if k]})}
-                            for i, (level, keys) in sorted(_listed(db, project.id, kind).items())]
-    return {"base_level": project.base_level, "users": entries("user"), "groups": entries("group"),
-            "people": [{"id": p.id, "name": p.name, "email": p.email} for p in people],
-            "all_groups": [{"id": g.id, "name": g.name} for g in groups]}
+    folder = db.get(Folder, project.folder_id) if project.folder_id else None
+    return read_access(db, workspace, ProjectAccess, ProjectAccess.project_id, project.id, project.base_level) \
+        | {"folder": folder.name if folder else None}
 
 
 @router.put("/projects/{project_id}/access", status_code=204)
 def set_board_access(project_id: int, data: BoardAccess, workspace: Workspace = Depends(member_workspace),
                      user: User = Depends(security.current_user), db: Session = Depends(get_db)):
     project = _managed(db, user, workspace, project_id)
-    users, groups = _entries(data.users), _entries(data.groups)
-    area = set(db.scalars(select(User.id).where(people_of(db, workspace.id))))
-    if not set(users) <= area | set(_listed(db, project.id, "user")):
-        raise HTTPException(400, "Só quem participa da área entra no quadro")
-    if set(groups) - set(db.scalars(select(Group.id).where(Group.is_default.is_(False)))):
-        raise HTTPException(404, "Grupo não encontrado")
-    # Quem muda o acesso não se tranca para fora: num quadro com níveis próprios fica gestor, e num que segue a
-    # área também, se era o nível de gestor que dava a ele este poder
-    if data.base_level is not None or not access.can(db, user, "area.configurar", workspace.id):
-        mine = set(db.scalars(select(GroupMember.group_id).where(GroupMember.user_id == user.id)))
-        if not any(groups.get(group, (0, None))[0] == 4 for group in mine):
-            users[user.id] = (4, None)
-    if project.base_level == data.base_level and users == _listed(db, project.id, "user") \
-            and groups == _listed(db, project.id, "group"):
+    inherits = "segue a pasta" if project.folder_id else "segue as permissões da área"
+    detail = write_access(db, user, workspace, ProjectAccess, "project_id", project, data, inherits)
+    if detail is None:
         return
-    db.execute(delete(ProjectAccess).where(ProjectAccess.project_id == project.id))
-    for kind, found in (("user", users), ("group", groups)):
-        db.add_all([ProjectAccess(project_id=project.id, subject_type=kind, subject_id=i, level=level, keys=keys)
-                    for i, (level, keys) in found.items()])
-    project.base_level = data.base_level
-    rest = "segue as permissões da área" if data.base_level is None else access.LEVELS[data.base_level]
-    detail = f"restante da área: {rest}; {len(users)} pessoa(s) e {len(groups)} grupo(s) com nível próprio"
     security.audit(db, user, "quadro_visibilidade", project.name, workspace_id=workspace.id, detail=detail)
     db.commit()
 

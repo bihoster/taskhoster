@@ -102,6 +102,10 @@ class Named(BaseModel):
     trim = field_validator("name", mode="before")(_trim)
 
 
+class NewProject(Named):
+    folder_id: int | None = None
+
+
 class ProjectOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -118,6 +122,7 @@ class ProjectListOut(ProjectOut):
     # As permissoes de quadro de quem pediu, e se pode mudar o acesso
     keys: list[str] = []
     manage: bool = False
+    folder_id: int | None = None
 
 
 class ProjectPatch(BaseModel):

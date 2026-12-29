@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { can } from '../access.ts'
-import { api, type Access, type Project, type Workspace } from '../api.ts'
+import { api, type Access, type Folder, type Project, type Workspace } from '../api.ts'
 import { plain } from '../format.ts'
 import { readStars, toggleStar } from '../stars.ts'
 import AboutBoard from './AboutBoard.tsx'
@@ -9,6 +9,7 @@ import ConfirmDialog from './ConfirmDialog.tsx'
 import DeleteBoard from './DeleteBoard.tsx'
 import Icon from './Icon.tsx'
 import KebabMenu from './KebabMenu.tsx'
+import MoveBoard from './MoveBoard.tsx'
 import NameModal from './NameModal.tsx'
 
 type Props = {
@@ -17,9 +18,21 @@ type Props = {
   share?: { me: number; onAreas: () => unknown }
 }
 
-/** Os quadros de todas as areas da pessoa, em blocos, com os marcados com estrela primeiro. */
+const CLOSED_KEY = 'closed-folders'
+const readClosed = (): number[] => {
+  try { return JSON.parse(localStorage.getItem(CLOSED_KEY) ?? '[]') as number[] } catch { return [] }
+}
+
+/** Os quadros de todas as areas da pessoa, em blocos e por pasta, com os marcados com estrela primeiro. */
 export default function MyBoards({ areas, access, onOpen, search, share }: Props) {
   const [boards, setBoards] = useState<Record<number, Project[]>>({})
+  const [folders, setFolders] = useState<Record<number, Folder[]>>({})
+  const [collapsed, setCollapsed] = useState(readClosed)
+  const [creatingIn, setCreatingIn] = useState<number>()
+  const [naming, setNaming] = useState<{ areaId: number; folder?: Folder }>()
+  const [folderAccess, setFolderAccess] = useState<{ area: Workspace; folder: Folder }>()
+  const [droppingFolder, setDroppingFolder] = useState<{ areaId: number; folder: Folder }>()
+  const [moving, setMoving] = useState<{ area: Workspace; board: Project }>()
   const [error, setError] = useState('')
   const [creating, setCreating] = useState<number>()
   const [stars, setStars] = useState(readStars)
@@ -27,17 +40,20 @@ export default function MyBoards({ areas, access, onOpen, search, share }: Props
   const [sharing, setSharing] = useState<{ area: Workspace; board: Project }>()
   const [about, setAbout] = useState<{ area: Workspace; board: Project }>()
   // Quadros restritos que o administrador nao ve: so o nome, para poder se incluir
-  const [closed, setClosed] = useState<{ areaId: number; id: number; name: string }[]>([])
+  const [closed, setClosed] = useState<{ areaId: number; id: number; name: string; folder?: boolean }[]>([])
   const admin = can(access, 'sistema.administrar')
   const ids = areas.map((a) => a.id).join()
 
   const load = useCallback(async () => {
     const found = await Promise.all(ids.split(',').filter(Boolean).map(async (id) => [Number(id), await api<Project[]>(`/workspaces/${id}/projects`)] as const))
     setBoards(Object.fromEntries(found))
+    const grouped = await Promise.all(found.map(async ([areaId]) => [areaId, await api<Folder[]>(`/workspaces/${areaId}/folders`)] as const))
+    setFolders(Object.fromEntries(grouped))
     if (!admin) return
     // Quem so tem a permissao de sistema, sem ser administrador, recebe recusa: a secao fica de fora
-    const hidden = await Promise.all(found.map(([areaId]) => api<{ id: number; name: string }[]>(`/workspaces/${areaId}/restricted-boards`)
-      .then((list) => list.map((b) => ({ ...b, areaId }))).catch(() => [])))
+    const hidden = await Promise.all(found.flatMap(([areaId]) => ([false, true] as const).map((folder) =>
+      api<{ id: number; name: string }[]>(`/workspaces/${areaId}/restricted-${folder ? 'folders' : 'boards'}`)
+        .then((list) => list.map((b) => ({ ...b, areaId, folder }))).catch(() => []))))
     setClosed(hidden.flat())
   }, [ids, admin])
   useEffect(() => { load().catch((e: Error) => setError(e.message)) }, [load])
@@ -46,10 +62,16 @@ export default function MyBoards({ areas, access, onOpen, search, share }: Props
   const found = (area: Workspace) => (boards[area.id] ?? []).filter((p) => plain(p.name).includes(plain(query.trim())))
   const starred = areas.flatMap((area) => found(area).filter((p) => stars.includes(p.id)).map((p) => ({ area, p })))
 
-  async function join(areaId: number, id: number) {
+  function toggleFolder(id: number) {
+    const next = collapsed.includes(id) ? collapsed.filter((other) => other !== id) : [...collapsed, id]
+    setCollapsed(next)
+    localStorage.setItem(CLOSED_KEY, JSON.stringify(next))
+  }
+
+  async function join(areaId: number, id: number, folder?: boolean) {
     setError('')
     try {
-      await api(`/workspaces/${areaId}/restricted-boards/${id}/join`, 'POST')
+      await api(`/workspaces/${areaId}/restricted-${folder ? 'folders' : 'boards'}/${id}/join`, 'POST')
       await load()
     } catch (e) {
       setError((e as Error).message)
@@ -88,6 +110,7 @@ export default function MyBoards({ areas, access, onOpen, search, share }: Props
                   <button type="button" onClick={() => { close(); onOpen(area.id, p.id) }}><Icon name="open_in_new" size={18} />Abrir quadro</button>
                   <button type="button" onClick={() => { close(); setAbout({ area, board: p }) }}><Icon name="info" size={18} />Sobre o quadro</button>
                   {canShare && <button type="button" onClick={() => { close(); setSharing({ area, board: p }) }}><Icon name="person_add" size={18} />Gerenciar usuários</button>}
+                  {manages(area, p) && <button type="button" onClick={() => { close(); setMoving({ area, board: p }) }}><Icon name="drive_file_move" size={18} />Mover para pasta</button>}
                   {organize && <button type="button" className="divided" onClick={() => { close(); setLeaving({ area, board: p, action: 'archive' }) }}><Icon name="inventory_2" size={18} />Arquivar quadro</button>}
                   {manages(area, p) && <button type="button" className="danger" onClick={() => { close(); setLeaving({ area, board: p, action: 'delete' }) }}><Icon name="delete_forever" size={18} />Apagar quadro</button>}
                 </>
@@ -110,26 +133,66 @@ export default function MyBoards({ areas, access, onOpen, search, share }: Props
           <div className="home-tiles">{starred.map(({ area, p }) => tile(area, p))}</div>
         </div>
       )}
-      {areas.map((area) => (
-        <div key={area.id}>
-          <h3>{area.name}</h3>
-          <div className="home-tiles">
-            {found(area).map((p) => tile(area, p))}
-            {can(access, 'quadro.criar', area.id) && !query && (
-              <button type="button" className="home-tile new" onClick={() => setCreating(area.id)}>Criar novo quadro</button>
-            )}
+      {areas.map((area) => {
+        const creates = can(access, 'quadro.criar', area.id) && !query
+        const groups = folders[area.id] ?? []
+        const newBoard = (folderId?: number) => (
+          <button type="button" className="home-tile new" onClick={() => { setCreatingIn(folderId); setCreating(area.id) }}>Criar novo quadro</button>
+        )
+        // Quem ve um quadro mas nao a pasta dele continua achando o quadro entre os soltos
+        const loose = found(area).filter((p) => !groups.some((f) => f.id === p.folder_id))
+        return (
+          <div key={area.id}>
+            <h3>{area.name}</h3>
+            {groups.map((folder) => {
+              const inside = found(area).filter((p) => p.folder_id === folder.id)
+              const shown = !!query || !collapsed.includes(folder.id)
+              if (query && !inside.length) return null
+              return (
+                <section key={folder.id} className="home-folder" aria-label={`Pasta ${folder.name}`}>
+                  <header>
+                    <button type="button" className="home-folder-name" aria-expanded={shown} onClick={() => toggleFolder(folder.id)}>
+                      <Icon name={shown ? 'expand_more' : 'chevron_right'} size={18} />
+                      <Icon name={folder.restricted ? 'folder_managed' : 'folder'} size={18} />
+                      {folder.name}<small>{inside.length === 1 ? '1 projeto' : `${inside.length} projetos`}</small>
+                      {folder.restricted && <Icon name="lock" size={14} />}
+                    </button>
+                    {share && folder.manage && (
+                      <div role="group" aria-label={`Opções da pasta ${folder.name}`}>
+                        <KebabMenu floating>
+                          {(close) => (
+                            <>
+                              <button type="button" onClick={() => { close(); setFolderAccess({ area, folder }) }}><Icon name="person_add" size={18} />Gerenciar usuários</button>
+                              <button type="button" onClick={() => { close(); setNaming({ areaId: area.id, folder }) }}><Icon name="edit" size={18} />Renomear pasta</button>
+                              <button type="button" className="danger" onClick={() => { close(); setDroppingFolder({ areaId: area.id, folder }) }}><Icon name="delete_forever" size={18} />Apagar pasta</button>
+                            </>
+                          )}
+                        </KebabMenu>
+                      </div>
+                    )}
+                  </header>
+                  {shown && <div className="home-tiles">{inside.map((p) => tile(area, p))}{creates && newBoard(folder.id)}</div>}
+                </section>
+              )
+            })}
+            {groups.length > 0 && (!query || loose.length > 0) && <h4>Sem pasta</h4>}
+            <div className="home-tiles">
+              {loose.map((p) => tile(area, p))}
+              {creates && newBoard()}
+              {creates && share && <button type="button" className="home-tile new" onClick={() => setNaming({ areaId: area.id })}>Criar pasta</button>}
+            </div>
           </div>
-        </div>
-      ))}
+        )
+      })}
       {closed.length > 0 && !query && (
         <div className="home-closed">
           <h3>Restritos sem você</h3>
           <p className="muted">Só o nome aparece, porque você é administrador. Incluir-se fica registrado na auditoria.</p>
           <ul>
             {closed.map((b) => (
-              <li key={b.id}>
-                <Icon name="lock" size={16} /><span>{b.name}<small className="muted"> {areas.find((a) => a.id === b.areaId)?.name}</small></span>
-                <button type="button" className="btn btn-secondary btn-sm" aria-label={`Incluir-me em ${b.name}`} onClick={() => void join(b.areaId, b.id)}>Incluir-me</button>
+              <li key={`${b.folder ? 'f' : 'b'}${b.id}`}>
+                <Icon name={b.folder ? 'folder' : 'lock'} size={16} /><span>{b.name}<small className="muted"> {areas.find((a) => a.id === b.areaId)?.name}</small></span>
+                <button type="button" className="btn btn-secondary btn-sm" aria-label={`Incluir-me em ${b.name}`} onClick={() => void join(b.areaId, b.id, b.folder)}>Incluir-me</button>
               </li>
             ))}
           </ul>
@@ -144,6 +207,33 @@ export default function MyBoards({ areas, access, onOpen, search, share }: Props
         <BoardAccess areaId={sharing.area.id} projectId={sharing.board.id} name={sharing.board.name} me={share.me} isPublic={!!sharing.area.public}
           invite={can(access, 'area.participantes', sharing.area.id)} manage={manages(sharing.area, sharing.board)}
           onClose={() => setSharing(undefined)} onChange={async () => { await share.onAreas(); await load() }} />
+      )}
+      {folderAccess && share && (
+        <BoardAccess folder areaId={folderAccess.area.id} projectId={folderAccess.folder.id} name={folderAccess.folder.name} me={share.me}
+          isPublic={!!folderAccess.area.public} invite={can(access, 'area.participantes', folderAccess.area.id)} manage
+          onClose={() => setFolderAccess(undefined)} onChange={async () => { await share.onAreas(); await load() }} />
+      )}
+      {moving && (
+        <MoveBoard name={moving.board.name} folders={folders[moving.area.id] ?? []} current={moving.board.folder_id ?? null}
+          onClose={() => setMoving(undefined)}
+          onMove={async (folderId) => { await api(`/workspaces/${moving.area.id}/projects/${moving.board.id}/folder`, 'PUT', { folder_id: folderId }); await load() }} />
+      )}
+      {naming && (
+        <NameModal title={naming.folder ? 'Renomear pasta' : 'Nova pasta'} label="Nome" maxLength={60} initial={naming.folder?.name} onClose={() => setNaming(undefined)}
+          onSave={async (name) => {
+            await api(`/workspaces/${naming.areaId}/folders${naming.folder ? `/${naming.folder.id}` : ''}`, naming.folder ? 'PATCH' : 'POST', { name })
+            await load()
+          }} />
+      )}
+      {droppingFolder && (
+        <ConfirmDialog title="Apagar pasta" confirmLabel="Apagar" onCancel={() => setDroppingFolder(undefined)}
+          message={`Apagar a pasta "${droppingFolder.folder.name}"? Só dá para apagar pasta sem projetos, e as permissões dela deixam de valer.`}
+          onConfirm={() => {
+            const { areaId, folder } = droppingFolder
+            setDroppingFolder(undefined)
+            setError('')
+            api(`/workspaces/${areaId}/folders/${folder.id}`, 'DELETE').then(load).catch((e: Error) => setError(e.message))
+          }} />
       )}
       {leaving?.action === 'archive' && (
         <ConfirmDialog title="Arquivar quadro" confirmLabel="Arquivar" onCancel={() => setLeaving(undefined)}
@@ -161,7 +251,7 @@ export default function MyBoards({ areas, access, onOpen, search, share }: Props
       {creating !== undefined && (
         <NameModal title="Novo quadro" label="Nome" maxLength={60} onClose={() => setCreating(undefined)}
           onSave={async (name) => {
-            const created = await api<Project>(`/workspaces/${creating}/projects`, 'POST', { name })
+            const created = await api<Project>(`/workspaces/${creating}/projects`, 'POST', { name, folder_id: creatingIn ?? null })
             onOpen(creating, created.id)
           }} />
       )}

@@ -1026,3 +1026,10 @@ p.card-items { padding-top: 8px; font-size: 12px; }
 .rpt-custom-link { padding: 4px 0 6px 42px; background: none; border: 0; cursor: pointer; font: inherit; font-size: 12px; color: var(--color-text-muted); text-decoration: underline; }
 .btn-danger { background: var(--color-danger); color: #fff; }
 .btn-danger:disabled { opacity: 0.5; cursor: default; }
+/* Pastas na tela Quadros */
+.home-folder { margin-bottom: 14px; }
+.home-folder header { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+.home-folder-name { display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px; border: 0; border-radius: var(--radius-sm); background: transparent; color: inherit; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.home-folder-name:hover { background: var(--color-surface-hover); }
+.home-folder-name small { color: var(--color-text-muted); font-size: 12px; font-weight: 400; }
+.home-boards h4 { margin: 0 0 8px; font-size: 12px; font-weight: 600; color: var(--color-text-muted); }

@@ -24,11 +24,13 @@ const REMOVE = 'remove'
 
 type Entry = { id: number; level: number; keys?: string[] }
 type State = { base_level: number | null; users: Entry[]; groups: Entry[] }
-type Current = State & { people: Person[]; all_groups: { id: number; name: string }[] }
+type Current = State & { people: Person[]; all_groups: { id: number; name: string }[]; folder?: string | null }
 type Undo = { text: string; run: () => Promise<unknown> }
 
 type Props = {
   areaId: number; projectId: number; name: string; me: number
+  /** O `projectId` é o de uma pasta: o acesso vale para os quadros dela */
+  folder?: boolean
   /** Área pública: todos já participam */
   isPublic: boolean
   /** Pode pôr e tirar pessoas da área */
@@ -43,9 +45,10 @@ const stateOf = ({ base_level, users, groups }: State): State => ({ base_level, 
 /** Gerenciar usuários do quadro, no formato do BIHoster: um campo para adicionar pessoas ou grupos e uma lista só,
  *  com a origem do acesso de cada um. Cada mudança vale na hora e dá para desfazer. Para ver um quadro é preciso
  *  participar da área, então adicionar por aqui inclui na área. */
-export default function BoardAccess({ areaId, projectId, name, me, isPublic, invite, manage, onClose, onChange }: Props) {
+export default function BoardAccess({ areaId, projectId, folder, name, me, isPublic, invite, manage, onClose, onChange }: Props) {
   const toast = useToast()
-  const path = `/workspaces/${areaId}/projects/${projectId}/access`
+  const path = `/workspaces/${areaId}/${folder ? 'folders' : 'projects'}/${projectId}/access`
+  const here = folder ? 'Nesta pasta' : 'Neste quadro'
   const [current, setCurrent] = useState<Current>()
   const [members, setMembers] = useState<User[]>([])
   const [names, setNames] = useState<Person[]>([])
@@ -134,7 +137,9 @@ export default function BoardAccess({ areaId, projectId, name, me, isPublic, inv
   }
 
   const base = current?.base_level ?? null
-  const fallback = base === null ? 'Como na área' : 'Igual ao restante'
+  // O quadro que está numa pasta segue a pasta, e não a área
+  const inherited = current?.folder ? 'Como na pasta' : 'Como na área'
+  const fallback = base === null ? inherited : 'Igual ao restante'
   const inArea = groups.filter((g) => g.areas.includes(areaId))
   const suggestions = [
     ...names.filter((p) => !members.some((m) => m.id === p.id)),
@@ -202,16 +207,17 @@ export default function BoardAccess({ areaId, projectId, name, me, isPublic, inv
   }
 
   const where = (entry: Entry | undefined, groupNames?: string[]) =>
-    entry ? 'Neste quadro' : base === 0 ? 'Sem acesso a este quadro' : groupNames?.length ? `Pelo grupo ${groupNames.join(', ')}` : 'Pela área'
+    entry ? here : base === 0 ? `Sem acesso a ${folder ? 'esta pasta' : 'este quadro'}` : groupNames?.length ? `Pelo grupo ${groupNames.join(', ')}`
+      : current?.folder && base === null ? `Pela pasta ${current.folder}` : 'Pela área'
 
   return (
     <>
       <div className="rpt-drawer-backdrop" onClick={onClose} aria-hidden="true" />
-      <aside className="rpt-drawer" role="dialog" aria-modal="true" aria-label={`Gerenciar usuários do quadro ${name}`}>
+      <aside className="rpt-drawer" role="dialog" aria-modal="true" aria-label={`Gerenciar usuários ${folder ? 'da pasta' : 'do quadro'} ${name}`}>
         <header>
           <div>
             <h2>Gerenciar usuários <LevelsHelp levels={HELP} /></h2>
-            <div className="rpt-sub">{name}</div>
+            <div className="rpt-sub">{folder ? `Pasta ${name}: vale para os quadros dela` : name}</div>
           </div>
           <button type="button" className="btn btn-ghost btn-sm" autoFocus aria-label="Fechar" title="Fechar" onClick={onClose}><Icon name="close" /></button>
         </header>
@@ -239,7 +245,7 @@ export default function BoardAccess({ areaId, projectId, name, me, isPublic, inv
                   </div>
                   <select className="input" aria-label="Acesso do restante da área" disabled={busy} value={base ?? 'area'}
                     onChange={(e) => change({ base_level: e.target.value === 'area' ? null : Number(e.target.value) }, 'Acesso do restante da área mudou.')}>
-                    <option value="area">Como na área</option>
+                    <option value="area">{inherited}</option>
                     <option value={0}>Sem acesso</option>
                     {LEVELS.slice(0, 3).map((l) => <option key={l.level} value={l.level}>{l.name}</option>)}
                   </select>
