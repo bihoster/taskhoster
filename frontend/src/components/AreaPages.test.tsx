@@ -19,10 +19,9 @@ afterEach(() => { cleanup(); mocks.api.mockReset() })
 const access = { system: ['usuarios.gerenciar'], areas: { '1': ['area.participantes'] } } as unknown as Access
 const me = people[0] as unknown as User
 
-test('a tela de pessoas filtra pela área, pelo nome e remove só depois de confirmar', async () => {
+test('a tela de membros mostra a área, filtra pelo nome e remove só depois de confirmar', async () => {
   mocks.api.mockResolvedValue(people)
-  const onArea = vi.fn()
-  render(<People me={me} access={access} areas={[area]} area={area} onArea={onArea} onSaved={vi.fn()} onLeft={vi.fn()} />)
+  render(<People me={me} access={access} areas={[area]} area={area} onArea={vi.fn()} onSaved={vi.fn()} onLeft={vi.fn()} />)
   expect(await screen.findByText('Beto')).toBeTruthy()
   expect(mocks.api).toHaveBeenCalledWith('/workspaces/1/members')
   fireEvent.change(screen.getByRole('searchbox', { name: 'Filtrar pessoas' }), { target: { value: 'bet' } })
@@ -32,8 +31,7 @@ test('a tela de pessoas filtra pela área, pelo nome e remove só depois de conf
   expect(mocks.api).not.toHaveBeenCalledWith('/workspaces/1/members/2', 'DELETE')
   fireEvent.click(screen.getByRole('button', { name: 'Remover' }))
   await waitFor(() => expect(mocks.api).toHaveBeenCalledWith('/workspaces/1/members/2', 'DELETE'))
-  fireEvent.change(screen.getByRole('combobox', { name: 'Área' }), { target: { value: '' } })
-  expect(onArea).toHaveBeenCalledWith(undefined)
+  expect(screen.queryByRole('combobox', { name: 'Área' })).toBeNull()
 })
 
 test('configurações mostra a área e edita pelo lápis', async () => {

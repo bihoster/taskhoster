@@ -120,10 +120,13 @@ export default function People({ me, access, areas, area, onArea, onSaved, onLef
           <div className="flex-row gap-sm people-filters">
             <input className="input" type="search" placeholder="Filtrar por nome ou e-mail..." aria-label="Filtrar pessoas"
               value={filter} onChange={(e) => { setFilter(e.target.value); setPage(1) }} />
-            <select className="input" aria-label="Área" value={area?.id ?? ''} onChange={(e) => onArea(Number(e.target.value) || undefined)}>
-              {everyone && <option value="">Todas as áreas</option>}
-              {areas.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-            </select>
+            {/* Em Membros a área já vem do menu lateral */}
+            {!area && (
+              <select className="input" aria-label="Área" value="" onChange={(e) => onArea(Number(e.target.value) || undefined)}>
+                {everyone && <option value="">Todas as áreas</option>}
+                {areas.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+              </select>
+            )}
           </div>
           {canAdd && (
             <button className="btn btn-primary" onClick={() => { setError(''); setAdding(true) }}>
