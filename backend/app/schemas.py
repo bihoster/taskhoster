@@ -114,6 +114,7 @@ class ProjectListOut(ProjectOut):
     # Sem contar as arquivadas
     tasks: int = 0
     restricted: bool = False
+    created_at: datetime | None = None
     # As permissoes de quadro de quem pediu, e se pode mudar o acesso
     keys: list[str] = []
     manage: bool = False
