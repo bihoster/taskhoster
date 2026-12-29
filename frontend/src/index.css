@@ -1082,3 +1082,12 @@ p.card-items { padding-top: 8px; font-size: 12px; }
 .work-days label { display: inline-flex; align-items: center; gap: 4px; }
 /* Sobre o fundo do quadro o erro precisa de base clara para ser lido */
 .board-canvas > .auth-error { width: fit-content; margin: 0 0 10px; padding: 6px 12px; border-radius: 6px; background: var(--color-surface); }
+/* Botao Novo e a janela de criar */
+.project-add { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
+.project-add + .project-views { margin-left: 0; }
+.folder-add { display: inline-grid; place-items: center; padding: 4px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--color-text-muted); cursor: pointer; }
+.folder-add:hover { background: var(--color-surface-hover); color: inherit; }
+.folder-empty { margin: 0 0 0 30px; font-size: 13px; }
+.new-kind { display: flex; border: 1px solid var(--color-border); border-radius: var(--radius-sm); overflow: hidden; }
+.new-kind button { flex: 1; padding: 8px; border: 0; background: transparent; color: var(--color-text-muted); font: inherit; font-size: 14px; cursor: pointer; }
+.new-kind button[aria-pressed="true"] { background: var(--color-primary); color: #fff; font-weight: 700; }

@@ -12,6 +12,7 @@ import Icon from './Icon.tsx'
 import KebabMenu from './KebabMenu.tsx'
 import MoveBoard from './MoveBoard.tsx'
 import NameModal from './NameModal.tsx'
+import NewItem, { type NewStart } from './NewItem.tsx'
 import ProjectColumns from './ProjectColumns.tsx'
 import Responsibles from './Responsibles.tsx'
 
@@ -34,7 +35,7 @@ export default function MyBoards({ areas, access, onOpen, search, share }: Props
   const [folders, setFolders] = useState<Record<number, Folder[]>>({})
   const [collapsed, setCollapsed] = useState(readClosed)
   const [creatingIn, setCreatingIn] = useState<number>()
-  const [naming, setNaming] = useState<{ areaId: number; folder?: Folder }>()
+  const [naming, setNaming] = useState<{ areaId: number; folder: Folder }>()
   const [folderAccess, setFolderAccess] = useState<{ area: Workspace; folder: Folder }>()
   const [droppingFolder, setDroppingFolder] = useState<{ areaId: number; folder: Folder }>()
   const [moving, setMoving] = useState<{ area: Workspace; board: Project }>()
@@ -49,6 +50,7 @@ export default function MyBoards({ areas, access, onOpen, search, share }: Props
   const [caring, setCaring] = useState<{ area: Workspace; id: number }>()
   const [error, setError] = useState('')
   const [creating, setCreating] = useState<number>()
+  const [adding, setAdding] = useState<NewStart>()
   const [stars, setStars] = useState(readStars)
   const [query, setQuery] = useState('')
   const [sharing, setSharing] = useState<{ area: Workspace; board: Project }>()
@@ -247,6 +249,14 @@ export default function MyBoards({ areas, access, onOpen, search, share }: Props
       ),
     })))
 
+  // Onde a pessoa pode criar; o botão do topo já abre na pasta escolhida no filtro
+  const open = areas.filter((a) => can(access, 'quadro.criar', a.id))
+  const addNew = () => {
+    const folderId = only && only !== 'loose' ? Number(only) : undefined
+    const area = open.find((a) => (folders[a.id] ?? []).some((f) => f.id === folderId)) ?? open[0]
+    setAdding({ areaId: area.id, folderId })
+  }
+
   function choose(next: string) {
     setView(next)
     localStorage.setItem(VIEW_KEY, next)
@@ -274,6 +284,7 @@ export default function MyBoards({ areas, access, onOpen, search, share }: Props
               <option value="free">Livres</option>
               {everyone.filter((r) => r.id !== share.me).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
             </select>
+            {open.length > 0 && <button type="button" className="btn btn-primary btn-sm project-add" onClick={addNew}><Icon name="add" size={16} />Novo</button>}
             <div className="project-views" role="group" aria-label="Modo de ver">
               {([['list', 'Lista', 'view_list'], ['blocks', 'Quadros', 'grid_view']] as const).map(([key, label, icon]) => (
                 <button key={key} type="button" aria-pressed={view === key} onClick={() => choose(key)}><Icon name={icon} size={16} />{label}</button>
@@ -295,17 +306,14 @@ export default function MyBoards({ areas, access, onOpen, search, share }: Props
         <ProjectColumns cards={cards} closed={situation === 'encerrado'} onMove={(card, to) => {
           const moved = cards.find((other) => other.id === card.id)!
           move(moved.area, moved.project, to)
-        }} footer={areas.filter((a) => can(access, 'quadro.criar', a.id)).map((a) => (
-          <button key={a.id} type="button" className="project-new" onClick={() => { setCreatingIn(only && only !== 'loose' ? Number(only) : undefined); setCreating(a.id) }}>
-            Novo projeto{areas.length > 1 ? ` em ${a.name}` : ''}
-          </button>
-        ))} />
+        }} />
       )}
       {!columns && areas.map((area) => {
         const creates = can(access, 'quadro.criar', area.id) && !query
         const groups = folders[area.id] ?? []
-        const newBoard = (folderId?: number) => (
-          <button type="button" className={asList ? 'project-new' : 'home-tile new'} onClick={() => { setCreatingIn(folderId); setCreating(area.id) }}>{share ? 'Novo projeto' : 'Criar novo quadro'}</button>
+        // Na tela Projetos cria-se pelo botão Novo; na troca de quadro segue o bloco de criar
+        const newBoard = (folderId?: number) => !share && (
+          <button type="button" className={asList ? 'project-new' : 'home-tile new'} onClick={() => { setCreatingIn(folderId); setCreating(area.id) }}>Criar novo quadro</button>
         )
         // Quem ve um quadro mas nao a pasta dele continua achando o quadro entre os soltos
         const loose = found(area).filter((p) => !groups.some((f) => f.id === p.folder_id))
@@ -325,6 +333,10 @@ export default function MyBoards({ areas, access, onOpen, search, share }: Props
                       {folder.name}<small>{inside.length === 1 ? '1 projeto' : `${inside.length} projetos`}</small>
                       {folder.restricted && <Icon name="lock" size={14} />}
                     </button>
+                    {share && creates && (
+                      <button type="button" className="folder-add" title={`Novo projeto em ${folder.name}`} aria-label={`Novo projeto em ${folder.name}`}
+                        onClick={() => setAdding({ areaId: area.id, folderId: folder.id })}><Icon name="add" size={18} /></button>
+                    )}
                     {share && folder.manage && (
                       <div role="group" aria-label={`Opções da pasta ${folder.name}`}>
                         <KebabMenu floating>
@@ -339,17 +351,16 @@ export default function MyBoards({ areas, access, onOpen, search, share }: Props
                       </div>
                     )}
                   </header>
-                  {shown && items(area, inside, creates && newBoard(folder.id))}
+                  {shown && (share && !inside.length ? <p className="muted folder-empty">Nenhum projeto nesta pasta.</p> : items(area, inside, creates && newBoard(folder.id)))}
                 </section>
               )
             })}
             {(!only || only === 'loose') && (
               <>
-                {groups.length > 0 && (!query || loose.length > 0) && <h4>Sem pasta</h4>}
-                {items(area, loose, creates && newBoard())}
+                {groups.length > 0 && (loose.length > 0 || (!share && !query)) && <h4>Sem pasta</h4>}
+                {(!share || loose.length > 0) && items(area, loose, creates && newBoard())}
               </>
             )}
-            {creates && share && !only && <button type="button" className="project-new" onClick={() => setNaming({ areaId: area.id })}><Icon name="create_new_folder" size={18} />Criar pasta</button>}
           </div>
         )
       })}
@@ -388,9 +399,9 @@ export default function MyBoards({ areas, access, onOpen, search, share }: Props
           onMove={async (folderId) => { await api(`/workspaces/${moving.area.id}/projects/${moving.board.id}/folder`, 'PUT', { folder_id: folderId }); await load() }} />
       )}
       {naming && (
-        <NameModal title={naming.folder ? 'Renomear pasta' : 'Nova pasta'} label="Nome" maxLength={60} initial={naming.folder?.name} onClose={() => setNaming(undefined)}
+        <NameModal title={'Renomear pasta'} label="Nome" maxLength={60} initial={naming.folder.name} onClose={() => setNaming(undefined)}
           onSave={async (name) => {
-            await api(`/workspaces/${naming.areaId}/folders${naming.folder ? `/${naming.folder.id}` : ''}`, naming.folder ? 'PATCH' : 'POST', { name })
+            await api(`/workspaces/${naming.areaId}/folders/${naming.folder.id}`, 'PATCH', { name })
             await load()
           }} />
       )}
@@ -433,6 +444,9 @@ export default function MyBoards({ areas, access, onOpen, search, share }: Props
       {leaving?.action === 'delete' && (
         <DeleteBoard name={leaving.board.name} onClose={() => setLeaving(undefined)}
           onDelete={async () => { await api(`/workspaces/${leaving.area.id}/projects/${leaving.board.id}`, 'DELETE'); await load() }} />
+      )}
+      {adding && share && (
+        <NewItem areas={open} folders={folders} start={adding} onClose={() => setAdding(undefined)} onProject={onOpen} onFolder={load} />
       )}
       {creating !== undefined && (
         <NameModal title="Novo quadro" label="Nome" maxLength={60} onClose={() => setCreating(undefined)}
