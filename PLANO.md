@@ -27,6 +27,46 @@ pedido veio do portão (rede própria por serviço ou identidade assinada). Isso
 
 Chat, sprints, relatórios, automações e integrações.
 
+## Projetos em pastas (proposta de 2026-12-29, aguarda aprovação)
+
+Estrutura: área > pasta > projeto. Cada projeto é um quadro, com tarefas e subtarefas. Um nível só de pasta.
+O acesso desce em cascata (área, pasta, projeto) e cada nível pode ser restrito.
+
+| Situação | Uso |
+|---|---|
+| Planejado | Ainda não começou |
+| Em andamento | Sendo construído |
+| Em manutenção | Entregue, continua recebendo tarefas |
+| Pausado | Parado por enquanto |
+| Encerrado | Não recebe tarefas; escondido no painel e pode ser reaberto |
+
+Pessoas no projeto:
+- Quem cria é o dono. Dono e responsáveis incluídos podem incluir outros; só o dono e o administrador tiram alguém.
+- Pode haver vários responsáveis. Projeto sem nenhum está livre.
+- Ações: Assumir, Liberar, Pausar, Entregar (vai para Em manutenção) e Encerrar. Tudo vai para a auditoria.
+- Arrastar um projeto para Em andamento, ou uma tarefa para Fazendo, pergunta se a pessoa quer assumir. Cancelar devolve o cartão.
+- Tarefa de outra pessoa não é tomada: só depois de liberada, ou por um administrador.
+- Assumir uma tarefa num projeto livre torna a pessoa responsável pelo projeto; num projeto com responsável, não.
+
+Tempo: medido por tarefa, automático enquanto ela está em Fazendo, só em horário de expediente, com correção manual.
+Em revisão não conta. O tempo do projeto é a soma das tarefas e continua guardado se o projeto trocar de mãos.
+
+Etapas de construção, cada uma publicada e aprovada antes da próxima:
+
+| Etapa | Entrega | Pronto quando |
+|---|---|---|
+| P1 | Pastas, com acesso em cascata | Quem tem acesso à pasta vê os projetos dela, e projeto restrito continua escondido |
+| P2 | Painel de projetos em lista e em quadros, com busca, filtros e favoritos | Achar um projeto entre 50 sem abrir quadro por quadro |
+| P3 | Situações, dono, responsáveis, Assumir e Liberar | O ciclo completo funciona pelos três pontinhos e arrastando |
+| P4 | Assumir tarefa e tempo automático | O tempo por tarefa e por projeto aparece e pode ser corrigido |
+| P5 | Converter em projetos (só administrador) | Mostra como vai ficar antes; quadros antigos ficam arquivados, não apagados |
+
+Na conversão: quadro vira pasta, cartão vira projeto (quem criou o cartão é o dono, o responsável continua), checklist e
+subtarefas viram tarefas. A fazer vira Planejado, Em andamento e Em revisão viram Em andamento, Concluído vira Em manutenção.
+
+A definir nas etapas: horário de expediente (sugestão: segunda a sexta, 8h às 18h) e o que fazer quando uma pessoa tem
+duas tarefas em Fazendo ao mesmo tempo.
+
 ## Em aberto
 
 - Licença: AGPL v3, a mesma do BIHoster (2026-12-28).
