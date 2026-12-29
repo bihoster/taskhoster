@@ -1091,3 +1091,9 @@ p.card-items { padding-top: 8px; font-size: 12px; }
 .new-kind { display: flex; border: 1px solid var(--color-border); border-radius: var(--radius-sm); overflow: hidden; }
 .new-kind button { flex: 1; padding: 8px; border: 0; background: transparent; color: var(--color-text-muted); font: inherit; font-size: 14px; cursor: pointer; }
 .new-kind button[aria-pressed="true"] { background: var(--color-primary); color: #fff; font-weight: 700; }
+/* Previa da conversao de um quadro */
+.convert-list { max-height: 320px; overflow: auto; border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
+.convert-list table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.convert-list th, .convert-list td { padding: 8px 10px; border-bottom: 1px solid var(--color-border); text-align: left; }
+.convert-list th { position: sticky; top: 0; background: var(--color-surface); }
+.convert-notes { padding-left: 18px; font-size: 13px; }

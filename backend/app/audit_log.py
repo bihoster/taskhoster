@@ -38,6 +38,7 @@ ACTIONS = {
     "projeto_renomeado": ("Renomeou projeto", "project"), "projeto_descrito": ("Descreveu projeto", "project"), "projeto_arquivado": ("Arquivou projeto", "project"),
     "projeto_restaurado": ("Restaurou projeto", "project"), "projeto_excluido": ("Apagou projeto", "project"), "quadro_visibilidade": ("Mudou o acesso do quadro", "project"),
     "quadro_incluiu_se": ("Entrou num quadro restrito", "project"),
+    "quadro_convertido": ("Converteu o quadro em projetos", "project"),
     "tempo_corrigido": ("Corrigiu o tempo", "task"), "coluna_contagem": ("Mudou a contagem de tempo", "column"),
     "quadro_assumido": ("Assumiu projeto", "project"), "quadro_liberado": ("Liberou projeto", "project"),
     "quadro_responsavel_incluido": ("Incluiu responsável", "project"), "quadro_situacao": ("Mudou a situação", "project"),
@@ -68,7 +69,7 @@ ENTITIES = {"user": "Usuário", "session": "Acesso", "area": "Área", "project":
             "task": "Tarefa", "comment": "Comentário", "attachment": "Anexo", "group": "Grupo", "settings": "Configuração",
             "permission": "Permissão", "folder": "Pasta", "filter": "Filtro", "sprint": "Sprint", "automation": "Automa\u00e7\u00e3o", "report": "Relat\u00f3rio"}
 # Acoes em que o alvo ou o texto revelam o que ha dentro da area
-CONTENT = {"tempo_corrigido", "coluna_contagem", "quadro_assumido", "quadro_liberado", "quadro_responsavel_incluido", "quadro_situacao", "quadro_movido", "pasta_criada", "pasta_renomeada", "pasta_excluida", "pasta_visibilidade", "pasta_incluiu_se", "quadro_visibilidade", "quadro_incluiu_se", "sprint_encerrado", "sprint_criado", "sprint_alterado", "sprint_excluido", "automacao_salva", "automacao_excluida", "projeto_criado", "projeto_renomeado", "projeto_descrito", "projeto_arquivado", "projeto_restaurado", "projeto_excluido", "coluna_criada", "raia_criada", "coluna_renomeada", "coluna_movida", "coluna_excluida", "raia_renomeada",
+CONTENT = {"quadro_convertido", "tempo_corrigido", "coluna_contagem", "quadro_assumido", "quadro_liberado", "quadro_responsavel_incluido", "quadro_situacao", "quadro_movido", "pasta_criada", "pasta_renomeada", "pasta_excluida", "pasta_visibilidade", "pasta_incluiu_se", "quadro_visibilidade", "quadro_incluiu_se", "sprint_encerrado", "sprint_criado", "sprint_alterado", "sprint_excluido", "automacao_salva", "automacao_excluida", "projeto_criado", "projeto_renomeado", "projeto_descrito", "projeto_arquivado", "projeto_restaurado", "projeto_excluido", "coluna_criada", "raia_criada", "coluna_renomeada", "coluna_movida", "coluna_excluida", "raia_renomeada",
            "raia_excluida", "tarefa_criada", "etiqueta_criada", "etiqueta_alterada", "etiqueta_excluida", "tarefa_alterada", "comentario", "anexo_enviado"}
 
 

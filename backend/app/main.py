@@ -13,6 +13,7 @@ from app.appearance import router as appearance_router
 from app.attachments import router as attachments_router
 from app.audit_log import router as audit_router
 from app.account import router as account_router
+from app.convert import router as convert_router
 from app.comments import router as comments_router
 from app.db import DATA_DIR, get_db, init_db
 from app.models import Appearance
@@ -58,6 +59,7 @@ app.include_router(search_router)
 app.include_router(reports_router)
 app.include_router(automations_router)
 app.include_router(boards_router)
+app.include_router(convert_router)
 app.include_router(folders_router)
 app.include_router(lifecycle_router)
 app.include_router(time_router)

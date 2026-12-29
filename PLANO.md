@@ -62,7 +62,7 @@ Etapas de construção, cada uma publicada e aprovada antes da próxima:
 | P2 (feita) | Painel de projetos em lista e em quadros, com busca, filtros e favoritos | Achar um projeto entre 50 sem abrir quadro por quadro |
 | P3 (feita) | Situações, dono, responsáveis, Assumir e Liberar | O ciclo completo funciona pelos três pontinhos e arrastando |
 | P4 (feita) | Assumir tarefa e tempo automático | O tempo por tarefa e por projeto aparece e pode ser corrigido |
-| P5 | Converter em projetos (só administrador) | Mostra como vai ficar antes; quadros antigos ficam arquivados, não apagados |
+| P5 (feita) | Converter em projetos (só administrador) | Mostra como vai ficar antes; quadros antigos ficam arquivados, não apagados |
 
 Na conversão: quadro vira pasta, cartão vira projeto (quem criou o cartão é o dono, o responsável continua), checklist e
 subtarefas viram tarefas. A fazer vira Planejado, Em andamento e Em revisão viram Em andamento, Concluído vira Em manutenção.

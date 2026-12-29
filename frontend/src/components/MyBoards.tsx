@@ -7,6 +7,7 @@ import { SITUATIONS, situationName, situationOf, standing } from '../situation.t
 import AboutBoard from './AboutBoard.tsx'
 import BoardAccess from './BoardAccess.tsx'
 import ConfirmDialog from './ConfirmDialog.tsx'
+import ConvertBoard from './ConvertBoard.tsx'
 import DeleteBoard from './DeleteBoard.tsx'
 import Icon from './Icon.tsx'
 import KebabMenu from './KebabMenu.tsx'
@@ -51,6 +52,7 @@ export default function MyBoards({ areas, access, onOpen, search, share }: Props
   const [error, setError] = useState('')
   const [creating, setCreating] = useState<number>()
   const [adding, setAdding] = useState<NewStart>()
+  const [converting, setConverting] = useState<{ area: Workspace; board: Project }>()
   const [stars, setStars] = useState(readStars)
   const [query, setQuery] = useState('')
   const [sharing, setSharing] = useState<{ area: Workspace; board: Project }>()
@@ -176,6 +178,7 @@ export default function MyBoards({ areas, access, onOpen, search, share }: Props
                   {share && lifecycle(area, p, close)}
             {canShare && <button type="button" onClick={() => { close(); setSharing({ area, board: p }) }}><Icon name="person_add" size={18} />Gerenciar usuários</button>}
             {manages(area, p) && <button type="button" onClick={() => { close(); setMoving({ area, board: p }) }}><Icon name="drive_file_move" size={18} />Mover para pasta</button>}
+            {share && admin && <button type="button" onClick={() => { close(); setConverting({ area, board: p }) }}><Icon name="account_tree" size={18} />Converter em projetos</button>}
             {organize && <button type="button" className="divided" onClick={() => { close(); setLeaving({ area, board: p, action: 'archive' }) }}><Icon name="inventory_2" size={18} />Arquivar quadro</button>}
             {manages(area, p) && <button type="button" className="danger" onClick={() => { close(); setLeaving({ area, board: p, action: 'delete' }) }}><Icon name="delete_forever" size={18} />Apagar quadro</button>}
           </>
@@ -447,6 +450,10 @@ export default function MyBoards({ areas, access, onOpen, search, share }: Props
       )}
       {adding && share && (
         <NewItem areas={open} folders={folders} start={adding} onClose={() => setAdding(undefined)} onProject={onOpen} onFolder={load} />
+      )}
+      {converting && (
+        <ConvertBoard path={`/workspaces/${converting.area.id}/projects/${converting.board.id}/conversion`} name={converting.board.name}
+          onClose={() => setConverting(undefined)} onDone={load} />
       )}
       {creating !== undefined && (
         <NameModal title="Novo quadro" label="Nome" maxLength={60} onClose={() => setCreating(undefined)}
