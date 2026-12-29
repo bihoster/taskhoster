@@ -32,9 +32,11 @@ def check_password(password: str, password_hash: str) -> bool:
 
 def audit(db: Session, actor: User | None, action: str, target: str = "", email: str = "",
           workspace_id: int | None = None, task_id: int | None = None, detail: str | None = None, undo: dict | None = None,
-          reverts_id: int | None = None) -> None:
+          reverts_id: int | None = None, project_id: int | None = None) -> None:
     """Entra na mesma transacao da mudanca: quem chama faz o commit."""
-    db.add(AuditLog(actor_id=actor.id if actor else None, actor_email=actor.email if actor else email,
+    # O quadro vem do caminho do pedido (ver member_workspace); com tarefa, vem dela
+    project_id = project_id or db.info.get("project_id")
+    db.add(AuditLog(project_id=project_id, actor_id=actor.id if actor else None, actor_email=actor.email if actor else email,
                     action=action, target=target, workspace_id=workspace_id,
                     task_id=task_id, detail=detail, undo=json.dumps(undo) if undo else None, reverts_id=reverts_id))
 

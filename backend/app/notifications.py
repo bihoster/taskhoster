@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app import mailer, security
 from app.appearance import zone_of
 from app.db import get_db
-from app.membership import areas_of
+from app.membership import areas_of, open_projects, sees_project
 from app.models import BoardColumn, Notification, Project, Task, User, Workspace
 from app.schemas import NotificationOut
 
@@ -30,7 +30,8 @@ def mentioned(body: str, people: list[User]) -> list[User]:
 
 def notify(db: Session, person: User, actor: User, task: Task, text: str, email: str) -> None:
     """`email` diz qual modelo de e-mail acompanha o aviso."""
-    if person.id != actor.id:
+    # Quem nao ve o quadro restrito nao recebe aviso nem e-mail dele
+    if person.id != actor.id and sees_project(db, task.project_id, person.id):
         if person.active:
             mailer.queue(db, person.email, email, {"saudacao": f"Olá, {person.name}.", "autor": actor.name,
                                                    "tarefa": f"TH-{task.id} {task.title}"})
@@ -43,7 +44,7 @@ def _warn_due(db: Session, user: User) -> None:
     tasks = db.scalars(
         select(Task).join(Project, Project.id == Task.project_id)
         .join(Workspace, Workspace.id == Project.workspace_id)
-        .where(Workspace.id.in_(areas_of(user.id)), Task.assignee_id == user.id, Task.due <= today + timedelta(days=1), Task.done.is_not(True),
+        .where(Workspace.id.in_(areas_of(user.id)), Task.project_id.in_(open_projects(user.id)), Task.assignee_id == user.id, Task.due <= today + timedelta(days=1), Task.done.is_not(True),
                Task.archived.is_not(True), Workspace.archived.is_not(True),
                Project.archived.is_not(True))
     ).all()
@@ -86,7 +87,7 @@ def mine(user: User = Depends(security.current_user), db: Session = Depends(get_
         .join(Task, Task.id == Notification.task_id)
         .join(Project, Project.id == Task.project_id)
         .join(Workspace, Workspace.id == Project.workspace_id)
-        .where(Workspace.id.in_(areas_of(user.id)), Notification.user_id == user.id, Workspace.archived.is_not(True), Project.archived.is_not(True))
+        .where(Workspace.id.in_(areas_of(user.id)), Task.project_id.in_(open_projects(user.id)), Notification.user_id == user.id, Workspace.archived.is_not(True), Project.archived.is_not(True))
         .order_by(Notification.id.desc())
     )
     result, others, last = [], 0, {}

@@ -15,6 +15,7 @@ import Modal from '../components/Modal.tsx'
 import NameModal from '../components/NameModal.tsx'
 import BoardMenu from '../components/BoardMenu.tsx'
 import AboutBoard from '../components/AboutBoard.tsx'
+import BoardAccess from '../components/BoardAccess.tsx'
 import MyBoards from '../components/MyBoards.tsx'
 import UserAvatar from '../components/UserAvatar.tsx'
 import { readStars, toggleStar } from '../stars.ts'
@@ -29,11 +30,12 @@ type Data = { columns: Column[]; lanes: Lane[]; labels?: Label[]; tasks: Task[] 
 
 export type Target = { projectId: number; taskId?: number; seq: number }
 
-type Props = { area: Workspace; target?: Target; access: Access; userId: number
-  areas: Workspace[]; onBoard: (areaId: number, projectId: number) => void; onShare: () => void }
+const BOARD_KEYS = ['tarefa.criar', 'tarefa.editar', 'tarefa.comentar', 'tarefa.anexar', 'projeto.criar']
 
-export default function AreaBoard({ area, target, access, userId, areas, onBoard, onShare }: Props) {
-  const allowed = (key: string) => can(access, key, area.id)
+type Props = { area: Workspace; target?: Target; access: Access; userId: number
+  areas: Workspace[]; onBoard: (areaId: number, projectId: number) => void; onMembers: () => unknown }
+
+export default function AreaBoard({ area, target, access, userId, areas, onBoard, onMembers }: Props) {
   const base = `/workspaces/${area.id}`
   const [projects, setProjects] = useState<Project[] | null>(null)
   const [projectId, setProjectId] = useState<number | undefined>(() => target?.projectId ?? (Number(localStorage.getItem(`th_project_${area.id}`)) || undefined))
@@ -73,10 +75,14 @@ export default function AreaBoard({ area, target, access, userId, areas, onBoard
   const [switching, setSwitching] = useState(false)
   const [stars, setStars] = useState(readStars)
   const closeMenu = useCallback(() => setMenuOpen(false), [])
-  const [projectAction, setProjectAction] = useState<'rename' | 'archive' | 'about'>()
+  const [projectAction, setProjectAction] = useState<'rename' | 'archive' | 'about' | 'share'>()
   const [archivedProjects, setArchivedProjects] = useState<Project[]>([])
 
   const project = projects?.find((p) => p.id === projectId) ?? projects?.[0]
+  // Num quadro com acesso próprio, o que vale para as ações de quadro é o que o servidor mandou para ele
+  const allowed = (key: string) => (BOARD_KEYS.includes(key) && project?.keys ? project.keys.includes(key) : can(access, key, area.id))
+  const manages = project?.manage ?? allowed('area.configurar')
+  const canShare = !!project && (manages || allowed('area.participantes'))
   // So mostra o quadro que pertence ao projeto escolhido, mesmo que uma resposta antiga chegue depois
   const board = data && data.projectId === project?.id ? data : undefined
   useEffect(() => { if (project) localStorage.setItem(`th_project_${area.id}`, String(project.id)) }, [area.id, project?.id])
@@ -85,6 +91,7 @@ export default function AreaBoard({ area, target, access, userId, areas, onBoard
   const fail = (e: Error) => setError(e.message)
 
   const loadProjects = () => api<Project[]>(`${base}/projects`).then(setProjects).catch(fail)
+  const loadMembers = () => api<User[]>(`${base}/members`).then(setMembers).catch(fail)
   const loadArchived = () => api<Project[]>(`${base}/projects?archived=true`).then(setArchivedProjects).catch(fail)
   const loadBoard = (id: number) =>
     api<Data>(`${base}/projects/${id}/board`).then((d) => setData({ ...d, projectId: id })).catch(fail)
@@ -103,7 +110,7 @@ export default function AreaBoard({ area, target, access, userId, areas, onBoard
   useEffect(() => {
     loadProjects()
     if (allowed('projeto.criar')) loadArchived()
-    api<User[]>(`${base}/members`).then(setMembers).catch(fail)
+    loadMembers()
   }, [])
   useEffect(() => { if (project) loadBoard(project.id) }, [project?.id])
   const rulesPath = `${base}/projects/${project?.id}/automations`
@@ -385,7 +392,7 @@ export default function AreaBoard({ area, target, access, userId, areas, onBoard
             <>
               <ProjectPicker projects={projects} current={project}
                 onPick={(id) => { setProjectId(id); setOpenId(null); setFilter(NO_FILTER); setSelected(null) }}
-                onNew={allowed('projeto.criar') ? () => setNaming('project') : undefined}
+                onNew={can(access, 'quadro.criar', area.id) ? () => setNaming('project') : undefined}
                 onRename={allowed('projeto.criar') ? () => setProjectAction('rename') : undefined}
                 onArchive={allowed('projeto.criar') ? () => setProjectAction('archive') : undefined}
                 archived={archivedProjects} onRestore={allowed('projeto.criar') ? (id) => void archiveProject(id, false) : undefined} />
@@ -404,8 +411,8 @@ export default function AreaBoard({ area, target, access, userId, areas, onBoard
               <button type="button" className={stars.includes(project.id) ? 'board-icon on' : 'board-icon'} aria-pressed={stars.includes(project.id)}
                 title="Marcar com estrela" aria-label="Marcar com estrela" onClick={() => setStars(toggleStar(project.id))}><Icon name="star" size={18} /></button>
             )}
-            {allowed('area.participantes') && (
-              <button type="button" className="board-share" onClick={onShare}><Icon name="person_add" size={16} /><span className="wide-text">Compartilhar</span></button>
+            {canShare && (
+              <button type="button" className="board-share" onClick={() => setProjectAction('share')}><Icon name="person_add" size={16} /><span className="wide-text">Compartilhar</span></button>
             )}
             {project && (
               <button type="button" className="board-icon" title="Menu do quadro" aria-label="Menu do quadro" aria-haspopup="true" aria-expanded={menuOpen}
@@ -513,6 +520,11 @@ export default function AreaBoard({ area, target, access, userId, areas, onBoard
         <AboutBoard name={project.name} initial={project.description ?? ''} canEdit={allowed('projeto.criar')}
           onClose={() => setProjectAction(undefined)} onSave={describeProject} />
       )}
+      {project && projectAction === 'share' && (
+        <BoardAccess areaId={area.id} projectId={project.id} name={project.name} me={userId} isPublic={!!area.public}
+          invite={allowed('area.participantes')} manage={manages} onClose={() => setProjectAction(undefined)}
+          onChange={async () => { await onMembers(); await Promise.all([loadProjects(), loadMembers()]) }} />
+      )}
       {project && projectAction === 'archive' && (
         <ConfirmDialog title="Arquivar projeto" confirmLabel="Arquivar"
           message={`Arquivar o projeto "${project.name}"? Ele e as tarefas somem das telas. Nada é apagado, e dá para restaurar.`}
@@ -521,7 +533,7 @@ export default function AreaBoard({ area, target, access, userId, areas, onBoard
       )}
       {menuOpen && project && (
         <BoardMenu onClose={closeMenu} items={[
-          { icon: 'person_add', label: 'Compartilhar', onSelect: onShare, show: allowed('area.participantes') },
+          { icon: project.restricted ? 'lock' : 'person_add', label: 'Compartilhar', onSelect: () => setProjectAction('share'), show: canShare },
           { icon: 'star', label: stars.includes(project.id) ? 'Tirar a estrela' : 'Marcar com estrela', onSelect: () => setStars(toggleStar(project.id)), show: true },
           { icon: 'info', label: 'Sobre este quadro', onSelect: () => setProjectAction('about'), show: allowed('projeto.criar') || !!project.description },
           { icon: 'edit', label: 'Renomear quadro', onSelect: () => setProjectAction('rename'), show: allowed('projeto.criar') },

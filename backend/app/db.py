@@ -86,6 +86,24 @@ def _fill_done_at(bind) -> None:
         )
 
 
+def _add_board_columns(bind) -> None:
+    """Colunas dos niveis por quadro em bancos que ja existiam."""
+    with bind.begin() as connection:
+        columns = (("projects", "base_level", "INTEGER"), ("project_access", "level", "INTEGER NOT NULL DEFAULT 3"),
+                   ("audit_log", "project_id", "INTEGER"), ("project_access", "keys", "VARCHAR(200)"))
+        for table, column, kind in columns:
+            existing = {row[1] for row in connection.exec_driver_sql(f"PRAGMA table_info({table})")}
+            if not existing or column in existing:
+                continue
+            connection.exec_driver_sql(f"ALTER TABLE {table} ADD COLUMN {column} {kind}")
+            # Criar quadros saiu de "Organizar o quadro": quem tinha continua criando. Roda so nesta atualizacao,
+            # para nao devolver a permissao depois que alguem a tirar
+            if column == "base_level" and connection.exec_driver_sql("PRAGMA table_info(grants)").first():
+                connection.exec_driver_sql(
+                    "INSERT INTO grants (subject_type, subject_id, workspace_id, key) "
+                    "SELECT subject_type, subject_id, workspace_id, 'quadro.criar' FROM grants WHERE key = 'projeto.criar'")
+
+
 def _name_checklists(bind) -> None:
     """Itens de antes dos checklists com nome vao para um chamado "Checklist", um por cartao."""
     with bind.begin() as connection:
@@ -104,6 +122,7 @@ def init_db(bind=engine) -> None:
     Base.metadata.create_all(bind)
     _add_missing_columns(bind)
     _fill_done_at(bind)
+    _add_board_columns(bind)
     _name_checklists(bind)
     with Session(bind) as session:
         access.seed(session)

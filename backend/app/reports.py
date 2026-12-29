@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from app import access, security, sprints, xlsx
 from app.appearance import zone_of
 from app.db import get_db
-from app.membership import areas_of, people_of
+from app.membership import areas_of, open_projects, people_of
 from app.models import BoardColumn, Project, SavedFilter, Sprint, Task, User, Workspace
 
 router = APIRouter(prefix="/api/reports")
@@ -51,6 +51,7 @@ def report(date_from: date | None = None, date_to: date | None = None,
                             .where(Workspace.id.in_(areas_of(user.id)), Workspace.archived.is_not(True))).all())
     team = {a for a in areas if access.can(db, user, "relatorios.equipe", a)}
     projects = {p.id: p for p in db.scalars(select(Project).where(Project.workspace_id.in_(areas),
+                                                                  Project.id.in_(open_projects(user.id)),
                                                                   Project.archived.is_not(True)).order_by(Project.name))}
     columns = {c.id: c for c in db.scalars(select(BoardColumn).where(BoardColumn.project_id.in_(projects),
                                                                      BoardColumn.removed.is_not(True))
@@ -217,7 +218,8 @@ def sprint_report(date_from: date | None = None, date_to: date | None = None,
                             .where(Workspace.id.in_(areas_of(user.id)), Workspace.archived.is_not(True))).all())
     team = {a for a in areas if access.can(db, user, "relatorios.equipe", a)}
     found = db.execute(select(Sprint, Project).join(Project, Project.id == Sprint.project_id)
-                       .where(Project.workspace_id.in_(areas), Project.archived.is_not(True))
+                       .where(Project.workspace_id.in_(areas), Project.archived.is_not(True),
+                              Project.id.in_(open_projects(user.id)))
                        .order_by(Sprint.start.desc(), Sprint.id.desc())).all()
     out = []
     for sprint, project in found:

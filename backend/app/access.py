@@ -8,7 +8,8 @@ from fastapi import HTTPException
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from app.models import Grant, Group, GroupMember, User
+from app.membership import custom_keys, level_of
+from app.models import Grant, Group, GroupMember, Project, User
 
 # chave: (nome na tela, descricao)
 AREA_KEYS = {
@@ -16,7 +17,8 @@ AREA_KEYS = {
     "tarefa.editar": ("Editar tarefas", "Mudar título, situação, responsável, prazo e prioridade"),
     "tarefa.comentar": ("Comentar", "Escrever comentários e mencionar pessoas"),
     "tarefa.anexar": ("Anexar arquivos", "Enviar anexos para as tarefas"),
-    "projeto.criar": ("Organizar o quadro", "Criar projetos; criar, renomear e excluir colunas e raias; definir automações e sprints"),
+    "quadro.criar": ("Criar quadros", "Criar quadros novos nesta área"),
+    "projeto.criar": ("Organizar o quadro", "Renomear e arquivar o quadro; cuidar de colunas, raias, automações e sprints"),
     "area.permissoes": ("Administrar permissões da área", "Dar e tirar permissões e cuidar dos grupos só desta área, até o que a própria pessoa tem"),
     "area.participantes": ("Gerenciar participantes", "Incluir e remover pessoas da área"),
     "area.configurar": ("Configurar a área", "Mudar nome, descrição, cor e ícone, e arquivar"),
@@ -34,8 +36,15 @@ SYSTEM_KEYS = {
 }
 CATALOG = AREA_KEYS | SYSTEM_KEYS
 # O que todo participante ja fazia antes de existirem permissoes
-DEFAULT_KEYS = ("tarefa.criar", "tarefa.editar", "tarefa.comentar", "tarefa.anexar", "projeto.criar", "auditoria.ver")
+DEFAULT_KEYS = ("tarefa.criar", "tarefa.editar", "tarefa.comentar", "tarefa.anexar", "quadro.criar", "projeto.criar", "auditoria.ver")
 DEFAULT_GROUP = "Todos os usuários"
+
+# Nos quadros com acesso proprio, o nivel da pessoa substitui estas permissoes da area
+LEVELS = {0: "Sem acesso", 1: "Leitor", 2: "Colaborador", 3: "Editor", 4: "Gestor"}
+_COLLABORATOR = {"tarefa.comentar", "tarefa.anexar"}
+_EDITOR = _COLLABORATOR | {"tarefa.criar", "tarefa.editar"}
+LEVEL_KEYS = {0: set(), 1: set(), 2: _COLLABORATOR, 3: _EDITOR, 4: _EDITOR | {"projeto.criar"}}
+BOARD_KEYS = LEVEL_KEYS[4]
 
 
 def seed(db: Session) -> None:
@@ -58,11 +67,18 @@ def grants_of(db: Session, user: User) -> list[Grant]:
         (Grant.subject_type == "group") & Grant.subject_id.in_(groups)))))
 
 
-def keys_for(db: Session, user: User, workspace_id: int | None = None) -> set[str]:
-    """Sem area: so o que vale no sistema todo. Com area: isso mais o que foi dado nela."""
+def keys_for(db: Session, user: User, workspace_id: int | None = None, project_id: int | None = None) -> set[str]:
+    """Sem area: so o que vale no sistema todo. Com area: isso mais o que foi dado nela. Quando a pessoa tem um nivel no quadro
+    (o pedido diz qual, ver member_workspace), ele substitui as permissoes de quadro."""
     if user.is_admin:
         return set(CATALOG)
-    return {g.key for g in grants_of(db, user) if g.workspace_id in (None, workspace_id)}
+    keys = {g.key for g in grants_of(db, user) if g.workspace_id in (None, workspace_id)}
+    project_id = project_id or db.info.get("project_id")
+    project = db.get(Project, project_id) if project_id and workspace_id else None
+    level = level_of(db, project, user.id) if project and project.workspace_id == workspace_id else None
+    if level is not None:
+        keys = (keys - BOARD_KEYS) | LEVEL_KEYS[level] | (custom_keys(db, project.id, user.id) & BOARD_KEYS)
+    return keys
 
 
 def can(db: Session, user: User, key: str, workspace_id: int | None = None) -> bool:

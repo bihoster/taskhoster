@@ -5,6 +5,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, RedirectResponse
 
 from app import bihoster, proxy, web
+from app.boards import router as boards_router
 from app.appearance import router as appearance_router
 from app.attachments import router as attachments_router
 from app.audit_log import router as audit_router
@@ -53,6 +54,7 @@ app.include_router(account_router)
 app.include_router(search_router)
 app.include_router(reports_router)
 app.include_router(automations_router)
+app.include_router(boards_router)
 app.include_router(sprints_router)
 app.include_router(my_tasks_router)
 

@@ -113,6 +113,10 @@ class ProjectListOut(ProjectOut):
     description: str | None = None
     # Sem contar as arquivadas
     tasks: int = 0
+    restricted: bool = False
+    # As permissoes de quadro de quem pediu, e se pode mudar o acesso
+    keys: list[str] = []
+    manage: bool = False
 
 
 class ProjectPatch(BaseModel):

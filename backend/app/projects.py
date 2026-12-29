@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app import access, recurrence, rules, security
 from app.db import get_db
-from app.membership import takes_part
+from app.membership import level_of, open_projects, sees_project, takes_part
 from app.models import Attachment, AuditLog, BoardColumn, ChecklistItem, Comment, Label, Lane, Project, Sprint, Task, TaskLink, TaskLabel, User, Workspace, now
 from app.notifications import notify
 from app.schemas import BoardOut, ColumnMove, ColumnOut, HistoryOut, LaneOut, Named, NewTask, ProjectListOut, ProjectOut, ProjectPatch, TaskOut, TaskPatch
@@ -16,6 +16,13 @@ from app.workspaces import member_workspace
 
 router = APIRouter(prefix="/api/workspaces/{workspace_id}")
 DEFAULT_COLUMNS = ("A fazer", "Em andamento", "Em revisão", "Concluído")
+
+
+def manages(db: Session, user: User, project: Project) -> bool:
+    """Quem pode mudar o acesso do quadro: quem configura a area ou o gestor dele."""
+    if access.can(db, user, "area.configurar", project.workspace_id):
+        return True
+    return level_of(db, project, user.id) == 4
 
 
 def _project(db: Session, workspace: Workspace, project_id: int) -> Project:
@@ -81,24 +88,29 @@ def _place(db: Session, task: Task, before_id: int | None) -> bool:
 
 
 @router.get("/projects", response_model=list[ProjectListOut])
-def list_projects(archived: bool = False, workspace: Workspace = Depends(member_workspace), db: Session = Depends(get_db)):
+def list_projects(archived: bool = False, workspace: Workspace = Depends(member_workspace),
+                  user: User = Depends(security.current_user), db: Session = Depends(get_db)):
     counts = dict(db.execute(select(Task.project_id, func.count()).join(Project, Project.id == Task.project_id)
                              .where(Project.workspace_id == workspace.id, Task.archived.is_not(True))
                              .group_by(Task.project_id)).all())
     hidden = Project.archived.is_(True) if archived else Project.archived.is_not(True)
-    projects = db.scalars(select(Project).where(Project.workspace_id == workspace.id, hidden).order_by(Project.name))
-    return [ProjectListOut(id=p.id, name=p.name, description=p.description, tasks=counts.get(p.id, 0)) for p in projects]
+    projects = db.scalars(select(Project).where(Project.workspace_id == workspace.id, hidden, Project.id.in_(open_projects(user.id)))
+                          .order_by(Project.name))
+    return [ProjectListOut(id=p.id, name=p.name, description=p.description, tasks=counts.get(p.id, 0),
+                           restricted=p.base_level == 0, manage=manages(db, user, p),
+                           keys=sorted(access.keys_for(db, user, workspace.id, p.id) & access.BOARD_KEYS))
+            for p in projects]
 
 
 @router.post("/projects", response_model=ProjectOut, status_code=201)
 def new_project(data: Named, workspace: Workspace = Depends(member_workspace),
                 user: User = Depends(security.current_user), db: Session = Depends(get_db)):
-    access.require(db, user, "projeto.criar", workspace.id)
+    access.require(db, user, "quadro.criar", workspace.id)
     project = Project(workspace_id=workspace.id, name=data.name)
     db.add(project)
     db.flush()
     db.add_all(BoardColumn(project_id=project.id, name=name, position=i) for i, name in enumerate(DEFAULT_COLUMNS))
-    security.audit(db, user, "projeto_criado", project.name, workspace_id=workspace.id)
+    security.audit(db, user, "projeto_criado", project.name, workspace_id=workspace.id, project_id=project.id)
     db.commit()
     return project
 
@@ -224,6 +236,8 @@ def _describe(db: Session, workspace: Workspace, task: Task, field: str, value) 
             return "tirou o responsável"
         if not takes_part(db, workspace.id, value):
             raise HTTPException(400, "O responsável precisa participar da área")
+        if not sees_project(db, task.project_id, value):
+            raise HTTPException(400, "O responsável precisa participar deste quadro")
         return f"definiu {db.get(User, value).name} como responsável"
     if field == "title":
         return f'mudou o título de "{task.title}" para "{value}"'
