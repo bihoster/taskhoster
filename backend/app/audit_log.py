@@ -36,7 +36,7 @@ ACTIONS = {
     "area_arquivada": ("Arquivou a área", "area"), "area_restaurada": ("Restaurou a área", "area"), "pessoa_incluida_na_area": ("Incluiu na área", "area"),
     "pessoa_removida_da_area": ("Removeu da área", "area"), "projeto_criado": ("Criou projeto", "project"),
     "projeto_renomeado": ("Renomeou projeto", "project"), "projeto_descrito": ("Descreveu projeto", "project"), "projeto_arquivado": ("Arquivou projeto", "project"),
-    "projeto_restaurado": ("Restaurou projeto", "project"), "quadro_visibilidade": ("Mudou o acesso do quadro", "project"),
+    "projeto_restaurado": ("Restaurou projeto", "project"), "projeto_excluido": ("Apagou projeto", "project"), "quadro_visibilidade": ("Mudou o acesso do quadro", "project"),
     "quadro_incluiu_se": ("Entrou num quadro restrito", "project"),
     "filtro_salvo": ("Salvou filtro de relatório", "filter"), "filtro_excluido": ("Excluiu filtro de relatório", "filter"),
     "relatorio_exportado": ("Exportou relat\u00f3rio", "report"),
@@ -62,7 +62,7 @@ ENTITIES = {"user": "Usuário", "session": "Acesso", "area": "Área", "project":
             "task": "Tarefa", "comment": "Comentário", "attachment": "Anexo", "group": "Grupo", "settings": "Configuração",
             "permission": "Permissão", "filter": "Filtro", "sprint": "Sprint", "automation": "Automa\u00e7\u00e3o", "report": "Relat\u00f3rio"}
 # Acoes em que o alvo ou o texto revelam o que ha dentro da area
-CONTENT = {"quadro_visibilidade", "quadro_incluiu_se", "sprint_encerrado", "sprint_criado", "sprint_alterado", "sprint_excluido", "automacao_salva", "automacao_excluida", "projeto_criado", "projeto_renomeado", "projeto_descrito", "projeto_arquivado", "projeto_restaurado", "coluna_criada", "raia_criada", "coluna_renomeada", "coluna_movida", "coluna_excluida", "raia_renomeada",
+CONTENT = {"quadro_visibilidade", "quadro_incluiu_se", "sprint_encerrado", "sprint_criado", "sprint_alterado", "sprint_excluido", "automacao_salva", "automacao_excluida", "projeto_criado", "projeto_renomeado", "projeto_descrito", "projeto_arquivado", "projeto_restaurado", "projeto_excluido", "coluna_criada", "raia_criada", "coluna_renomeada", "coluna_movida", "coluna_excluida", "raia_renomeada",
            "raia_excluida", "tarefa_criada", "etiqueta_criada", "etiqueta_alterada", "etiqueta_excluida", "tarefa_alterada", "comentario", "anexo_enviado"}
 
 
@@ -121,7 +121,7 @@ def _rows(db: Session, viewer: User, f: Filters) -> list[SimpleNamespace]:
         query = query.where(AuditLog.at >= _utc(f.date_from, zone))
     if f.date_to:
         query = query.where(AuditLog.at < _utc(f.date_to + timedelta(days=1), zone))
-    closed_boards = {p.id: p for p in db.scalars(select(Project).where(Project.id.not_in(open_projects(viewer.id))))}
+    closed_boards = {p.id: p for p in db.scalars(select(Project).where(Project.id.not_in(open_projects(viewer.id, with_deleted=True))))}
     board_of_task = dict(db.execute(select(Task.id, Task.project_id).where(Task.project_id.in_(closed_boards))).all())
     rows = []
     for log, name, area in db.execute(query.order_by(AuditLog.id.desc())):

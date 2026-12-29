@@ -44,14 +44,16 @@ def groups_in(db: Session, workspace_id: int) -> dict[int, list[str]]:
     return found
 
 
-def open_projects(user_id: int):
+def open_projects(user_id: int, with_deleted: bool = False):
     """Os quadros que a pessoa ve, entre os das areas dela: os que o restante da area ve e os em que ela foi incluida.
     Nao confere a area; quem usa ja filtra por `areas_of`."""
     groups = select(GroupMember.group_id).where(GroupMember.user_id == user_id)
     listed = select(ProjectAccess.project_id).where(or_(
         (ProjectAccess.subject_type == "user") & (ProjectAccess.subject_id == user_id),
         (ProjectAccess.subject_type == "group") & ProjectAccess.subject_id.in_(groups)))
-    return select(Project.id).where(or_(Project.base_level.is_(None), Project.base_level > 0, Project.id.in_(listed)))
+    found = select(Project.id).where(or_(Project.base_level.is_(None), Project.base_level > 0, Project.id.in_(listed)))
+    # O quadro apagado nao aparece em lugar nenhum; so a auditoria ainda precisa saber quem o via
+    return found if with_deleted else found.where(Project.deleted.is_not(True))
 
 
 def level_of(db: Session, project: Project, user_id: int) -> int | None:

@@ -124,7 +124,8 @@ def change_project(project_id: int, data: ProjectPatch, workspace: Workspace = D
     if not project or project.workspace_id != workspace.id:
         raise HTTPException(404, "Projeto não encontrado")
     if data.name and data.name != project.name:
-        others = db.scalars(select(Project.name).where(Project.workspace_id == workspace.id, Project.id != project.id))
+        others = db.scalars(select(Project.name).where(Project.workspace_id == workspace.id, Project.id != project.id,
+                                                     Project.deleted.is_not(True)))
         if data.name.lower() in (n.lower() for n in others):
             raise HTTPException(409, "Já existe um projeto com este nome")
         security.audit(db, user, "projeto_renomeado", f'"{project.name}" para "{data.name}"', workspace_id=workspace.id)
@@ -139,6 +140,19 @@ def change_project(project_id: int, data: ProjectPatch, workspace: Workspace = D
         project.archived = data.archived
     db.commit()
     return project
+
+
+@router.delete("/projects/{project_id}", status_code=204)
+def delete_project(project_id: int, workspace: Workspace = Depends(member_workspace),
+                   user: User = Depends(security.current_user), db: Session = Depends(get_db)):
+    project = db.get(Project, project_id)
+    if not project or project.workspace_id != workspace.id:
+        raise HTTPException(404, "Projeto não encontrado")
+    if not manages(db, user, project):
+        raise HTTPException(403, "Só o gestor do quadro ou quem configura a área apaga o quadro")
+    security.audit(db, user, "projeto_excluido", project.name, workspace_id=workspace.id, project_id=project.id)
+    project.deleted = project.archived = True
+    db.commit()
 
 
 @router.get("/projects/{project_id}/board", response_model=BoardOut)
