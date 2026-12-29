@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { can } from '../access.ts'
-import { api, type Access, type Column, type Project, type Task, type User, type Workspace } from '../api.ts'
+import { api, type Access, type Project, type Workspace } from '../api.ts'
 import { plain } from '../format.ts'
 import { readStars, toggleStar } from '../stars.ts'
 import AboutBoard from './AboutBoard.tsx'
@@ -25,7 +25,7 @@ export default function MyBoards({ areas, access, onOpen, search, share }: Props
   const [stars, setStars] = useState(readStars)
   const [query, setQuery] = useState('')
   const [sharing, setSharing] = useState<{ area: Workspace; board: Project }>()
-  const [about, setAbout] = useState<{ area: Workspace; board: Project; columns: Column[]; tasks: Task[]; members: User[] }>()
+  const [about, setAbout] = useState<{ area: Workspace; board: Project }>()
   // Quadros restritos que o administrador nao ve: so o nome, para poder se incluir
   const [closed, setClosed] = useState<{ areaId: number; id: number; name: string }[]>([])
   const admin = can(access, 'sistema.administrar')
@@ -51,17 +51,6 @@ export default function MyBoards({ areas, access, onOpen, search, share }: Props
     try {
       await api(`/workspaces/${areaId}/restricted-boards/${id}/join`, 'POST')
       await load()
-    } catch (e) {
-      setError((e as Error).message)
-    }
-  }
-
-  async function openAbout(area: Workspace, board: Project) {
-    setError('')
-    try {
-      const base = `/workspaces/${area.id}`
-      const [data, members] = await Promise.all([api<{ columns: Column[]; tasks: Task[] }>(`${base}/projects/${board.id}/board`), api<User[]>(`${base}/members`)])
-      setAbout({ area, board, columns: data.columns, tasks: data.tasks, members })
     } catch (e) {
       setError((e as Error).message)
     }
@@ -97,8 +86,8 @@ export default function MyBoards({ areas, access, onOpen, search, share }: Props
               {(close) => (
                 <>
                   <button type="button" onClick={() => { close(); onOpen(area.id, p.id) }}><Icon name="open_in_new" size={18} />Abrir quadro</button>
-                  <button type="button" onClick={() => { close(); void openAbout(area, p) }}><Icon name="info" size={18} />Sobre o quadro</button>
-                  {canShare && <button type="button" onClick={() => { close(); setSharing({ area, board: p }) }}><Icon name="person_add" size={18} />Gerenciar permissões</button>}
+                  <button type="button" onClick={() => { close(); setAbout({ area, board: p }) }}><Icon name="info" size={18} />Sobre o quadro</button>
+                  {canShare && <button type="button" onClick={() => { close(); setSharing({ area, board: p }) }}><Icon name="person_add" size={18} />Gerenciar usuários</button>}
                   {organize && <button type="button" className="divided" onClick={() => { close(); setLeaving({ area, board: p, action: 'archive' }) }}><Icon name="inventory_2" size={18} />Arquivar quadro</button>}
                   {manages(area, p) && <button type="button" className="danger" onClick={() => { close(); setLeaving({ area, board: p, action: 'delete' }) }}><Icon name="delete_forever" size={18} />Apagar quadro</button>}
                 </>
@@ -147,11 +136,9 @@ export default function MyBoards({ areas, access, onOpen, search, share }: Props
         </div>
       )}
       {about && (
-        <AboutBoard key={about.board.id} project={about.board} area={about.area.name} columns={about.columns} tasks={about.tasks} members={about.members}
+        <AboutBoard key={about.board.id} project={about.board} area={about.area.name}
           canEdit={about.board.keys ? about.board.keys.includes('projeto.criar') : can(access, 'projeto.criar', about.area.id)}
-          onClose={() => setAbout(undefined)} onSave={changeBoard}
-          onShare={can(access, 'area.participantes', about.area.id) || manages(about.area, about.board)
-            ? () => { setSharing({ area: about.area, board: about.board }); setAbout(undefined) } : undefined} />
+          onClose={() => setAbout(undefined)} onSave={changeBoard} />
       )}
       {sharing && share && (
         <BoardAccess areaId={sharing.area.id} projectId={sharing.board.id} name={sharing.board.name} me={share.me} isPublic={!!sharing.area.public}
