@@ -268,8 +268,15 @@ class Group(Base):
     name: Mapped[str] = mapped_column(String(80), unique=True)
     # O grupo padrao vale para todo mundo, sem lista de participantes
     is_default: Mapped[bool] = mapped_column(default=False)
-    # Grupo de uma área: só membros dela, e vale só nela. Vazio é grupo geral
-    workspace_id: Mapped[int | None] = mapped_column(ForeignKey("workspaces.id"))
+
+
+class GroupArea(Base):
+    """Area em que um grupo entra: quem esta no grupo participa dela enquanto estiver nele."""
+
+    __tablename__ = "group_areas"
+
+    group_id: Mapped[int] = mapped_column(ForeignKey("groups.id"), primary_key=True)
+    workspace_id: Mapped[int] = mapped_column(ForeignKey("workspaces.id"), primary_key=True)
 
 
 class GroupMember(Base):

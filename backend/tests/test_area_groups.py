@@ -1,66 +1,89 @@
-"""Grupos de área: só membros, valem só nela e deixam de valer para quem sai."""
+"""Grupos do sistema com acesso a áreas: entra no grupo e ganha; sai e perde, menos o que foi convite direto."""
 
 from tests.conftest import ADMIN
 from tests.test_auth import BRUNO
 
 
-def _keys(client, area):
-    client.post("/api/auth/login", json=BRUNO)
-    found = client.get("/api/access/me").json()["areas"].get(str(area), [])
-    client.post("/api/auth/login", json=ADMIN)
-    return found
-
-
-def test_grupo_de_area(admin):
+def _setup(admin):
     area = admin.post("/api/workspaces", json={"name": "Uma"}).json()["id"]
-    other = admin.post("/api/workspaces", json={"name": "Outra"}).json()["id"]
     bruno = admin.post("/api/users", json=BRUNO).json()["id"]
-    group = admin.post("/api/groups", json={"name": "Lideres", "workspace_id": area}).json()["id"]
-    assert [g["name"] for g in admin.get("/api/groups", params={"workspace_id": area}).json()] == ["Lideres"]
-    assert "Lideres" not in [g["name"] for g in admin.get("/api/groups").json()]
+    group = admin.post("/api/groups", json={"name": "Analistas"}).json()["id"]
+    return area, bruno, group
 
-    # Fora da area nao entra no grupo, e o grupo nao ganha permissao em outra area nem no sistema
-    assert admin.put(f"/api/groups/{group}/members/{bruno}").status_code == 400
-    for scope in (other, None):
-        assert admin.put(f"/api/permissions/group/{group}", json={"workspace_id": scope, "keys": ["area.configurar"]}).status_code == 400
 
-    admin.post(f"/api/workspaces/{area}/members", json={"user_id": bruno})
-    admin.post(f"/api/workspaces/{other}/members", json={"user_id": bruno})
-    assert admin.put(f"/api/groups/{group}/members/{bruno}").status_code == 204
+def _seen(client, area):
+    client.post("/api/auth/login", json=BRUNO)
+    names = [w["id"] for w in client.get("/api/workspaces").json()]
+    keys = client.get("/api/access/me").json()["areas"].get(str(area), [])
+    client.post("/api/auth/login", json=ADMIN)
+    return area in names, keys
+
+
+def test_grupo_da_e_tira_o_acesso(admin):
+    area, bruno, group = _setup(admin)
+    assert admin.put(f"/api/workspaces/{area}/groups/{group}").status_code == 204
+    assert _seen(admin, area)[0] is False
+    admin.put(f"/api/groups/{group}/members/{bruno}")
     assert admin.put(f"/api/permissions/group/{group}", json={"workspace_id": area, "keys": ["area.configurar"]}).status_code == 204
-    assert "area.configurar" in _keys(admin, area)
-    assert "area.configurar" not in _keys(admin, other)
+    inside, keys = _seen(admin, area)
+    assert inside and "area.configurar" in keys
+    person = next(p for p in admin.get(f"/api/workspaces/{area}/members").json() if p["id"] == bruno)
+    assert person["invited"] is False and person["via_groups"] == ["Analistas"]
 
+    admin.delete(f"/api/groups/{group}/members/{bruno}")
+    inside, keys = _seen(admin, area)
+    assert not inside and "area.configurar" not in keys
+
+
+def test_convite_direto_fica_quando_sai_do_grupo(admin):
+    area, bruno, group = _setup(admin)
+    admin.put(f"/api/workspaces/{area}/groups/{group}")
+    admin.put(f"/api/groups/{group}/members/{bruno}")
+    admin.post(f"/api/workspaces/{area}/members", json={"user_id": bruno})
+    admin.delete(f"/api/groups/{group}/members/{bruno}")
+    assert _seen(admin, area)[0] is True
+    # E o contrário: tirar o convite direto não tira o que vem do grupo
+    admin.put(f"/api/groups/{group}/members/{bruno}")
     admin.delete(f"/api/workspaces/{area}/members/{bruno}")
-    assert "area.configurar" not in _keys(admin, area)
-    assert admin.get("/api/groups", params={"workspace_id": area}).json()[0]["members"] == []
+    assert _seen(admin, area)[0] is True
+
+
+def test_tirar_o_grupo_da_area_apaga_as_permissoes_dele_nela(admin):
+    area, bruno, group = _setup(admin)
+    admin.put(f"/api/workspaces/{area}/groups/{group}")
+    admin.put(f"/api/groups/{group}/members/{bruno}")
+    admin.put(f"/api/permissions/group/{group}", json={"workspace_id": area, "keys": ["area.configurar"]})
+    assert admin.delete(f"/api/workspaces/{area}/groups/{group}").status_code == 204
+    assert _seen(admin, area)[0] is False
+    admin.put(f"/api/workspaces/{area}/groups/{group}")
+    assert "area.configurar" not in _seen(admin, area)[1]
+
+
+def test_quem_so_edita_permissoes_nao_abre_area_alheia_pelo_grupo(admin):
+    area, bruno, group = _setup(admin)
+    admin.put(f"/api/workspaces/{area}/groups/{group}")
+    assert admin.put(f"/api/permissions/user/{bruno}", json={"workspace_id": None, "keys": ["permissoes.editar"]}).status_code == 204
+    admin.post("/api/auth/login", json=BRUNO)
+    # Entrar sozinho num grupo com acesso seria entrar numa área de que não participa
+    assert admin.put(f"/api/groups/{group}/members/{bruno}").status_code == 404
+    assert admin.put(f"/api/workspaces/{area}/groups/{group}").status_code == 404
+    assert admin.get(f"/api/workspaces/{area}/members").status_code == 404
 
 
 def test_administrador_de_area_so_mexe_na_area_dele(admin):
-    area = admin.post("/api/workspaces", json={"name": "Dele"}).json()["id"]
+    area, bruno, group = _setup(admin)
     other = admin.post("/api/workspaces", json={"name": "Alheia"}).json()["id"]
-    bruno = admin.post("/api/users", json=BRUNO).json()["id"]
-    outsider = admin.post("/api/users", json={**BRUNO, "email": "davi@example.com", "name": "Davi Exemplo"}).json()["id"]
     admin.post(f"/api/workspaces/{area}/members", json={"user_id": bruno})
-    general = admin.post("/api/groups", json={"name": "Geral de teste"}).json()["id"]
-    foreign = admin.post("/api/groups", json={"name": "De fora", "workspace_id": other}).json()["id"]
+    admin.put(f"/api/workspaces/{area}/groups/{group}")
     assert admin.put(f"/api/permissions/user/{bruno}", json={"workspace_id": area, "keys": ["area.permissoes"]}).status_code == 204
 
     admin.post("/api/auth/login", json=BRUNO)
-    mine = admin.post("/api/groups", json={"name": "Do Bruno", "workspace_id": area}).json()["id"]
-    assert [g["name"] for g in admin.get("/api/groups", params={"workspace_id": area}).json()] == ["Do Bruno"]
-    assert admin.get("/api/permissions/catalog").status_code == 200
-    mine_grants = f"/api/permissions/group/{mine}"
-    assert admin.put(mine_grants, json={"workspace_id": area, "keys": ["tarefa.criar"]}).status_code == 204
-    # Não dá o que não tem, nem sai da área dele
-    assert admin.put(mine_grants, json={"workspace_id": area, "keys": ["tarefa.criar", "area.configurar"]}).status_code == 403
+    mine = f"/api/permissions/group/{group}"
+    assert [g["name"] for g in admin.get(f"/api/workspaces/{area}/groups").json()] == ["Analistas"]
+    assert admin.put(mine, json={"workspace_id": area, "keys": ["tarefa.criar"]}).status_code == 204
+    assert admin.put(mine, json={"workspace_id": area, "keys": ["tarefa.criar", "area.configurar"]}).status_code == 403
+    assert admin.put(mine, json={"workspace_id": other, "keys": ["tarefa.criar"]}).status_code == 403
     assert admin.get("/api/groups").status_code == 403
-    assert admin.get("/api/groups", params={"workspace_id": other}).status_code == 403
-    assert admin.post("/api/groups", json={"name": "Geral novo"}).status_code == 403
-    assert admin.delete(f"/api/groups/{foreign}").status_code == 403
-    assert admin.delete(f"/api/groups/{general}").status_code == 403
-    assert admin.put(f"/api/permissions/group/{general}", json={"workspace_id": area, "keys": ["tarefa.criar"]}).status_code == 404
-    assert admin.put(f"/api/permissions/user/{outsider}", json={"workspace_id": area, "keys": ["tarefa.criar"]}).status_code == 404
-    assert admin.get(f"/api/permissions/user/{bruno}").status_code == 403
-    seen = admin.get(f"/api/permissions/user/{bruno}", params={"workspace_id": area}).json()
-    assert {g["workspace_id"] for g in seen["direct"] + seen["inherited"]} <= {area, None}
+    assert admin.post("/api/groups", json={"name": "Novo"}).status_code == 403
+    assert admin.delete(f"/api/groups/{group}").status_code == 403
+    assert admin.get(f"/api/workspaces/{other}/groups").status_code == 404

@@ -976,3 +976,4 @@ p.card-items { padding-top: 8px; font-size: 12px; }
 .modal-panel:has(.modal-foot) .modal-body { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow-y: auto; padding-bottom: 0; }
 .modal-panel:has(.modal-foot) .modal-body > * { flex-shrink: 0; }
 .modal-panel:has(.modal-foot) .modal-foot { margin-top: auto; margin-bottom: 0; }
+.people-table .switch-badge { align-self: center; margin: 0; }

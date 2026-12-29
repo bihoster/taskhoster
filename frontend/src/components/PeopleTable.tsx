@@ -21,7 +21,7 @@ export default function PeopleTable({ people, me, details, actions }: Props) {
           const options = actions(p)
           return (
             <tr key={p.id}>
-              <td><div className="flex-row gap-sm"><UserAvatar name={p.name} pictureUrl={p.picture_url} />{p.name}{p.id === me && <span className="people-you">Você</span>}</div></td>
+              <td><div className="flex-row gap-sm"><UserAvatar name={p.name} pictureUrl={p.picture_url} />{p.name}{p.id === me && <span className="people-you">Você</span>}{p.via_groups?.map((g) => <span key={g} className="switch-badge" title="Participa por este grupo">Grupo {g}</span>)}</div></td>
               <td>{p.email}</td>
               {details && <>
                 <td>{p.is_admin === undefined ? '' : p.is_admin ? 'Administrador' : 'Usuário'}</td>

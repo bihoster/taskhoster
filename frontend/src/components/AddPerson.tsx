@@ -24,7 +24,7 @@ export default function AddPerson({ areas, areaId, manage, onClose, onChange }: 
 
   const fail = (e: unknown) => setError((e as Error).message)
   const loadMembers = (id: number) => api<User[]>(`/workspaces/${id}/members`)
-    .then((list) => setMembers(list.map((u) => u.id)))
+    .then((list) => setMembers(list.filter((u) => u.invited !== false).map((u) => u.id)))
     // Quem não participa da área não vê a lista; o servidor ignora inclusão repetida
     .catch(() => setMembers([]))
 
