@@ -28,7 +28,7 @@ export default function KebabMenu({
     if (floating && triggerRef.current) {
       const rect = triggerRef.current.getBoundingClientRect();
       // Perto do rodape, abre para cima para a janela caber
-      const opensUp = window.innerHeight - rect.bottom < 200 && rect.top > 200;
+      const opensUp = window.innerHeight - rect.bottom < 280 && rect.top > 280;
       setFloatStyle({
         position: "fixed",
         right: window.innerWidth - rect.right,

@@ -17,7 +17,8 @@ from sqlalchemy.orm import Session
 from app import access, security, sprints, xlsx
 from app.appearance import zone_of
 from app.db import get_db
-from app.models import BoardColumn, Membership, Project, SavedFilter, Sprint, Task, User, Workspace
+from app.membership import areas_of, people_of
+from app.models import BoardColumn, Project, SavedFilter, Sprint, Task, User, Workspace
 
 router = APIRouter(prefix="/api/reports")
 NOBODY = "Sem respons\u00e1vel"
@@ -47,8 +48,7 @@ def report(date_from: date | None = None, date_to: date | None = None,
         return moment.replace(tzinfo=timezone.utc).astimezone(zone).date()
 
     areas = dict(db.execute(select(Workspace.id, Workspace.name)
-                            .join(Membership, (Membership.workspace_id == Workspace.id) & (Membership.user_id == user.id))
-                            .where(Workspace.archived.is_not(True))).all())
+                            .where(Workspace.id.in_(areas_of(user.id)), Workspace.archived.is_not(True))).all())
     team = {a for a in areas if access.can(db, user, "relatorios.equipe", a)}
     projects = {p.id: p for p in db.scalars(select(Project).where(Project.workspace_id.in_(areas),
                                                                   Project.archived.is_not(True)).order_by(Project.name))}
@@ -63,8 +63,8 @@ def report(date_from: date | None = None, date_to: date | None = None,
                if projects[task.project_id].workspace_id in team or task.assignee_id == user.id]
     # As opcoes de pessoa nao encolhem quando um filtro e aplicado
     everyone = {task.assignee_id or 0 for task in visible}
-    for a, u in db.execute(select(Membership.workspace_id, Membership.user_id).where(Membership.workspace_id.in_(team))):
-        everyone.add(u)
+    for area in team:
+        everyone.update(db.scalars(select(User.id).where(people_of(db, area))))
     if not team:
         everyone = {user.id}
 
@@ -214,8 +214,7 @@ def sprint_report(date_from: date | None = None, date_to: date | None = None,
     zone = zone_of(db)[1]
     today = datetime.now(zone).date()
     areas = dict(db.execute(select(Workspace.id, Workspace.name)
-                            .join(Membership, (Membership.workspace_id == Workspace.id) & (Membership.user_id == user.id))
-                            .where(Workspace.archived.is_not(True))).all())
+                            .where(Workspace.id.in_(areas_of(user.id)), Workspace.archived.is_not(True))).all())
     team = {a for a in areas if access.can(db, user, "relatorios.equipe", a)}
     found = db.execute(select(Sprint, Project).join(Project, Project.id == Sprint.project_id)
                        .where(Project.workspace_id.in_(areas), Project.archived.is_not(True))

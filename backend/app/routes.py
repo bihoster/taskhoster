@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app import access, bihoster, proxy, security
 from app.db import get_db
+from app.membership import areas_of, sees_everyone
 from app.models import LoginSession, Membership, User
 from app.schemas import Credentials, NewUser, UserOut, UserPatch
 from app.workspaces import create_workspace
@@ -32,9 +33,9 @@ def _create(db: Session, data: NewUser, is_admin: bool) -> User:
 @router.get("/pictures")
 def pictures(user: User = Depends(security.current_user), db: Session = Depends(get_db)) -> dict[str, str]:
     """Foto por nome, so de quem divide alguma area com a pessoa. Nome repetido fica sem foto, para nao trocar rostos."""
-    mine = select(Membership.workspace_id).where(Membership.user_id == user.id)
-    near = select(Membership.user_id).where(Membership.workspace_id.in_(mine))
-    people = db.scalars(select(User).where((User.id == user.id) | User.id.in_(near))).all()
+    near = select(Membership.user_id).where(Membership.workspace_id.in_(areas_of(user.id)))
+    query = select(User) if sees_everyone(db, user.id) else select(User).where((User.id == user.id) | User.id.in_(near))
+    people = db.scalars(query).all()
     names = [person.name for person in people]
     return {p.name: p.picture_url for p in people if p.picture_url and names.count(p.name) == 1}
 

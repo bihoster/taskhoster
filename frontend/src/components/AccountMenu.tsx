@@ -3,7 +3,13 @@ import { useDropdownMenu } from '../hooks/useDropdownMenu.ts'
 import Icon from './Icon.tsx'
 import UserAvatar from './UserAvatar.tsx'
 
-export default function AccountMenu({ user, onAccount, onLogout }: { user: User; onAccount: () => void; onLogout: () => void }) {
+type Props = {
+  user: User; onAccount: () => void; onLogout: () => void
+  /** So vem para quem pode gerenciar usuarios ou permissoes */
+  onUsers?: () => void
+}
+
+export default function AccountMenu({ user, onAccount, onUsers, onLogout }: Props) {
   const { open, setOpen, containerRef, triggerRef } = useDropdownMenu()
   return (
     <div ref={containerRef} className="topbar-menu">
@@ -24,6 +30,11 @@ export default function AccountMenu({ user, onAccount, onLogout }: { user: User;
           <button className="topbar-menu-item" onClick={() => { setOpen(false); onAccount() }}>
             <Icon name="manage_accounts" size={18} />Minha conta
           </button>
+          {onUsers && (
+            <button className="topbar-menu-item" onClick={() => { setOpen(false); onUsers() }}>
+              <Icon name="group" size={18} />Gerenciar usuários
+            </button>
+          )}
           <button className="topbar-menu-item" onClick={() => { setOpen(false); onLogout() }}>
             <Icon name="logout" size={18} />Sair
           </button>

@@ -8,6 +8,7 @@ from fastapi import HTTPException
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
+from app.membership import areas_of
 from app.models import Grant, Group, GroupMember, User
 
 # chave: (nome na tela, descricao)
@@ -17,6 +18,7 @@ AREA_KEYS = {
     "tarefa.comentar": ("Comentar", "Escrever comentários e mencionar pessoas"),
     "tarefa.anexar": ("Anexar arquivos", "Enviar anexos para as tarefas"),
     "projeto.criar": ("Organizar o quadro", "Criar projetos; criar, renomear e excluir colunas e raias; definir automações e sprints"),
+    "area.permissoes": ("Administrar permissões da área", "Dar e tirar permissões e cuidar dos grupos só desta área, até o que a própria pessoa tem"),
     "area.participantes": ("Gerenciar participantes", "Incluir e remover pessoas da área"),
     "area.configurar": ("Configurar a área", "Mudar nome, descrição, cor e ícone, e arquivar"),
     "relatorios.equipe": ("Ver a equipe", "Ver as tarefas de todos da área no Início e nos relatórios, inclusive as sem responsável"),
@@ -51,7 +53,9 @@ def seed(db: Session) -> None:
 def grants_of(db: Session, user: User) -> list[Grant]:
     """O que foi dado a pessoa e aos grupos dela, incluindo o grupo padrao."""
     groups = select(Group.id).outerjoin(GroupMember, GroupMember.group_id == Group.id).where(
-        or_(Group.is_default, GroupMember.user_id == user.id))
+        or_(Group.is_default, GroupMember.user_id == user.id),
+        # Grupo de área deixa de valer para quem saiu dela
+        or_(Group.workspace_id.is_(None), Group.workspace_id.in_(areas_of(user.id))))
     return list(db.scalars(select(Grant).where(or_(
         (Grant.subject_type == "user") & (Grant.subject_id == user.id),
         (Grant.subject_type == "group") & Grant.subject_id.in_(groups)))))

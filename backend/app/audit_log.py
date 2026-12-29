@@ -21,6 +21,7 @@ from app import access, audit_query, revert, security
 from app.audit_dashboard import GRID_COLUMNS, DashboardLayout, DashboardWidget, default_widgets
 from app.appearance import zone_of
 from app.db import get_db
+from app.membership import areas_of
 from app.models import AuditDashboard, AuditLog, Membership, User, Workspace, now
 
 router = APIRouter(prefix="/api/audit")
@@ -76,7 +77,7 @@ def _utc(day: date, zone: ZoneInfo) -> datetime:
 
 
 def _my_areas(db: Session, user: User) -> set[int]:
-    return set(db.scalars(select(Membership.workspace_id).where(Membership.user_id == user.id)))
+    return set(db.scalars(areas_of(user.id)))
 
 
 def _audit_areas(db: Session, user: User) -> set[int]:

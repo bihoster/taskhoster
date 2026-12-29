@@ -25,7 +25,7 @@ export async function api<T>(path: string, method = 'GET', body?: unknown): Prom
 }
 
 export type Workspace = {
-  id: number; name: string; description?: string | null; color?: string | null; symbol?: string | null; icon_url?: string | null; archived?: boolean
+  id: number; name: string; description?: string | null; color?: string | null; symbol?: string | null; icon_url?: string | null; archived?: boolean; public?: boolean | null
 }
 
 export type Priority = 'Alta' | 'Média' | 'Baixa'

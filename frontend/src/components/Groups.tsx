@@ -1,15 +1,19 @@
 import { useEffect, useState } from 'react'
-import { api, type Access, type Group, type Person } from '../api.ts'
+import { api, type Access, type Group, type Person, type Workspace } from '../api.ts'
 import { useToast } from '../toast.ts'
 import ConfirmDialog from './ConfirmDialog.tsx'
 import Icon from './Icon.tsx'
+import KebabMenu from './KebabMenu.tsx'
 import Modal from './Modal.tsx'
+import ModalWho from './ModalWho.tsx'
 import NameModal from './NameModal.tsx'
 import PermissionsModal from './PermissionsModal.tsx'
+import UserAvatar from './UserAvatar.tsx'
 
-export default function Groups({ access, onSaved }: { access: Access; onSaved: () => void }) {
+/** Com área, os grupos dela, só com membros; sem área, os grupos gerais */
+export default function Groups({ area, access, onSaved }: { area?: Workspace; access: Access; onSaved: () => void }) {
   const toast = useToast()
-  const [groups, setGroups] = useState<Group[]>([])
+  const [groups, setGroups] = useState<Group[]>()
   const [people, setPeople] = useState<Person[]>([])
   const [adding, setAdding] = useState(false)
   const [membersOf, setMembersOf] = useState<number>()
@@ -18,11 +22,12 @@ export default function Groups({ access, onSaved }: { access: Access; onSaved: (
   const [error, setError] = useState('')
   const fail = (e: Error) => setError(e.message)
 
-  const load = () => api<Group[]>('/groups').then(setGroups).catch(fail)
+  const load = () => api<Group[]>(area ? `/groups?workspace_id=${area.id}` : '/groups').then(setGroups).catch(fail)
   useEffect(() => {
     load()
-    api<Person[]>('/users/names').then(setPeople).catch(fail)
-  }, [])
+    api<Person[]>(area ? `/workspaces/${area.id}/members` : '/users/names').then(setPeople).catch(fail)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [area?.id])
 
   async function run(action: () => Promise<unknown>, done: string) {
     setError('')
@@ -36,57 +41,75 @@ export default function Groups({ access, onSaved }: { access: Access; onSaved: (
     }
   }
 
-  const editing = groups.find((g) => g.id === membersOf)
+  const editing = groups?.find((g) => g.id === membersOf)
+  const count = (g: Group) => (g.is_default ? 'Todos os usuários' : g.members.length === 1 ? '1 pessoa' : `${g.members.length} pessoas`)
+
   return (
     <div className="settings-section">
       <div className="toolbar end">
         <button className="btn btn-primary" onClick={() => setAdding(true)}><Icon name="group_add" size={18} />Novo grupo</button>
       </div>
       {error && <p className="auth-error" role="alert">{error}</p>}
-      <table className="table">
-        <thead><tr><th>Grupo</th><th>Participantes</th><th /></tr></thead>
-        <tbody>
-          {groups.map((g) => (
-            <tr key={g.id}>
-              <td>{g.name}</td>
-              <td>{g.is_default ? 'Todos os usuários' : g.members.length}</td>
-              <td className="row-actions">
-                <button className="btn btn-secondary btn-sm" onClick={() => setPermissionsOf(g)}>Permissões</button>
-                {!g.is_default && <button className="btn btn-ghost btn-sm" onClick={() => setMembersOf(g.id)}>Participantes</button>}
-                {!g.is_default && <button className="btn btn-danger btn-sm" onClick={() => setRemoving(g)}>Excluir</button>}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      {groups?.length === 0 && <p className="muted">Nenhum grupo nesta área ainda.</p>}
+      {!!groups?.length && (
+        <table className="table">
+          <thead><tr><th>Grupo</th><th>Participantes</th><th /></tr></thead>
+          <tbody>
+            {groups.map((g) => (
+              <tr key={g.id}>
+                <td>{g.name}</td>
+                <td>{count(g)}</td>
+                <td className="row-actions">
+                  <KebabMenu floating>
+                    {(close) => (
+                      <>
+                        <div className="kebab-menu-head"><strong>{g.name}</strong><span>{count(g)}</span></div>
+                        <button type="button" onClick={() => { close(); setPermissionsOf(g) }}><Icon name="shield_person" size={18} />Permissões</button>
+                        {!g.is_default && <button type="button" onClick={() => { close(); setMembersOf(g.id) }}><Icon name="group" size={18} />Participantes</button>}
+                        {!g.is_default && <button type="button" className="danger divided" onClick={() => { close(); setRemoving(g) }}><Icon name="delete" size={18} />Excluir grupo</button>}
+                      </>
+                    )}
+                  </KebabMenu>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
 
       {adding && (
-        <NameModal title="Novo grupo" label="Nome do grupo" onClose={() => setAdding(false)}
-          onSave={async (name) => { await api('/groups', 'POST', { name }); await load() }} />
+        <NameModal title={area ? `Novo grupo em ${area.name}` : 'Novo grupo'} label="Nome do grupo" onClose={() => setAdding(false)}
+          onSave={async (name) => { await api('/groups', 'POST', { name, workspace_id: area?.id ?? null }); await load() }} />
       )}
       {editing && (
-        <Modal title={`Participantes de ${editing.name}`} onClose={() => setMembersOf(undefined)}>
+        <Modal title="Participantes do grupo" onClose={() => setMembersOf(undefined)}>
+          <ModalWho name={editing.name} detail={count(editing)} group />
           {error && <p className="auth-error" role="alert">{error}</p>}
-          {people.map((p) => {
-            const inside = editing.members.includes(p.id)
-            return (
-              <label key={p.id} className="check">
-                <input type="checkbox" checked={inside}
-                  onChange={() => run(() => api(`/groups/${editing.id}/members/${p.id}`, inside ? 'DELETE' : 'PUT'), 'Grupo atualizado.')} />
-                {p.name} ({p.email})
-              </label>
-            )
-          })}
+          <ul className="switch-list">
+            {people.map((p) => {
+              const inside = editing.members.includes(p.id)
+              return (
+                <li key={p.id}>
+                  <label className="switch-row">
+                    <UserAvatar name={p.name} />
+                    <span className="switch-text"><strong>{p.name}</strong><small>{p.email}</small></span>
+                    <input type="checkbox" role="switch" className="switch" aria-label={p.name} checked={inside}
+                      onChange={() => void run(() => api(`/groups/${editing.id}/members/${p.id}`, inside ? 'DELETE' : 'PUT'), 'Grupo atualizado.')} />
+                  </label>
+                </li>
+              )
+            })}
+          </ul>
         </Modal>
       )}
       {permissionsOf && (
-        <PermissionsModal kind="group" id={permissionsOf.id} name={permissionsOf.name} access={access}
-          onClose={() => setPermissionsOf(undefined)} onSaved={onSaved} />
+        <PermissionsModal kind="group" id={permissionsOf.id} name={permissionsOf.name} area={area} isDefault={permissionsOf.is_default}
+          access={access} onClose={() => setPermissionsOf(undefined)} onSaved={onSaved} />
       )}
       {removing && (
         <ConfirmDialog title="Excluir grupo" message={`Excluir o grupo ${removing.name}? Quem está nele perde as permissões dele.`}
           confirmLabel="Excluir" onCancel={() => setRemoving(undefined)}
-          onConfirm={() => { const g = removing; setRemoving(undefined); run(() => api(`/groups/${g.id}`, 'DELETE'), 'Grupo excluído.') }} />
+          onConfirm={() => { const g = removing; setRemoving(undefined); void run(() => api(`/groups/${g.id}`, 'DELETE'), 'Grupo excluído.') }} />
       )}
     </div>
   )

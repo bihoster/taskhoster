@@ -17,6 +17,7 @@ import Sidebar, { type Page } from './components/Sidebar.tsx'
 import Account from './pages/Account.tsx'
 import Administration from './pages/Administration.tsx'
 import AreaBoard, { type Target } from './pages/AreaBoard.tsx'
+import AreaSettings from './pages/AreaSettings.tsx'
 import MyTasks from './pages/MyTasks.tsx'
 import Audit from './pages/Audit.tsx'
 import People from './pages/People.tsx'
@@ -34,7 +35,7 @@ export default function Workspace({ user, onUser, onLogout }: Props) {
   const [chosenId, setChosenId] = useState<number | undefined>(() => Number(localStorage.getItem('th_area')) || undefined)
   const [access, setAccess] = useState<Access>(NO_ACCESS)
   const [page, setPage] = useState<Page>('mine')
-  const [areaModal, setAreaModal] = useState<{ id?: number; tab?: 'general' | 'people' }>()
+  const [areaModal, setAreaModal] = useState<{ id?: number }>()
   const [dark, setDark] = useState(() => document.documentElement.dataset.theme === 'dark')
   // Em tela estreita o menu comeca fechado e abre por cima do conteudo
   const [collapsed, setCollapsed] = useState(() => window.innerWidth < 768)
@@ -119,7 +120,8 @@ export default function Workspace({ user, onUser, onLogout }: Props) {
             <Icon name={dark ? 'light_mode' : 'dark_mode'} />
           </button>
           {user.portal && <AppsMenu portal={user.portal} />}
-          <AccountMenu user={user} onAccount={() => go('account')} onLogout={onLogout} />
+          <AccountMenu user={user} onAccount={() => go('account')} onLogout={onLogout}
+            onUsers={can(access, 'usuarios.gerenciar') || can(access, 'permissoes.editar') ? () => go('people') : undefined} />
         </div>
       </header>
 
@@ -127,7 +129,7 @@ export default function Workspace({ user, onUser, onLogout }: Props) {
         {!collapsed && <div className="app-body-overlay" onClick={() => setCollapsed(true)} />}
         {!collapsed && (
           <Sidebar page={page} access={access} areas={areas} areaId={area?.id} onPage={go}
-            onArea={(id) => { setChosenId(id); go('boards'); setBoardsArea(id) }} onNewArea={() => setAreaModal({})} onRestored={() => Promise.all([loadAreas(), loadAccess()])} onAreaSettings={(id, tab) => setAreaModal({ id, tab })} />
+            onArea={(id) => { setChosenId(id); go('boards'); setBoardsArea(id) }} onNewArea={() => setAreaModal({})} onRestored={() => Promise.all([loadAreas(), loadAccess()])} onAreaSettings={(id, tab) => { setChosenId(id); go(tab === 'people' ? 'members' : 'area-settings') }} />
         )}
         <main className="main">
           <div className="main-content">
@@ -143,24 +145,28 @@ export default function Workspace({ user, onUser, onLogout }: Props) {
                 </>
               ) : page === 'reports' ? (
                 <Reports onOpen={openTask} />
-              ) : page === 'people' ? (
-                <People me={user} access={access} onSaved={loadAccess} />
+              ) : page === 'people' || (page === 'members' && area) ? (
+                <People key={page === 'members' ? area?.id : 'all'} me={user} access={access} areas={areas} area={page === 'members' ? area : undefined}
+                  onArea={(id) => { if (id) setChosenId(id); go(id ? 'members' : 'people') }}
+                   onSaved={() => Promise.all([loadAreas(), loadAccess()])} onLeft={() => go('mine')} />
               ) : page === 'audit' ? (
                 <Audit canEditDashboard={can(access, 'auditoria.painel')} />
               ) : page === 'admin' ? (
                 <Administration portal={user.portal} isAdmin={user.is_admin} />
               ) : !area ? (
                 loaded && <ScreenView style={{ minHeight: 0 }} logo={brand.logo_url} code="Oi" texts={screenTexts('no_access', brand)} onAction={onLogout} />
+              ) : page === 'area-settings' ? (
+                <AreaSettings key={area.id} area={area} onChange={() => Promise.all([loadAreas(), loadAccess()])} onArchived={() => go('mine')} />
               ) : (
                 <AreaBoard key={`${area.id}-${target?.seq ?? 0}`} area={area} target={target} access={access} userId={user.id}
-                  areas={areas} onBoard={openBoard} onShare={() => setAreaModal({ id: area.id, tab: 'people' })} />
+                  areas={areas} onBoard={openBoard} onShare={() => setAreaModal({ id: area.id })} />
               )}
             </div>
           </div>
         </main>
       </div>
       {areaModal && (
-        <AreaModal area={areas.find((a) => a.id === areaModal.id)} initialTab={areaModal.tab} access={access} onClose={() => setAreaModal(undefined)} onChange={areaChanged} />
+        <AreaModal area={areas.find((a) => a.id === areaModal.id)} onClose={() => setAreaModal(undefined)} onChange={areaChanged} />
       )}
     </div>
     </Pictures.Provider>

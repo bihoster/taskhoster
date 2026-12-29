@@ -78,6 +78,8 @@ class Workspace(Base):
     symbol: Mapped[str | None] = mapped_column(String(30))
     # Arquivada some para todos, mas nada e apagado
     archived: Mapped[bool | None] = mapped_column(default=False)
+    # Publica: todo usuario do task participa. Vazio e privada
+    public: Mapped[bool | None] = mapped_column(default=False)
     created_at: Mapped[datetime] = mapped_column(default=now)
 
     @property
@@ -266,6 +268,8 @@ class Group(Base):
     name: Mapped[str] = mapped_column(String(80), unique=True)
     # O grupo padrao vale para todo mundo, sem lista de participantes
     is_default: Mapped[bool] = mapped_column(default=False)
+    # Grupo de uma área: só membros dela, e vale só nela. Vazio é grupo geral
+    workspace_id: Mapped[int | None] = mapped_column(ForeignKey("workspaces.id"))
 
 
 class GroupMember(Base):
