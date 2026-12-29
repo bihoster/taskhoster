@@ -40,7 +40,7 @@ type Props = {
 
 const stateOf = ({ base_level, users, groups }: State): State => ({ base_level, users, groups })
 
-/** Gerenciar permissões do quadro, no formato do BIHoster: um campo para adicionar pessoas ou grupos e uma lista só,
+/** Gerenciar usuários do quadro, no formato do BIHoster: um campo para adicionar pessoas ou grupos e uma lista só,
  *  com a origem do acesso de cada um. Cada mudança vale na hora e dá para desfazer. Para ver um quadro é preciso
  *  participar da área, então adicionar por aqui inclui na área. */
 export default function BoardAccess({ areaId, projectId, name, me, isPublic, invite, manage, onClose, onChange }: Props) {
@@ -207,10 +207,10 @@ export default function BoardAccess({ areaId, projectId, name, me, isPublic, inv
   return (
     <>
       <div className="rpt-drawer-backdrop" onClick={onClose} aria-hidden="true" />
-      <aside className="rpt-drawer" role="dialog" aria-modal="true" aria-label={`Gerenciar permissões do quadro ${name}`}>
+      <aside className="rpt-drawer" role="dialog" aria-modal="true" aria-label={`Gerenciar usuários do quadro ${name}`}>
         <header>
           <div>
-            <h2>Gerenciar permissões <LevelsHelp levels={HELP} /></h2>
+            <h2>Gerenciar usuários <LevelsHelp levels={HELP} /></h2>
             <div className="rpt-sub">{name}</div>
           </div>
           <button type="button" className="btn btn-ghost btn-sm" autoFocus aria-label="Fechar" title="Fechar" onClick={onClose}><Icon name="close" /></button>

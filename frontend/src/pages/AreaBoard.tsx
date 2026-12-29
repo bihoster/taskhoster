@@ -509,9 +509,8 @@ export default function AreaBoard({ area, target, access, userId, areas, onBoard
           onClose={() => setRenaming(undefined)} onSave={(name) => rename(renaming, name)} />
       )}
       {project && projectAction === 'about' && (
-        <AboutBoard key={project.id} project={project} area={area.name} columns={board?.columns ?? []} tasks={board?.tasks ?? []} members={members}
-          canEdit={allowed('projeto.criar')} onClose={() => setProjectAction(undefined)} onSave={changeProject}
-          onShare={canShare ? () => setProjectAction('share') : undefined} />
+        <AboutBoard key={project.id} project={project} area={area.name}
+          canEdit={allowed('projeto.criar')} onClose={() => setProjectAction(undefined)} onSave={changeProject} />
       )}
       {project && projectAction === 'share' && (
         <BoardAccess areaId={area.id} projectId={project.id} name={project.name} me={userId} isPublic={!!area.public}

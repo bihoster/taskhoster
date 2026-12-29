@@ -7,7 +7,7 @@ afterEach(cleanup)
 const project = { id: 3, name: 'Metas', description: '' }
 
 function open(canEdit: boolean, onSave = vi.fn().mockResolvedValue(undefined)) {
-  render(<AboutBoard project={project} area="Dados" columns={[]} tasks={[]} members={[]} canEdit={canEdit} onClose={vi.fn()} onSave={onSave} />)
+  render(<AboutBoard project={project} area="Dados" canEdit={canEdit} onClose={vi.fn()} onSave={onSave} />)
   return onSave
 }
 
