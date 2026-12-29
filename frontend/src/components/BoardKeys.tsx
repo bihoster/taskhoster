@@ -5,11 +5,11 @@ const SECTIONS = [
   { title: 'Cartões', items: [
     { key: 'tarefa.comentar', label: 'Comentar', text: 'Escrever comentários e mencionar pessoas' },
     { key: 'tarefa.anexar', label: 'Anexar arquivos', text: 'Enviar anexos para os cartões' },
-    { key: 'tarefa.criar', label: 'Criar cartões', text: 'Criar cartões novos no quadro' },
+    { key: 'tarefa.criar', label: 'Criar cartões', text: 'Criar cartões novos no projeto' },
     { key: 'tarefa.editar', label: 'Editar cartões', text: 'Mudar título, situação, responsável, prazo e prioridade' },
   ] },
   { title: 'Quadro', items: [
-    { key: 'projeto.criar', label: 'Organizar o quadro', text: 'Renomear e arquivar; cuidar de colunas, raias, automações e sprints' },
+    { key: 'projeto.criar', label: 'Organizar o projeto', text: 'Renomear e arquivar; cuidar de colunas, raias, automações e sprints' },
   ] },
 ]
 

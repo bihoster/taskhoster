@@ -4,10 +4,10 @@ import DeleteBoard from './DeleteBoard.tsx'
 
 afterEach(cleanup)
 
-test('só apaga depois de digitar o nome do quadro', async () => {
+test('só apaga depois de digitar o nome do projeto', async () => {
   const onDelete = vi.fn().mockResolvedValue(undefined)
   render(<DeleteBoard name="Metas" onClose={vi.fn()} onDelete={onDelete} />)
-  const button = screen.getByRole('button', { name: 'Apagar quadro' })
+  const button = screen.getByRole('button', { name: 'Apagar projeto' })
   expect(button.hasAttribute('disabled')).toBe(true)
   fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Metas' } })
   fireEvent.click(button)

@@ -173,14 +173,14 @@ export default function MyBoards({ areas, access, onOpen, search, share }: Props
       <KebabMenu floating>
         {(close) => (
           <>
-            <button type="button" onClick={() => { close(); onOpen(area.id, p.id) }}><Icon name="open_in_new" size={18} />Abrir quadro</button>
-            <button type="button" onClick={() => { close(); setAbout({ area, board: p }) }}><Icon name="info" size={18} />Sobre o quadro</button>
+            <button type="button" onClick={() => { close(); onOpen(area.id, p.id) }}><Icon name="open_in_new" size={18} />Abrir projeto</button>
+            <button type="button" onClick={() => { close(); setAbout({ area, board: p }) }}><Icon name="info" size={18} />Sobre o projeto</button>
                   {share && lifecycle(area, p, close)}
             {canShare && <button type="button" onClick={() => { close(); setSharing({ area, board: p }) }}><Icon name="person_add" size={18} />Gerenciar usuários</button>}
             {manages(area, p) && <button type="button" onClick={() => { close(); setMoving({ area, board: p }) }}><Icon name="drive_file_move" size={18} />Mover para pasta</button>}
             {share && admin && <button type="button" onClick={() => { close(); setConverting({ area, board: p }) }}><Icon name="account_tree" size={18} />Converter em projetos</button>}
-            {organize && <button type="button" className="divided" onClick={() => { close(); setLeaving({ area, board: p, action: 'archive' }) }}><Icon name="inventory_2" size={18} />Arquivar quadro</button>}
-            {manages(area, p) && <button type="button" className="danger" onClick={() => { close(); setLeaving({ area, board: p, action: 'delete' }) }}><Icon name="delete_forever" size={18} />Apagar quadro</button>}
+            {organize && <button type="button" className="divided" onClick={() => { close(); setLeaving({ area, board: p, action: 'archive' }) }}><Icon name="inventory_2" size={18} />Arquivar projeto</button>}
+            {manages(area, p) && <button type="button" className="danger" onClick={() => { close(); setLeaving({ area, board: p, action: 'delete' }) }}><Icon name="delete_forever" size={18} />Apagar projeto</button>}
           </>
         )}
       </KebabMenu>
@@ -266,10 +266,10 @@ export default function MyBoards({ areas, access, onOpen, search, share }: Props
   }
 
   return (
-    <section className="home-boards" aria-label="Seus quadros">
-      {!share && <h2>Seus quadros</h2>}
+    <section className="home-boards" aria-label="Seus projetos">
+      {!share && <h2>Seus projetos</h2>}
       <div className="project-tools">
-        {search && <input className="input home-search" type="search" autoFocus aria-label="Buscar quadro" placeholder={share ? 'Buscar projeto' : 'Buscar quadro'} value={query} onChange={(e) => setQuery(e.target.value)} />}
+        {search && <input className="input home-search" type="search" autoFocus aria-label="Buscar projeto" placeholder="Buscar projeto" value={query} onChange={(e) => setQuery(e.target.value)} />}
         {share && (
           <>
             <select className="input" aria-label="Filtrar por pasta" value={only} onChange={(e) => setOnly(e.target.value)}>
@@ -316,7 +316,7 @@ export default function MyBoards({ areas, access, onOpen, search, share }: Props
         const groups = folders[area.id] ?? []
         // Na tela Projetos cria-se pelo botão Novo; na troca de quadro segue o bloco de criar
         const newBoard = (folderId?: number) => !share && (
-          <button type="button" className={asList ? 'project-new' : 'home-tile new'} onClick={() => { setCreatingIn(folderId); setCreating(area.id) }}>Criar novo quadro</button>
+          <button type="button" className={asList ? 'project-new' : 'home-tile new'} onClick={() => { setCreatingIn(folderId); setCreating(area.id) }}>Criar novo projeto</button>
         )
         // Quem ve um quadro mas nao a pasta dele continua achando o quadro entre os soltos
         const loose = found(area).filter((p) => !groups.some((f) => f.id === p.folder_id))
@@ -436,8 +436,8 @@ export default function MyBoards({ areas, access, onOpen, search, share }: Props
         )
       })()}
       {leaving?.action === 'archive' && (
-        <ConfirmDialog title="Arquivar quadro" confirmLabel="Arquivar" onCancel={() => setLeaving(undefined)}
-          message={`Arquivar o quadro "${leaving.board.name}"? Ele e os cartões somem das telas. Nada é apagado, e dá para restaurar.`}
+        <ConfirmDialog title="Arquivar projeto" confirmLabel="Arquivar" onCancel={() => setLeaving(undefined)}
+          message={`Arquivar o projeto "${leaving.board.name}"? Ele e os cartões somem das telas. Nada é apagado, e dá para restaurar.`}
           onConfirm={() => {
             const { area, board } = leaving
             setLeaving(undefined)
@@ -456,7 +456,7 @@ export default function MyBoards({ areas, access, onOpen, search, share }: Props
           onClose={() => setConverting(undefined)} onDone={load} />
       )}
       {creating !== undefined && (
-        <NameModal title="Novo quadro" label="Nome" maxLength={60} onClose={() => setCreating(undefined)}
+        <NameModal title="Novo projeto" label="Nome" maxLength={60} onClose={() => setCreating(undefined)}
           onSave={async (name) => {
             const created = await api<Project>(`/workspaces/${creating}/projects`, 'POST', { name, folder_id: creatingIn ?? null })
             onOpen(creating, created.id)

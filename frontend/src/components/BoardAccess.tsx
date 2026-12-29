@@ -16,7 +16,7 @@ const LEVELS = [
 ]
 const HELP = [
   ...LEVELS,
-  { name: 'Como na área', text: 'Sem nível próprio neste quadro: vale o que a pessoa pode na área.' },
+  { name: 'Como na área', text: 'Sem nível próprio neste projeto: vale o que a pessoa pode na área.' },
   { name: 'Personalizar', text: 'Escolhe item por item, quando nenhum nível pronto serve.' },
 ]
 const CUSTOM = 'custom'
@@ -48,7 +48,7 @@ const stateOf = ({ base_level, users, groups }: State): State => ({ base_level, 
 export default function BoardAccess({ areaId, projectId, folder, name, me, isPublic, invite, manage, onClose, onChange }: Props) {
   const toast = useToast()
   const path = `/workspaces/${areaId}/${folder ? 'folders' : 'projects'}/${projectId}/access`
-  const here = folder ? 'Nesta pasta' : 'Neste quadro'
+  const here = folder ? 'Nesta pasta' : 'Neste projeto'
   const [current, setCurrent] = useState<Current>()
   const [members, setMembers] = useState<User[]>([])
   const [names, setNames] = useState<Person[]>([])
@@ -207,17 +207,17 @@ export default function BoardAccess({ areaId, projectId, folder, name, me, isPub
   }
 
   const where = (entry: Entry | undefined, groupNames?: string[]) =>
-    entry ? here : base === 0 ? `Sem acesso a ${folder ? 'esta pasta' : 'este quadro'}` : groupNames?.length ? `Pelo grupo ${groupNames.join(', ')}`
+    entry ? here : base === 0 ? `Sem acesso a ${folder ? 'esta pasta' : 'este projeto'}` : groupNames?.length ? `Pelo grupo ${groupNames.join(', ')}`
       : current?.folder && base === null ? `Pela pasta ${current.folder}` : 'Pela área'
 
   return (
     <>
       <div className="rpt-drawer-backdrop" onClick={onClose} aria-hidden="true" />
-      <aside className="rpt-drawer" role="dialog" aria-modal="true" aria-label={`Gerenciar usuários ${folder ? 'da pasta' : 'do quadro'} ${name}`}>
+      <aside className="rpt-drawer" role="dialog" aria-modal="true" aria-label={`Gerenciar usuários ${folder ? 'da pasta' : 'do projeto'} ${name}`}>
         <header>
           <div>
             <h2>Gerenciar usuários <LevelsHelp levels={HELP} /></h2>
-            <div className="rpt-sub">{folder ? `Pasta ${name}: vale para os quadros dela` : name}</div>
+            <div className="rpt-sub">{folder ? `Pasta ${name}: vale para os projetos dela` : name}</div>
           </div>
           <button type="button" className="btn btn-ghost btn-sm" autoFocus aria-label="Fechar" title="Fechar" onClick={onClose}><Icon name="close" /></button>
         </header>

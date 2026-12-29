@@ -55,7 +55,7 @@ export default function ProjectPicker({ projects, current, onPick, onNew, onAbou
           </ul>
           {found.length === 0 && <p className="muted">Nenhum projeto encontrado</p>}
           {onNew && action('add', 'Novo projeto', onNew)}
-          {onAbout && action('info', 'Sobre este quadro', onAbout)}
+          {onAbout && action('info', 'Sobre este projeto', onAbout)}
           {onArchive && action('inventory_2', 'Arquivar este projeto', onArchive)}
           {onRestore && archived.length > 0 && (
             <details className="project-archived">

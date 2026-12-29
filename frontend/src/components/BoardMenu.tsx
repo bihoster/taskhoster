@@ -12,7 +12,7 @@ export default function BoardMenu({ items, onClose }: { items: MenuItem[]; onClo
   }, [onClose])
 
   return (
-    <div className="filter-drawer board-menu" role="dialog" aria-label="Menu do quadro">
+    <div className="filter-drawer board-menu" role="dialog" aria-label="Menu do projeto">
       <header>
         <strong>Menu</strong>
         <button type="button" className="add" autoFocus aria-label="Fechar o menu" title="Fechar" onClick={onClose}><Icon name="close" /></button>

@@ -41,7 +41,7 @@ def _board(db: Session, workspace: Workspace, project_id: int) -> Project:
 def _managed(db: Session, user: User, workspace: Workspace, project_id: int) -> Project:
     project = _board(db, workspace, project_id)
     if not manages(db, user, project):
-        raise HTTPException(403, "Só o gestor do quadro ou quem configura a área muda o acesso")
+        raise HTTPException(403, "Só o gestor do projeto ou quem configura a área muda o acesso")
     return project
 
 

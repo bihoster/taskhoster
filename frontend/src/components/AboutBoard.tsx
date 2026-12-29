@@ -48,10 +48,10 @@ export default function AboutBoard({ project, area, canEdit, onClose, onSave }: 
     <>
       {/* Clicar fora tira o foco do campo primeiro, então a mudança é gravada antes de fechar */}
       <div className="rpt-drawer-backdrop" onClick={onClose} aria-hidden="true" />
-      <aside className="rpt-drawer" role="dialog" aria-modal="true" aria-label={`Sobre o quadro ${project.name}`}>
+      <aside className="rpt-drawer" role="dialog" aria-modal="true" aria-label={`Sobre o projeto ${project.name}`}>
         <header>
           <div>
-            <h2>Sobre o quadro</h2>
+            <h2>Sobre o projeto</h2>
             <div className="rpt-sub">{area}{project.created_at && ` · criado em ${new Date(project.created_at).toLocaleDateString('pt-BR')}`}</div>
           </div>
           <button type="button" className="btn btn-ghost btn-sm" aria-label="Fechar" title="Fechar" onClick={onClose}><Icon name="close" /></button>
@@ -63,13 +63,13 @@ export default function AboutBoard({ project, area, canEdit, onClose, onSave }: 
                 <input className="input" autoFocus maxLength={60} value={name} onChange={(e) => setName(e.target.value)} onBlur={saveName} onKeyDown={enter} />
               </label>
               <label className="field">Descrição
-                <textarea className="input about-text-input" rows={5} maxLength={2000} placeholder="Para que serve este quadro?"
+                <textarea className="input about-text-input" rows={5} maxLength={2000} placeholder="Para que serve este projeto?"
                   value={text} onChange={(e) => setText(e.target.value)} onBlur={saveText} />
               </label>
               {saved && <p className="muted" role="status">Salvo.</p>}
             </>
           ) : (
-            <p className="about-text">{project.description || 'Este quadro ainda não tem descrição.'}</p>
+            <p className="about-text">{project.description || 'Este projeto ainda não tem descrição.'}</p>
           )}
           {error && <p className="auth-error" role="alert">{error}</p>}
         </div>

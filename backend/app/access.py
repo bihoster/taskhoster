@@ -13,12 +13,12 @@ from app.models import Grant, Group, GroupMember, Project, User
 
 # chave: (nome na tela, descricao)
 AREA_KEYS = {
-    "tarefa.criar": ("Criar tarefas", "Criar tarefas novas no quadro"),
+    "tarefa.criar": ("Criar tarefas", "Criar tarefas novas no projeto"),
     "tarefa.editar": ("Editar tarefas", "Mudar título, situação, responsável, prazo e prioridade"),
     "tarefa.comentar": ("Comentar", "Escrever comentários e mencionar pessoas"),
     "tarefa.anexar": ("Anexar arquivos", "Enviar anexos para as tarefas"),
-    "quadro.criar": ("Criar quadros", "Criar quadros novos nesta área"),
-    "projeto.criar": ("Organizar o quadro", "Renomear e arquivar o quadro; cuidar de colunas, raias, automações e sprints"),
+    "quadro.criar": ("Criar projetos", "Criar projetos novos nesta área"),
+    "projeto.criar": ("Organizar o projeto", "Renomear e arquivar o projeto; cuidar de colunas, raias, automações e sprints"),
     "area.permissoes": ("Administrar permissões da área", "Dar e tirar permissões e cuidar dos grupos só desta área, até o que a própria pessoa tem"),
     "area.participantes": ("Gerenciar participantes", "Incluir e remover pessoas da área"),
     "area.configurar": ("Configurar a área", "Mudar nome, descrição, cor e ícone, e arquivar"),

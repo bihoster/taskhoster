@@ -58,7 +58,7 @@ export default function App() {
   if (state.kind === 'portal') {
     return (
       <p className="status">
-        {state.message ?? 'Entre pelo BIHoster para abrir os quadros.'} {state.url && <a href={state.url}>Ir para o BIHoster</a>}
+        {state.message ?? 'Entre pelo BIHoster para abrir os projetos.'} {state.url && <a href={state.url}>Ir para o BIHoster</a>}
       </p>
     )
   }

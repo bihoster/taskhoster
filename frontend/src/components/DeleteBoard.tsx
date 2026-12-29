@@ -22,16 +22,16 @@ export default function DeleteBoard({ name, onClose, onDelete }: { name: string;
   }
 
   return (
-    <Modal title="Apagar quadro" onClose={onClose}>
+    <Modal title="Apagar projeto" onClose={onClose}>
       <form className="narrow-form" onSubmit={submit}>
-        <p>O quadro <strong>{name}</strong>, com os cartões dele, some para todos e <strong>não dá para restaurar</strong>. Se a ideia é só tirar da frente, use Arquivar.</p>
-        <label className="field">Digite o nome do quadro para confirmar
+        <p>O projeto <strong>{name}</strong>, com os cartões dele, some para todos e <strong>não dá para restaurar</strong>. Se a ideia é só tirar da frente, use Arquivar.</p>
+        <label className="field">Digite o nome do projeto para confirmar
           <input className="input" autoFocus value={typed} onChange={(e) => setTyped(e.target.value)} />
         </label>
         {error && <p className="auth-error" role="alert">{error}</p>}
         <div className="form-actions">
           <button type="button" className="btn btn-ghost" onClick={onClose}>Cancelar</button>
-          <button type="submit" className="btn btn-danger" disabled={!matches || busy}>Apagar quadro</button>
+          <button type="submit" className="btn btn-danger" disabled={!matches || busy}>Apagar projeto</button>
         </div>
       </form>
     </Modal>

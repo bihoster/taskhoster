@@ -36,13 +36,13 @@ ACTIONS = {
     "area_arquivada": ("Arquivou a área", "area"), "area_restaurada": ("Restaurou a área", "area"), "pessoa_incluida_na_area": ("Incluiu na área", "area"),
     "pessoa_removida_da_area": ("Removeu da área", "area"), "projeto_criado": ("Criou projeto", "project"),
     "projeto_renomeado": ("Renomeou projeto", "project"), "projeto_descrito": ("Descreveu projeto", "project"), "projeto_arquivado": ("Arquivou projeto", "project"),
-    "projeto_restaurado": ("Restaurou projeto", "project"), "projeto_excluido": ("Apagou projeto", "project"), "quadro_visibilidade": ("Mudou o acesso do quadro", "project"),
-    "quadro_incluiu_se": ("Entrou num quadro restrito", "project"),
-    "quadro_convertido": ("Converteu o quadro em projetos", "project"),
+    "projeto_restaurado": ("Restaurou projeto", "project"), "projeto_excluido": ("Apagou projeto", "project"), "quadro_visibilidade": ("Mudou o acesso do projeto", "project"),
+    "quadro_incluiu_se": ("Entrou num projeto restrito", "project"),
+    "quadro_convertido": ("Converteu em projetos", "project"),
     "tempo_corrigido": ("Corrigiu o tempo", "task"), "coluna_contagem": ("Mudou a contagem de tempo", "column"),
     "quadro_assumido": ("Assumiu projeto", "project"), "quadro_liberado": ("Liberou projeto", "project"),
     "quadro_responsavel_incluido": ("Incluiu responsável", "project"), "quadro_situacao": ("Mudou a situação", "project"),
-    "quadro_movido": ("Mudou o quadro de pasta", "project"), "pasta_criada": ("Criou pasta", "folder"),
+    "quadro_movido": ("Mudou o projeto de pasta", "project"), "pasta_criada": ("Criou pasta", "folder"),
     "pasta_renomeada": ("Renomeou pasta", "folder"), "pasta_excluida": ("Apagou pasta", "folder"),
     "pasta_visibilidade": ("Mudou o acesso da pasta", "folder"), "pasta_incluiu_se": ("Entrou numa pasta restrita", "folder"),
     "filtro_salvo": ("Salvou filtro de relatório", "filter"), "filtro_excluido": ("Excluiu filtro de relatório", "filter"),
@@ -140,7 +140,7 @@ def _rows(db: Session, viewer: User, f: Filters) -> list[SimpleNamespace]:
         if closed and f.report_id:
             continue
         hidden = closed or (log.action in CONTENT and log.workspace_id not in areas)
-        detail = ("(conteúdo restrito ao quadro)" if closed else "(conteúdo restrito à área)") if hidden else \
+        detail = ("(conteúdo restrito ao projeto)" if closed else "(conteúdo restrito à área)") if hidden else \
             f"{log.target}: {log.detail}" if log.detail else log.target or None
         at = log.at.replace(tzinfo=timezone.utc)
         rows.append(SimpleNamespace(

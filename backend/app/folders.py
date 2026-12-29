@@ -120,7 +120,7 @@ def move_project(project_id: int, data: Move, workspace: Workspace = Depends(mem
     if not project or project.deleted or project.workspace_id != workspace.id:
         raise HTTPException(404, "Projeto não encontrado")
     if not manages(db, user, project):
-        raise HTTPException(403, "Só o gestor do quadro ou quem configura a área muda o quadro de pasta")
+        raise HTTPException(403, "Só o gestor do projeto ou quem configura a área muda o projeto de pasta")
     if data.folder_id == project.folder_id:
         return
     folder = folder_for(db, user, workspace, data.folder_id)

@@ -68,7 +68,7 @@ def revert(db: Session, actor: User, log_id: int) -> str:
             if not takes_part(db, area, before):
                 raise HTTPException(409, "A pessoa que era responsável saiu da área.")
             if not sees_project(db, task.project_id, before):
-                raise HTTPException(409, "A pessoa que era responsável saiu do quadro.")
+                raise HTTPException(409, "A pessoa que era responsável saiu do projeto.")
         if field == "archived" and not before and db.get(BoardColumn, task.column_id).removed:
             raise HTTPException(409, "A coluna desta tarefa foi excluída. Restaure pelo próprio cartão.")
         setattr(task, field, before)

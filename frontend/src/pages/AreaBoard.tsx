@@ -427,7 +427,7 @@ export default function AreaBoard({ area, target, access, userId, areas, onBoard
               <button type="button" className="board-share" onClick={() => setProjectAction('share')}><Icon name="person_add" size={16} /><span className="wide-text">Compartilhar</span></button>
             )}
             {project && (
-              <button type="button" className="board-icon" title="Menu do quadro" aria-label="Menu do quadro" aria-haspopup="true" aria-expanded={menuOpen}
+              <button type="button" className="board-icon" title="Menu do projeto" aria-label="Menu do projeto" aria-haspopup="true" aria-expanded={menuOpen}
                 onClick={() => setMenuOpen((v) => !v)}><Icon name="more_horiz" size={18} /></button>
             )}
           </div>
@@ -467,8 +467,8 @@ export default function AreaBoard({ area, target, access, userId, areas, onBoard
         {project && (
           <div className="view-dock">
             <ViewTabs view={view} onChange={chooseView} />
-            <button type="button" className="dock-button" title="Mudar de quadros" onClick={() => setSwitching(true)}>
-              <Icon name="space_dashboard" size={18} /><span className="wide-text">Mudar de quadros</span>
+            <button type="button" className="dock-button" title="Mudar de projeto" onClick={() => setSwitching(true)}>
+              <Icon name="space_dashboard" size={18} /><span className="wide-text">Mudar de projeto</span>
             </button>
             {view === 'board' && allowed('tarefa.editar') && (
               <button type="button" className="dock-button" aria-pressed={!!selected} title="Selecionar cartões" onClick={() => setSelected(selected ? null : [])}>
@@ -551,17 +551,17 @@ export default function AreaBoard({ area, target, access, userId, areas, onBoard
         <BoardMenu onClose={closeMenu} items={[
           { icon: project.restricted ? 'lock' : 'person_add', label: 'Compartilhar', onSelect: () => setProjectAction('share'), show: canShare },
           { icon: 'star', label: stars.includes(project.id) ? 'Tirar a estrela' : 'Marcar com estrela', onSelect: () => setStars(toggleStar(project.id)), show: true },
-          { icon: 'info', label: 'Sobre o quadro', onSelect: () => setProjectAction('about'), show: true },
+          { icon: 'info', label: 'Sobre o projeto', onSelect: () => setProjectAction('about'), show: true },
           { icon: 'bolt', label: rules.length ? `Automação (${rules.length})` : 'Automação', onSelect: () => setShowRules(true), show: !!board && allowed('projeto.criar'), divider: true },
           { icon: 'sprint', label: 'Sprints', onSelect: () => setShowSprints(true), show: !!board && allowed('projeto.criar') },
           { icon: 'table_rows', label: 'Nova raia', onSelect: () => setNaming('lane'), show: allowed('projeto.criar') },
           { icon: 'inventory_2', label: `Cartões arquivados (${archived.length})`, onSelect: () => setShowArchived(true), show: archived.length > 0, divider: true },
-          { icon: 'inventory_2', label: 'Arquivar quadro', onSelect: () => setProjectAction('archive'), show: allowed('projeto.criar') },
-          { icon: 'delete_forever', label: 'Apagar quadro', onSelect: () => setProjectAction('delete'), show: manages },
+          { icon: 'inventory_2', label: 'Arquivar projeto', onSelect: () => setProjectAction('archive'), show: allowed('projeto.criar') },
+          { icon: 'delete_forever', label: 'Apagar projeto', onSelect: () => setProjectAction('delete'), show: manages },
         ].filter((item) => item.show)} />
       )}
       {switching && (
-        <Modal title="Mudar de quadro" onClose={() => setSwitching(false)} wide>
+        <Modal title="Mudar de projeto" onClose={() => setSwitching(false)} wide>
           <MyBoards areas={areas} access={access} search onOpen={(areaId, id) => { setSwitching(false); onBoard(areaId, id) }} />
         </Modal>
       )}

@@ -32,7 +32,7 @@ export default function ConvertBoard({ path, name, onClose, onDone }: Props) {
     <Modal title="Converter em projetos" onClose={onClose} wide>
       {preview && (
         <>
-          <p>O quadro <strong>{name}</strong> vira a pasta <strong>{preview.folder}</strong>, com {count === 1 ? '1 projeto' : `${count} projetos`}:</p>
+          <p>O projeto <strong>{name}</strong> vira a pasta <strong>{preview.folder}</strong>, com {count === 1 ? '1 projeto' : `${count} projetos`}:</p>
           <div className="convert-list">
             <table>
               <thead><tr><th>Projeto</th><th>Situação</th><th>Responsável</th><th>Tarefas</th></tr></thead>
@@ -49,10 +49,10 @@ export default function ConvertBoard({ path, name, onClose, onDone }: Props) {
             </table>
           </div>
           <ul className="convert-notes muted">
-            <li>O quadro antigo fica arquivado. Nada é apagado.</li>
+            <li>O projeto antigo fica arquivado. Nada é apagado.</li>
             <li>As subtarefas saem dele e vão para os projetos, com o histórico.</li>
             <li>Raias, sprints, automações e dependências entre projetos não passam.</li>
-            {preview.left > 0 && <li>Cartões arquivados ficam no quadro antigo: {preview.left}.</li>}
+            {preview.left > 0 && <li>Cartões arquivados ficam no projeto antigo: {preview.left}.</li>}
             <li>Não há botão de desfazer.</li>
           </ul>
         </>

@@ -90,7 +90,7 @@ def _place(db: Session, task: Task, before_id: int | None) -> bool:
     others = [t for t in cell if t.id != task.id]
     index = next((i for i, t in enumerate(others) if t.id == before_id), None)
     if before_id is not None and index is None:
-        raise HTTPException(409, "O quadro mudou. Recarregue e tente de novo.")
+        raise HTTPException(409, "O projeto mudou. Recarregue e tente de novo.")
     ordered = others + [task] if index is None else others[:index] + [task] + others[index:]
     if [t.id for t in ordered] == [t.id for t in cell]:
         return False
@@ -173,7 +173,7 @@ def change_project(project_id: int, data: ProjectPatch, workspace: Workspace = D
         project.name = data.name
     if data.description is not None and data.description != (project.description or ""):
         security.audit(db, user, "projeto_descrito", project.name, workspace_id=workspace.id,
-                       detail="mudou a descrição do quadro" if data.description else "apagou a descrição do quadro")
+                       detail="mudou a descrição do projeto" if data.description else "apagou a descrição do projeto")
         project.description = data.description or None
     if data.archived is not None and data.archived != bool(project.archived):
         action = "projeto_arquivado" if data.archived else "projeto_restaurado"
@@ -190,7 +190,7 @@ def delete_project(project_id: int, workspace: Workspace = Depends(member_worksp
     if not project or project.workspace_id != workspace.id:
         raise HTTPException(404, "Projeto não encontrado")
     if not manages(db, user, project):
-        raise HTTPException(403, "Só o gestor do quadro ou quem configura a área apaga o quadro")
+        raise HTTPException(403, "Só o gestor do projeto ou quem configura a área apaga o projeto")
     security.audit(db, user, "projeto_excluido", project.name, workspace_id=workspace.id, project_id=project.id)
     project.deleted = project.archived = True
     db.commit()
@@ -298,7 +298,7 @@ def _describe(db: Session, workspace: Workspace, task: Task, field: str, value) 
         if not takes_part(db, workspace.id, value):
             raise HTTPException(400, "O responsável precisa participar da área")
         if not sees_project(db, task.project_id, value):
-            raise HTTPException(400, "O responsável precisa participar deste quadro")
+            raise HTTPException(400, "O responsável precisa participar deste projeto")
         return f"definiu {db.get(User, value).name} como responsável"
     if field == "title":
         return f'mudou o título de "{task.title}" para "{value}"'

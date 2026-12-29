@@ -88,7 +88,7 @@ def test_administrador_so_ve_depois_de_se_incluir(admin):
     assert [b["name"] for b in admin.get(f"{base}/restricted-boards").json()] == [SECRET]
     assert admin.post(f"{base}/restricted-boards/{board}/join").status_code == 204
     assert admin.get(f"{base}/projects/{board}/board").status_code == 200
-    assert "Entrou num quadro restrito" in admin.get("/api/audit/search?page_size=100").text
+    assert "Entrou num projeto restrito" in admin.get("/api/audit/search?page_size=100").text
 
 
 def test_so_quem_configura_a_area_muda_quem_ve(admin):

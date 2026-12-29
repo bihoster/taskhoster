@@ -9,9 +9,13 @@ from sqlalchemy import event, or_, select
 from sqlalchemy.orm import Session
 
 from app.appearance import zone_of
-from app.models import BoardColumn, Project, Task, TimeEntry, WorkTime, now
+from app.membership import sees_project, takes_part
+from app.models import (BoardColumn, FolderAccess, GroupArea, GroupMember, Membership, Project, ProjectAccess, Task, TimeEntry, User,
+                        WorkTime, Workspace, now)
 
 STOPPED = ("pausado", "encerrado")
+# Mudancas aqui podem tirar alguem de um projeto, e ai o tempo dessa pessoa precisa parar
+ACCESS = (Membership, GroupMember, GroupArea, ProjectAccess, FolderAccess, User, Workspace)
 
 
 def settings(db: Session) -> WorkTime:
@@ -89,11 +93,17 @@ def restart(db: Session, change) -> None:
         db.flush()
 
 
+def _still_in(db: Session, project: Project, user_id: int) -> bool:
+    person = db.get(User, user_id)
+    return bool(person and person.active and takes_part(db, project.workspace_id, user_id) and sees_project(db, project.id, user_id))
+
+
 def sync(db: Session, task: Task) -> None:
     """Abre ou fecha o período da tarefa conforme onde ela está e com quem."""
     project = db.get(Project, task.project_id)
     runs = (task.assignee_id is not None and not task.done and not task.archived and not project.archived
             and not project.deleted and project.situation not in STOPPED and task.column_id in timed_columns(db, project.id))
+    runs = runs and _still_in(db, project, task.assignee_id)
     wanted = task.assignee_id if runs else None
     moment, found = now(), False
     for entry in db.scalars(select(TimeEntry).where(TimeEntry.task_id == task.id, TimeEntry.ended_at.is_(None),
@@ -109,6 +119,8 @@ def sync(db: Session, task: Task) -> None:
 
 @event.listens_for(Session, "after_flush")
 def _remember(db: Session, _context) -> None:
+    if any(isinstance(item, ACCESS) for item in (*db.new, *db.dirty, *db.deleted)):
+        db.info["timing_people"] = True
     for item in (*db.new, *db.dirty):
         for model, key, value in ((Task, "timing_tasks", "id"), (Project, "timing_projects", "id"),
                                   (BoardColumn, "timing_projects", "project_id")):
@@ -116,10 +128,20 @@ def _remember(db: Session, _context) -> None:
                 db.info.setdefault(key, set()).add(getattr(item, value))
 
 
+@event.listens_for(Session, "do_orm_execute")
+def _bulk(state) -> None:
+    """Apagar ou mudar em lote nao passa pela lista de objetos da sessao."""
+    if (state.is_delete or state.is_update) and state.bind_mapper and state.bind_mapper.class_ in ACCESS:
+        state.session.info["timing_people"] = True
+
+
 @event.listens_for(Session, "before_commit")
 def _apply(db: Session) -> None:
     db.flush()
     tasks, projects = db.info.pop("timing_tasks", set()), db.info.pop("timing_projects", set())
+    # So quem ja teve tempo contado: quem perdeu o acesso para, quem voltou retoma
+    if db.info.pop("timing_people", False):
+        tasks |= set(db.scalars(select(TimeEntry.task_id).distinct()))
     if projects:
         tasks |= set(db.scalars(select(Task.id).where(Task.project_id.in_(projects))))
     for task_id in sorted(tasks):

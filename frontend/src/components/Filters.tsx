@@ -61,7 +61,7 @@ export default function Filters({ filter, onChange, userId, members, labels }: P
   const others = members.filter((m) => m.id !== userId)
 
   return (
-    <div ref={containerRef} className="filters" role="search" aria-label="Filtros do quadro">
+    <div ref={containerRef} className="filters" role="search" aria-label="Filtros do projeto">
       <button ref={triggerRef} type="button" className="btn btn-secondary btn-sm" aria-haspopup="true" aria-expanded={open} title="Filtrar" onClick={() => setOpen((v) => !v)}>
         <Icon name="filter_list" size={16} /><span className="wide-text">Filtrar</span>{count > 0 && ` (${count})`}
       </button>

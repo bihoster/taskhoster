@@ -8,7 +8,7 @@ def _cenario(admin):
     area = admin.post("/api/workspaces", json={"name": "Aberta"}).json()["id"]
     base = f"/api/workspaces/{area}"
     bruno = admin.post("/api/users", json=BRUNO).json()["id"]
-    project = admin.post(f"{base}/projects", json={"name": "Quadro"}).json()["id"]
+    project = admin.post(f"{base}/projects", json={"name": "Projeto"}).json()["id"]
     column = admin.get(f"{base}/projects/{project}/board").json()["columns"][0]["id"]
     admin.post(f"{base}/projects/{project}/tasks", json={"title": "Cartao procurado", "column_id": column})
     return area, base, project, bruno

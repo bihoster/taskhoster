@@ -118,3 +118,14 @@ def test_renomear_a_coluna_e_mudar_o_expediente_nao_perdem_o_tempo(admin, engine
         closed, running = db.query(TimeEntry).order_by(TimeEntry.id).all()
         assert closed.ended_at and closed.seconds is not None
         assert running.ended_at is None and running.started_at == closed.ended_at
+
+
+def test_quem_sai_da_area_para_de_contar(admin):
+    base, board, columns, new, bruno = _setup(admin)
+    task = new("uma")
+    admin.patch(f"{base}/tasks/{task}", json={"assignee_id": bruno, "column_id": columns["Em andamento"]})
+    assert _card(admin, base, board, task)["running"] is True
+    assert admin.delete(f"{base}/members/{bruno}").status_code < 300
+    assert _card(admin, base, board, task)["running"] is False
+    admin.post(f"{base}/members", json={"user_id": bruno})
+    assert _card(admin, base, board, task)["running"] is True

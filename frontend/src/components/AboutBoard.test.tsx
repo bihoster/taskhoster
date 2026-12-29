@@ -23,7 +23,7 @@ test('grava o nome ao sair do campo e não aceita vazio', async () => {
   expect(onSave).toHaveBeenCalledTimes(1)
 })
 
-test('quem não organiza o quadro só lê', () => {
+test('quem não organiza o projeto só lê', () => {
   open(false)
   expect(screen.queryByRole('textbox')).toBeNull()
 })

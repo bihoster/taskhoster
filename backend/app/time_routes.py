@@ -126,7 +126,7 @@ def correct_time(task_id: int, data: Correction, workspace: Workspace = Depends(
     task = _task(db, workspace, task_id)
     project = _project(db, workspace, task.project_id)
     if data.user_id != user.id and not manages(db, user, project):
-        raise HTTPException(403, "Só o gestor do quadro corrige o tempo de outra pessoa")
+        raise HTTPException(403, "Só o gestor do projeto corrige o tempo de outra pessoa")
     person = db.get(User, data.user_id)
     if not person:
         raise HTTPException(404, "Pessoa não encontrada")

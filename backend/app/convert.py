@@ -21,7 +21,7 @@ SITUATION_OF = {TODO: "planejado", DOING: "andamento", REVIEW: "andamento", DONE
 
 def _admin(user: User) -> None:
     if not user.is_admin:
-        raise HTTPException(403, "Só o administrador converte um quadro")
+        raise HTTPException(403, "Só o administrador converte um projeto")
 
 
 def _stage(columns: list[BoardColumn], task: Task) -> str:
@@ -105,7 +105,7 @@ def convert(project_id: int, workspace: Workspace = Depends(member_workspace),
     board = _project(db, workspace, project_id)
     plan = _plan(db, workspace, board)
     if not plan["projects"]:
-        raise HTTPException(409, "Este quadro não tem cartões para converter")
+        raise HTTPException(409, "Este projeto não tem cartões para converter")
     folder = Folder(workspace_id=workspace.id, name=plan["folder"])
     db.add(folder)
     db.flush()
@@ -130,7 +130,7 @@ def convert(project_id: int, workspace: Workspace = Depends(member_workspace),
         if card.assignee_id:
             db.add(ProjectResponsible(project_id=project.id, user_id=card.assignee_id))
         security.audit(db, user, "projeto_criado", project.name, workspace_id=workspace.id, project_id=project.id,
-                       detail=f'convertido do cartão TH-{card.id} do quadro "{board.name}"')
+                       detail=f'convertido do cartão TH-{card.id} do projeto "{board.name}"')
         position, copies = 0, {}
         keep = [(card, item["stage"])] if item["keep"] else []
         for task, stage in keep + [(t, _stage(plan["columns"], t)) for t in item["subtasks"]]:
@@ -147,7 +147,7 @@ def convert(project_id: int, workspace: Workspace = Depends(member_workspace),
             task.lane_id = task.sprint_id = task.parent_id = None
             moved.add(task.id)
             security.audit(db, user, "tarefa_alterada", f"TH-{task.id}", workspace_id=workspace.id, task_id=task.id,
-                           detail=f'veio do quadro "{board.name}" para o projeto "{project.name}"')
+                           detail=f'veio do projeto "{board.name}" para o projeto "{project.name}"')
         for check in item["items"]:
             position += 1
             stage = DONE if check.done else TODO

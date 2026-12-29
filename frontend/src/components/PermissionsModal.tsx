@@ -76,7 +76,7 @@ export default function PermissionsModal({ kind, id, name, detail, area: workspa
     <Modal title={workspace ? 'Permissões na área' : 'Permissões gerais'} onClose={onClose}>
       <ModalWho name={name} detail={detail} group={kind === 'group'} />
       <p className="muted modal-count">
-        {workspace ? `Valem só na área ${workspace.name}, em todos os quadros dela.` : 'Valem no sistema todo. As de cada área ficam em Membros.'}
+        {workspace ? `Valem só na área ${workspace.name}, em todos os projetos dela.` : 'Valem no sistema todo. As de cada área ficam em Membros.'}
       </p>
       {sections.map((section, index) => {
         const list = items.filter(section.has)

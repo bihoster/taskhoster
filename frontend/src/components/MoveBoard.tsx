@@ -29,7 +29,7 @@ export default function MoveBoard({ name, folders, current, onClose, onMove }: P
             {folders.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
           </select>
         </label>
-        <p className="muted">Se o quadro não tiver acesso próprio, passa a valer o acesso da pasta.</p>
+        <p className="muted">Se o projeto não tiver acesso próprio, passa a valer o acesso da pasta.</p>
         {error && <p className="auth-error" role="alert">{error}</p>}
         <div className="form-actions">
           <button type="button" className="btn btn-ghost" onClick={onClose}>Cancelar</button>

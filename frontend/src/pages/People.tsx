@@ -104,7 +104,7 @@ export default function People({ me, access, areas, area, onArea, onSaved, onLef
     <div className="area-page">
       <PageTitle icon="group" subtitle={!area ? 'Quem pode entrar no sistema e o que cada um pode fazer.'
         : area.public ? `A área ${area.name} é pública: todos os usuários do task têm acesso.`
-          : `Quem participa vê os quadros e cartões da área ${area.name}.`}>
+          : `Quem participa vê os projetos e cartões da área ${area.name}.`}>
         {area ? 'Membros' : 'Gerenciar usuários'}{!outside && tab === 'users' && <span className="area-count">{people.length}</span>}
       </PageTitle>
       {groupsTab && (

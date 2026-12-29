@@ -126,8 +126,8 @@ export default function AreaSettings({ area, onChange, onArchived }: Props) {
         <h2 className="settings-section-title">Visibilidade da área</h2>
         <div className="area-visibility">
           <p className="area-private"><Icon name={area.public ? 'public' : 'lock'} size={16} />
-            {area.public ? 'Público. Todos os usuários do task veem e usam os quadros e cartões dela.'
-              : 'Privado. Só os membros da área veem os quadros e cartões dela.'}
+            {area.public ? 'Público. Todos os usuários do task veem e usam os projetos e cartões dela.'
+              : 'Privado. Só os membros da área veem os projetos e cartões dela.'}
           </p>
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => setSwitching(true)}>Alterar</button>
         </div>
@@ -140,7 +140,7 @@ export default function AreaSettings({ area, onChange, onArchived }: Props) {
         <ConfirmDialog title={area.public ? 'Tornar privada' : 'Tornar pública'} confirmLabel={area.public ? 'Tornar privada' : 'Tornar pública'}
           onConfirm={() => void switchVisibility()} onCancel={() => setSwitching(false)}
           message={area.public ? `Só os membros convidados continuam vendo a área "${area.name}".`
-            : `Todos os usuários do task passam a ver e usar os quadros e cartões da área "${area.name}", inclusive os anexos e comentários.`} />
+            : `Todos os usuários do task passam a ver e usar os projetos e cartões da área "${area.name}", inclusive os anexos e comentários.`} />
       )}
       {archiving && (
         <ConfirmDialog title="Arquivar área" confirmLabel="Arquivar" onConfirm={() => void archive()} onCancel={() => setArchiving(false)}
