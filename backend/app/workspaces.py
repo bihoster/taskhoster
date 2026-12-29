@@ -11,9 +11,9 @@ from app import access, security
 from app import db as database
 from app.appearance import MAX_BYTES, MEDIA, SIGNATURES
 from app.db import get_db
-from app.membership import areas_of, people_of, takes_part
+from app.membership import areas_of, groups_in, people_of, takes_part
 from app.models import Grant, Membership, User, Workspace
-from app.schemas import NewMember, NewWorkspace, UserOut, WorkspaceOut, WorkspacePatch
+from app.schemas import MemberOut, NewMember, NewWorkspace, UserOut, WorkspaceOut, WorkspacePatch
 
 router = APIRouter(prefix="/api/workspaces")
 
@@ -83,10 +83,13 @@ def new_workspace(data: NewWorkspace, user: User = Depends(security.current_user
     return workspace
 
 
-@router.get("/{workspace_id}/members", response_model=list[UserOut])
+@router.get("/{workspace_id}/members", response_model=list[MemberOut])
 def members(workspace: Workspace = Depends(member_workspace), db: Session = Depends(get_db)):
     query = select(User).where(people_of(db, workspace.id)).order_by(User.name)
-    return db.scalars(query).all()
+    invited = set(db.scalars(select(Membership.user_id).where(Membership.workspace_id == workspace.id)))
+    groups = groups_in(db, workspace.id)
+    return [MemberOut.model_validate(person).model_copy(update={"invited": person.id in invited, "via_groups": groups.get(person.id, [])})
+            for person in db.scalars(query)]
 
 
 def _include(db: Session, actor: User, workspace: Workspace, user: User) -> None:

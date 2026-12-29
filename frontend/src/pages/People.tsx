@@ -29,6 +29,7 @@ export default function People({ me, access, areas, area, onArea, onSaved, onLef
   const edit = editAll || (!!area && can(access, 'area.permissoes', area.id))
   const everyone = manage || editAll
   const invite = !!area && !area.public && can(access, 'area.participantes', area.id)
+  const groupsTab = edit || (!!area && can(access, 'area.participantes', area.id))
   const [outside, setOutside] = useState(false)
   const [removing, setRemoving] = useState<User>()
   const [disabling, setDisabling] = useState<User>()
@@ -86,7 +87,7 @@ export default function People({ me, access, areas, area, onArea, onSaved, onLef
     const list: RowAction[] = []
     if (edit && !p.is_admin) list.push({ label: area ? 'Permissões nesta área' : 'Permissões gerais', icon: 'shield_person', run: () => setPermissionsOf(p) })
     if (canSomewhere(access, 'area.participantes')) list.push({ label: 'Áreas em que participa', icon: 'workspaces', run: () => setAreasOf(p) })
-    if (invite) list.push({ label: p.id === me.id ? 'Sair da área' : 'Remover da área', icon: p.id === me.id ? 'logout' : 'person_remove', danger: true, run: () => setRemoving(p) })
+    if (invite && p.invited !== false) list.push({ label: p.id === me.id ? 'Sair da área' : 'Remover da área', icon: p.id === me.id ? 'logout' : 'person_remove', danger: true, run: () => setRemoving(p) })
     if (manage && p.id !== me.id && (me.is_admin || !p.is_admin)) {
       list.push({ label: p.active ? 'Desativar conta' : 'Reativar conta', icon: p.active ? 'block' : 'check_circle', danger: p.active,
         run: () => (p.active ? setDisabling(p) : setActive(p, true)) })
@@ -104,16 +105,16 @@ export default function People({ me, access, areas, area, onArea, onSaved, onLef
       <PageTitle icon="group" subtitle={!area ? 'Quem pode entrar no sistema e o que cada um pode fazer.'
         : area.public ? `A área ${area.name} é pública: todos os usuários do task têm acesso.`
           : `Quem participa vê os quadros e cartões da área ${area.name}.`}>
-        Gerenciar usuários{!outside && <span className="area-count">{people.length}</span>}
+        {area ? 'Membros' : 'Gerenciar usuários'}{!outside && tab === 'users' && <span className="area-count">{people.length}</span>}
       </PageTitle>
-      {edit && (
+      {groupsTab && (
         <div className="settings-tabs">
-          {([['users', area ? 'Membros' : 'Usuários'], ['groups', area ? 'Grupos da área' : 'Grupos']] as const).map(([key, label]) => (
+          {([['users', area ? 'Membros' : 'Usuários'], ['groups', 'Grupos']] as const).map(([key, label]) => (
             <button key={key} className={tab === key ? 'settings-tab settings-tab-active' : 'settings-tab'} onClick={() => setTab(key)}>{label}</button>
           ))}
         </div>
       )}
-      {tab === 'groups' ? <Groups area={area} access={access} onSaved={onSaved} /> : (
+      {tab === 'groups' ? <Groups area={area} areas={open} link={!!area && can(access, 'area.participantes', area.id)} permissions={edit} access={access} onSaved={onSaved} /> : (
       <div className="settings-section">
         <div className="toolbar">
           <div className="flex-row gap-sm people-filters">
@@ -144,6 +145,7 @@ export default function People({ me, access, areas, area, onArea, onSaved, onLef
         <ConfirmDialog title={removing.id === me.id ? 'Sair da área' : 'Remover da área'} confirmLabel={removing.id === me.id ? 'Sair' : 'Remover'}
           onConfirm={() => void remove(removing)} onCancel={() => setRemoving(undefined)}
           message={removing.id === me.id ? `Você deixa de ver a área "${area?.name}". Para voltar, alguém precisa incluir você de novo.`
+            : removing.via_groups?.length ? `${removing.name} deixa de ser membro direto, mas continua vendo a área "${area?.name}" pelo grupo ${removing.via_groups.join(', ')}.`
             : `${removing.name} deixa de ver a área "${area?.name}".`} />
       )}
       {disabling && (

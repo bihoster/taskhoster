@@ -4,7 +4,7 @@ import AreaIcon from './AreaIcon.tsx'
 import Modal from './Modal.tsx'
 import ModalWho from './ModalWho.tsx'
 
-type PersonArea = Pick<Workspace, 'id' | 'name' | 'color' | 'symbol' | 'icon_url'> & { public: boolean; member: boolean }
+type PersonArea = Pick<Workspace, 'id' | 'name' | 'color' | 'symbol' | 'icon_url'> & { public: boolean; member: boolean; groups?: string[] }
 
 /** Liga e desliga as áreas de uma pessoa; cada clique já vale */
 export default function PersonAreas({ person, onClose, onChange }: { person: User; onClose: () => void; onChange: () => unknown }) {
@@ -30,7 +30,15 @@ export default function PersonAreas({ person, onClose, onChange }: { person: Use
     setBusy(false)
   }
 
-  const inside = areas?.filter((a) => a.public || a.member).length ?? 0
+  const inside = areas?.filter((a) => a.public || a.member || a.groups?.length).length ?? 0
+
+  // O liga e desliga é o convite direto; o que vem de grupo se muda no grupo
+  function situation(a: PersonArea) {
+    if (a.public) return 'Pública: todos têm acesso'
+    const group = a.groups?.length ? `pelo grupo ${a.groups.join(', ')}` : ''
+    if (a.member) return group ? `Participa direto e ${group}` : 'Participa'
+    return group ? `Participa ${group}. Ligue para dar acesso direto também` : 'Não participa'
+  }
 
   return (
     <Modal title="Áreas em que participa" onClose={onClose}>
@@ -45,7 +53,7 @@ export default function PersonAreas({ person, onClose, onChange }: { person: Use
               <AreaIcon area={a} />
               <span className="switch-text">
                 <strong>{a.name}</strong>
-                <small>{a.public ? 'Pública: todos têm acesso' : a.member ? 'Participa' : 'Não participa'}</small>
+                <small>{situation(a)}</small>
               </span>
               <input type="checkbox" role="switch" className="switch" aria-label={a.name} checked={a.public || a.member}
                 disabled={a.public || busy} onChange={() => void toggle(a)} />

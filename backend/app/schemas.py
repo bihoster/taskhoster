@@ -46,6 +46,12 @@ class UserOut(BaseModel):
     portal: str | None = None
 
 
+class MemberOut(UserOut):
+    # De onde vem o acesso: convite direto, grupos, ou os dois
+    invited: bool = False
+    via_groups: list[str] = []
+
+
 class AreaFields(BaseModel):
     description: str | None = Field(default=None, max_length=300)
     color: str | None = Field(default=None, pattern="^#[0-9a-fA-F]{6}$")
