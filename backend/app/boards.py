@@ -116,7 +116,8 @@ def restricted_boards(workspace: Workspace = Depends(member_workspace), user: Us
                       db: Session = Depends(get_db)):
     """Os quadros restritos que o administrador não vê, só com o nome, para poder se incluir."""
     _require_admin(user)
-    found = db.scalars(select(Project).where(Project.workspace_id == workspace.id, Project.id.not_in(open_projects(user.id)))
+    found = db.scalars(select(Project).where(Project.workspace_id == workspace.id, Project.deleted.is_not(True),
+                                               Project.id.not_in(open_projects(user.id)))
                        .order_by(Project.name))
     return [{"id": p.id, "name": p.name} for p in found]
 
@@ -126,6 +127,8 @@ def join_board(board_id: int, workspace: Workspace = Depends(member_workspace),
                user: User = Depends(security.current_user), db: Session = Depends(get_db)):
     _require_admin(user)
     project = _board(db, workspace, board_id)
+    if project.deleted:
+        raise HTTPException(404, "Projeto não encontrado")
     if sees_project(db, project.id, user.id):
         return
     db.add(ProjectAccess(project_id=project.id, subject_type="user", subject_id=user.id, level=4))

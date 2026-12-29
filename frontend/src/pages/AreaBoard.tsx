@@ -14,6 +14,7 @@ import Timeline from '../components/Timeline.tsx'
 import Modal from '../components/Modal.tsx'
 import NameModal from '../components/NameModal.tsx'
 import BoardMenu from '../components/BoardMenu.tsx'
+import DeleteBoard from '../components/DeleteBoard.tsx'
 import AboutBoard from '../components/AboutBoard.tsx'
 import BoardAccess from '../components/BoardAccess.tsx'
 import MyBoards from '../components/MyBoards.tsx'
@@ -75,7 +76,7 @@ export default function AreaBoard({ area, target, access, userId, areas, onBoard
   const [switching, setSwitching] = useState(false)
   const [stars, setStars] = useState(readStars)
   const closeMenu = useCallback(() => setMenuOpen(false), [])
-  const [projectAction, setProjectAction] = useState<'archive' | 'about' | 'share'>()
+  const [projectAction, setProjectAction] = useState<'archive' | 'delete' | 'about' | 'share'>()
   const [archivedProjects, setArchivedProjects] = useState<Project[]>([])
 
   const project = projects?.find((p) => p.id === projectId) ?? projects?.[0]
@@ -517,6 +518,10 @@ export default function AreaBoard({ area, target, access, userId, areas, onBoard
           invite={allowed('area.participantes')} manage={manages} onClose={() => setProjectAction(undefined)}
           onChange={async () => { await onMembers(); await Promise.all([loadProjects(), loadMembers()]) }} />
       )}
+      {project && projectAction === 'delete' && (
+        <DeleteBoard name={project.name} onClose={() => setProjectAction(undefined)}
+          onDelete={async () => { await api(`${base}/projects/${project.id}`, 'DELETE'); setOpenId(null); await loadProjects() }} />
+      )}
       {project && projectAction === 'archive' && (
         <ConfirmDialog title="Arquivar projeto" confirmLabel="Arquivar"
           message={`Arquivar o projeto "${project.name}"? Ele e as tarefas somem das telas. Nada é apagado, e dá para restaurar.`}
@@ -532,7 +537,8 @@ export default function AreaBoard({ area, target, access, userId, areas, onBoard
           { icon: 'sprint', label: 'Sprints', onSelect: () => setShowSprints(true), show: !!board && allowed('projeto.criar') },
           { icon: 'table_rows', label: 'Nova raia', onSelect: () => setNaming('lane'), show: allowed('projeto.criar') },
           { icon: 'inventory_2', label: `Cartões arquivados (${archived.length})`, onSelect: () => setShowArchived(true), show: archived.length > 0, divider: true },
-          { icon: 'delete', label: 'Arquivar quadro', onSelect: () => setProjectAction('archive'), show: allowed('projeto.criar') },
+          { icon: 'inventory_2', label: 'Arquivar quadro', onSelect: () => setProjectAction('archive'), show: allowed('projeto.criar') },
+          { icon: 'delete_forever', label: 'Apagar quadro', onSelect: () => setProjectAction('delete'), show: manages },
         ].filter((item) => item.show)} />
       )}
       {switching && (

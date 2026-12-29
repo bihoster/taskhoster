@@ -1,16 +1,19 @@
 import { useCallback, useEffect, useState } from 'react'
 import { can } from '../access.ts'
-import { api, type Access, type Project, type Workspace } from '../api.ts'
+import { api, type Access, type Column, type Project, type Task, type User, type Workspace } from '../api.ts'
 import { plain } from '../format.ts'
 import { readStars, toggleStar } from '../stars.ts'
+import AboutBoard from './AboutBoard.tsx'
 import BoardAccess from './BoardAccess.tsx'
+import ConfirmDialog from './ConfirmDialog.tsx'
+import DeleteBoard from './DeleteBoard.tsx'
 import Icon from './Icon.tsx'
 import KebabMenu from './KebabMenu.tsx'
 import NameModal from './NameModal.tsx'
 
 type Props = {
   areas: Workspace[]; access: Access; onOpen: (areaId: number, projectId: number) => void; search?: boolean
-  /** Na tela Quadros: o menu de cada quadro abre as permissões sem precisar entrar nele */
+  /** Na tela Quadros: o menu de cada quadro abre o Sobre e as permissões sem precisar entrar nele */
   share?: { me: number; onAreas: () => unknown }
 }
 
@@ -22,6 +25,7 @@ export default function MyBoards({ areas, access, onOpen, search, share }: Props
   const [stars, setStars] = useState(readStars)
   const [query, setQuery] = useState('')
   const [sharing, setSharing] = useState<{ area: Workspace; board: Project }>()
+  const [about, setAbout] = useState<{ area: Workspace; board: Project; columns: Column[]; tasks: Task[]; members: User[] }>()
   // Quadros restritos que o administrador nao ve: so o nome, para poder se incluir
   const [closed, setClosed] = useState<{ areaId: number; id: number; name: string }[]>([])
   const admin = can(access, 'sistema.administrar')
@@ -52,11 +56,33 @@ export default function MyBoards({ areas, access, onOpen, search, share }: Props
     }
   }
 
+  async function openAbout(area: Workspace, board: Project) {
+    setError('')
+    try {
+      const base = `/workspaces/${area.id}`
+      const [data, members] = await Promise.all([api<{ columns: Column[]; tasks: Task[] }>(`${base}/projects/${board.id}/board`), api<User[]>(`${base}/members`)])
+      setAbout({ area, board, columns: data.columns, tasks: data.tasks, members })
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }
+
+  async function changeBoard(change: { name?: string; description?: string }) {
+    const { area, board } = about!
+    await api(`/workspaces/${area.id}/projects/${board.id}`, 'PATCH', change)
+    setAbout((now) => now && { ...now, board: { ...now.board, ...change } })
+    await load()
+  }
+
+  const [leaving, setLeaving] = useState<{ area: Workspace; board: Project; action: 'archive' | 'delete' }>()
+  const manages = (area: Workspace, p: Project) => p.manage ?? can(access, 'area.configurar', area.id)
+
   const tile = (area: Workspace, p: Project) => {
     const on = stars.includes(p.id)
     const invite = can(access, 'area.participantes', area.id)
-    const manage = p.manage ?? can(access, 'area.configurar', area.id)
-    const menu = !!share && (invite || manage)
+    const canShare = invite || manages(area, p)
+    const organize = p.keys ? p.keys.includes('projeto.criar') : can(access, 'projeto.criar', area.id)
+    const menu = !!share
     return (
       <div key={p.id} className="home-tile-box">
         <button type="button" className="home-tile" style={area.color ? { '--tile': area.color } as object : undefined} onClick={() => onOpen(area.id, p.id)}>
@@ -71,7 +97,10 @@ export default function MyBoards({ areas, access, onOpen, search, share }: Props
               {(close) => (
                 <>
                   <button type="button" onClick={() => { close(); onOpen(area.id, p.id) }}><Icon name="open_in_new" size={18} />Abrir quadro</button>
-                  <button type="button" onClick={() => { close(); setSharing({ area, board: p }) }}><Icon name="person_add" size={18} />Gerenciar permissões</button>
+                  <button type="button" onClick={() => { close(); void openAbout(area, p) }}><Icon name="info" size={18} />Sobre o quadro</button>
+                  {canShare && <button type="button" onClick={() => { close(); setSharing({ area, board: p }) }}><Icon name="person_add" size={18} />Gerenciar permissões</button>}
+                  {organize && <button type="button" className="divided" onClick={() => { close(); setLeaving({ area, board: p, action: 'archive' }) }}><Icon name="inventory_2" size={18} />Arquivar quadro</button>}
+                  {manages(area, p) && <button type="button" className="danger" onClick={() => { close(); setLeaving({ area, board: p, action: 'delete' }) }}><Icon name="delete_forever" size={18} />Apagar quadro</button>}
                 </>
               )}
             </KebabMenu>
@@ -117,10 +146,30 @@ export default function MyBoards({ areas, access, onOpen, search, share }: Props
           </ul>
         </div>
       )}
+      {about && (
+        <AboutBoard key={about.board.id} project={about.board} area={about.area.name} columns={about.columns} tasks={about.tasks} members={about.members}
+          canEdit={about.board.keys ? about.board.keys.includes('projeto.criar') : can(access, 'projeto.criar', about.area.id)}
+          onClose={() => setAbout(undefined)} onSave={changeBoard}
+          onShare={can(access, 'area.participantes', about.area.id) || manages(about.area, about.board)
+            ? () => { setSharing({ area: about.area, board: about.board }); setAbout(undefined) } : undefined} />
+      )}
       {sharing && share && (
         <BoardAccess areaId={sharing.area.id} projectId={sharing.board.id} name={sharing.board.name} me={share.me} isPublic={!!sharing.area.public}
-          invite={can(access, 'area.participantes', sharing.area.id)} manage={sharing.board.manage ?? can(access, 'area.configurar', sharing.area.id)}
+          invite={can(access, 'area.participantes', sharing.area.id)} manage={manages(sharing.area, sharing.board)}
           onClose={() => setSharing(undefined)} onChange={async () => { await share.onAreas(); await load() }} />
+      )}
+      {leaving?.action === 'archive' && (
+        <ConfirmDialog title="Arquivar quadro" confirmLabel="Arquivar" onCancel={() => setLeaving(undefined)}
+          message={`Arquivar o quadro "${leaving.board.name}"? Ele e os cartões somem das telas. Nada é apagado, e dá para restaurar.`}
+          onConfirm={() => {
+            const { area, board } = leaving
+            setLeaving(undefined)
+            api(`/workspaces/${area.id}/projects/${board.id}`, 'PATCH', { archived: true }).then(load).catch((e: Error) => setError(e.message))
+          }} />
+      )}
+      {leaving?.action === 'delete' && (
+        <DeleteBoard name={leaving.board.name} onClose={() => setLeaving(undefined)}
+          onDelete={async () => { await api(`/workspaces/${leaving.area.id}/projects/${leaving.board.id}`, 'DELETE'); await load() }} />
       )}
       {creating !== undefined && (
         <NameModal title="Novo quadro" label="Nome" maxLength={60} onClose={() => setCreating(undefined)}

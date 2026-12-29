@@ -107,6 +107,9 @@ class Project(Base):
     base_level: Mapped[int | None]
     # Projeto arquivado some das telas, sem apagar nada
     archived: Mapped[bool | None] = mapped_column(default=False)
+    # Apagado some de tudo e nao volta. As linhas ficam, para o banco nao dar o mesmo numero a outro quadro e a auditoria
+    # antiga passar a apontar para ele
+    deleted: Mapped[bool | None] = mapped_column(default=False)
     created_at: Mapped[datetime] = mapped_column(default=now)
 
 

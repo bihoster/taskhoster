@@ -180,3 +180,17 @@ def test_personalizar_da_so_os_itens_marcados(admin):
     admin.post("/api/auth/login", json=ADMIN)
     unknown = [{"id": bruno, "level": 1, "keys": ["area.configurar"]}]
     assert admin.put(path, json={"base_level": None, "users": unknown}).status_code == 400
+
+
+def test_quadro_apagado_some_e_nao_volta(admin):
+    _, base, board, task, _, bruno = _setup(admin)
+    admin.post("/api/auth/login", json=BRUNO)
+    admin.put(f"{base}/projects/{board}/access", json={"base_level": None, "users": []})
+    admin.post("/api/auth/login", json=ADMIN)
+    assert admin.delete(f"{base}/projects/{board}").status_code == 204
+    assert board not in [p["id"] for p in admin.get(f"{base}/projects").json()]
+    assert board not in [p["id"] for p in admin.get(f"{base}/projects?archived=true").json()]
+    assert board not in [b["id"] for b in admin.get(f"{base}/restricted-boards").json()]
+    assert admin.get(f"{base}/projects/{board}/board").status_code == 404
+    assert admin.patch(f"{base}/tasks/{task}", json={"title": "Mudou"}).status_code == 404
+    assert admin.patch(f"{base}/projects/{board}", json={"archived": False}).status_code == 404
