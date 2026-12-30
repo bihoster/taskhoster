@@ -1,3 +1,6 @@
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -5,10 +8,16 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app import security
+from app.appearance import DEFAULT_TIMEZONE
 from app.db import get_db, init_db
 from app.main import app
 
 ADMIN = {"name": "Ana Exemplo", "email": "ana@example.com", "password": "senha-de-teste-1"}
+
+
+def today() -> date:
+    """O dia no fuso do app, que e o que ele usa. O da maquina de teste pode ja ter virado."""
+    return datetime.now(ZoneInfo(DEFAULT_TIMEZONE)).date()
 
 
 @pytest.fixture

@@ -1,6 +1,7 @@
 from datetime import date, timedelta
 
 from app.recurrence import next_due
+from tests.conftest import today
 from tests.test_projects import make_project
 
 
@@ -17,7 +18,7 @@ def test_proximo_vencimento():
 def test_concluir_cria_a_proxima_uma_vez_so(admin):
     base, project, columns = make_project(admin)
     task = admin.post(f"{base}/projects/{project}/tasks", json={"title": "Atualizar painel", "column_id": columns[1]}).json()["id"]
-    due = date.today() + timedelta(days=2)
+    due = today() + timedelta(days=2)
     admin.post(f"{base}/tasks/{task}/checklist", json={"text": "Conferir"})
     admin.patch(f"{base}/tasks/{task}", json={"recurrence": "semanal", "due": due.isoformat()})
 

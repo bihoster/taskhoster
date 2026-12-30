@@ -1,5 +1,6 @@
-from datetime import date, timedelta
+from datetime import timedelta
 
+from tests.conftest import today
 from tests.test_auth import BRUNO
 from tests.test_projects import make_project
 
@@ -16,7 +17,7 @@ def test_regra_aplica_ao_entrar_na_coluna(admin):
     task = admin.post(f"{base}/projects/{project}/tasks", json={"title": "T", "column_id": columns[0]}).json()
     assert task["assignee_id"] is None
     moved = admin.patch(f"{base}/tasks/{task['id']}", json={"column_id": columns[2]}).json()
-    assert (moved["assignee_id"], moved["priority"], moved["due"]) == (bruno, "Alta", (date.today() + timedelta(days=2)).isoformat())
+    assert (moved["assignee_id"], moved["priority"], moved["due"]) == (bruno, "Alta", (today() + timedelta(days=2)).isoformat())
     history = [h["what"] for h in admin.get(f"{base}/tasks/{task['id']}/history").json()]
     assert sum("automa" in what for what in history) == 3
 

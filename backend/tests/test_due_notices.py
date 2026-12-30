@@ -1,5 +1,6 @@
-from datetime import date, timedelta
+from datetime import timedelta
 
+from tests.conftest import today
 from tests.test_projects import make_project
 
 
@@ -9,7 +10,7 @@ def test_avisa_prazo_uma_vez_e_ignora_concluida(admin):
 
     def task(title, days, column=0):
         created = admin.post(f"{base}/projects/{project}/tasks", json={"title": title, "column_id": columns[column]}).json()["id"]
-        due = (date.today() + timedelta(days=days)).isoformat()
+        due = (today() + timedelta(days=days)).isoformat()
         admin.patch(f"{base}/tasks/{created}", json={"assignee_id": me, "due": due})
         return created
 
@@ -29,7 +30,7 @@ def test_aviso_de_prazo_some_quando_a_tarefa_e_resolvida(admin):
     base, project, columns = make_project(admin)
     me = admin.get("/api/auth/me").json()["id"]
     task = admin.post(f"{base}/projects/{project}/tasks", json={"title": "A", "column_id": columns[0]}).json()["id"]
-    yesterday = (date.today() - timedelta(days=2)).isoformat()
+    yesterday = (today() - timedelta(days=2)).isoformat()
     admin.patch(f"{base}/tasks/{task}", json={"assignee_id": me, "due": yesterday})
     assert [n["kind"] for n in admin.get("/api/notifications").json()] == ["late"]
     admin.patch(f"{base}/tasks/{task}", json={"done": True})

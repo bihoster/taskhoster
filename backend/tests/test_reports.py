@@ -3,7 +3,7 @@ import zipfile
 from datetime import date, timedelta
 from xml.etree import ElementTree
 
-from tests.conftest import ADMIN
+from tests.conftest import ADMIN, today
 from tests.test_auth import BRUNO
 from tests.test_projects import make_project
 
@@ -18,7 +18,7 @@ def test_conta_entregas_atrasos_e_carga(admin):
             admin.patch(f"{base}/tasks/{created}", json=change)
         return created
 
-    task("Atrasada", assignee_id=me, due=(date.today() - timedelta(days=3)).isoformat())
+    task("Atrasada", assignee_id=me, due=(today() - timedelta(days=3)).isoformat())
     task("Solta")
     task("Nasceu pronta", column=-1)
     done = task("Feita", assignee_id=me)
@@ -80,7 +80,7 @@ def test_filtra_por_periodo_projeto_e_pessoas(admin):
     base, project, columns = make_project(admin)
     bruno = admin.post("/api/users", json=BRUNO).json()["id"]
     admin.post("/api/workspaces/1/members", json={"user_id": bruno})
-    yesterday = (date.today() - timedelta(days=1)).isoformat()
+    yesterday = (today() - timedelta(days=1)).isoformat()
 
     for title, assignee, due in (("Em dia", 1, None), ("Fora do prazo", bruno, yesterday), ("Sem dono", None, None)):
         task = admin.post(f"{base}/projects/{project}/tasks", json={"title": title, "column_id": columns[0]}).json()["id"]

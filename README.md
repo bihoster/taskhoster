@@ -1,8 +1,18 @@
 # task
 
-Quadros de tarefas com registro de quem fez o quê e quando. Roda sozinho ou como serviço do [BIHoster](https://github.com/bihoster/bihoster).
+Projetos e tarefas com registro de quem fez o quê e quando. Roda sozinho ou como serviço do [BIHoster](https://github.com/bihoster/bihoster).
 
-Em construção: já há quadros, tarefas, comentários, permissões, auditoria e administração. As etapas estão em [PLANO.md](PLANO.md).
+## O que faz
+
+- **Pastas e projetos**, com acesso por área de trabalho, pasta ou projeto.
+- **Painel de projetos** em lista ou em quadros, com busca, filtros, favoritos, situação e responsáveis.
+- **Tarefas** em quadro, lista, calendário ou linha do tempo, com checklist, subtarefas, comentários e anexos.
+- **Tempo por tarefa**, contado sozinho dentro do expediente, com correção manual.
+- **Permissões, auditoria, relatórios e administração** da marca, do e-mail e do login.
+
+Quem tinha um quadro grande, com um cartão por projeto, pode convertê-lo em pasta e projetos (só o administrador, com prévia antes).
+
+As etapas e decisões estão em [PLANO.md](PLANO.md).
 
 ## Instalação
 
