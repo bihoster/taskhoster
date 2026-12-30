@@ -27,7 +27,7 @@ pedido veio do portão (rede própria por serviço ou identidade assinada). Isso
 
 Chat, sprints, relatórios, automações e integrações.
 
-## Projetos em pastas (proposta de 2026-12-29, aguarda aprovação)
+## Projetos em pastas (aprovado em 2026-12-29, P1 a P5 feitas)
 
 Estrutura: área > pasta > projeto. Cada projeto é um quadro, com tarefas e subtarefas. Um nível só de pasta.
 O acesso desce em cascata (área, pasta, projeto) e cada nível pode ser restrito.
@@ -54,7 +54,7 @@ recebe tarefa nova.
 Tempo: medido por tarefa, automático enquanto ela está em Fazendo, só em horário de expediente, com correção manual.
 Em revisão não conta. O tempo do projeto é a soma das tarefas e continua guardado se o projeto trocar de mãos.
 
-Etapas de construção, cada uma publicada e aprovada antes da próxima:
+Etapas de construção, publicadas juntas na v0.4.0:
 
 | Etapa | Entrega | Pronto quando |
 |---|---|---|
