@@ -71,6 +71,32 @@ Fechado na P4: o expediente (dias, horários e almoço) e a regra para duas tare
 última ou contar inteiro) ficam em Administração > Geral. Padrão: segunda a sexta, 8h às 18h, almoço 12h às 13h,
 dividindo o tempo. O tempo conta na coluna "Em andamento", e cada projeto pode marcar outra.
 
+## Responsáveis nos cartões (decidido em 2026-12-30, ainda não começou)
+
+Assumir, Liberar, Pausar e Responsáveis passam do projeto para o cartão e a subtarefa. Onde esta seção disser diferente de
+"Projetos em pastas", vale esta. Item de checklist continua sendo só uma marcação.
+
+- Cartão e subtarefa aceitam vários responsáveis, cada um com o seu tempo.
+- Assumir coloca a pessoa junto, sem tirar ninguém; basta poder editar cartões no quadro. Tirar outra pessoa é só de quem
+  criou o cartão e do administrador.
+- Assumir leva o cartão para "Em andamento" e o tempo já começa a contar. Ao assumir uma subtarefa, o cartão principal
+  também vai, sem ganhar responsável nem tempo.
+- Liberar tira só a própria pessoa e para só o tempo dela; o cartão fica na mesma coluna.
+- Pausar para só o tempo de quem clicou, e Retomar volta a contar. O cartão fica na mesma coluna; o selo "Pausado" aparece
+  quando todos os responsáveis pausaram.
+- Não existe botão Encerrar: o Concluir que já existe faz esse papel.
+- O projeto passa a ser o agrupador, pode ser arquivado e tem a situação calculada pelos cartões: Planejado (nenhum
+  começou), Em andamento (há trabalho aberto já iniciado) e Em manutenção (todos concluídos). Pausado e Encerrado deixam
+  de existir no projeto.
+- Dados atuais: o responsável de cada cartão vira o primeiro da lista e o tempo já contado é mantido. Os responsáveis de
+  projeto saem da tela, mas continuam no banco.
+
+| Etapa | Entrega | Pronto quando |
+|---|---|---|
+| R1 | Vários responsáveis no cartão e na subtarefa, cada um com o seu tempo | Duas pessoas no mesmo cartão têm tempos separados, e filtros, lista e relatórios mostram as duas |
+| R2 | Assumir, Liberar e Pausar/Retomar no cartão e na subtarefa | Uma pessoa pausa e o tempo da outra continua contando |
+| R3 | Ações saem do projeto e a situação passa a ser calculada | O projeto não tem mais as ações, e a situação acompanha os cartões |
+
 ## Em aberto
 
 - Licença: AGPL v3, a mesma do BIHoster (2026-12-28).
