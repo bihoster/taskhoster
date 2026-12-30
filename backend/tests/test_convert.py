@@ -44,7 +44,6 @@ def test_quadro_vira_pasta_e_cartoes_viram_projetos(admin):
     projects = {p["name"]: p for p in admin.get(f"{base}/projects").json()}
     assert set(projects) == {"Painel de vendas", "Painel de custos"}
     assert all(p["folder_id"] == folder["id"] for p in projects.values())
-    assert [r["id"] for r in projects["Painel de vendas"]["responsibles"]] == [bruno]
     content = admin.get(f"{base}/projects/{projects['Painel de vendas']['id']}/board").json()
     tasks = {t["title"]: t for t in content["tasks"]}
     assert set(tasks) == {"Painel de vendas", "Publicar", "Modelar"}

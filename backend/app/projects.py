@@ -26,6 +26,23 @@ def manages(db: Session, user: User, project: Project) -> bool:
     return level_of(db, project, user.id) == 4
 
 
+def situations(db: Session, project_ids: list[int]) -> dict[int, str]:
+    """Calculada pelos cartoes: planejado se nada comecou, manutencao se tudo terminou, andamento no resto."""
+    ends: dict[int, list[int]] = {}
+    query = select(BoardColumn.project_id, BoardColumn.id).where(BoardColumn.project_id.in_(project_ids),
+                                                                 BoardColumn.removed.is_not(True))
+    for project_id, column_id in db.execute(query.order_by(BoardColumn.position)):
+        ends.setdefault(project_id, []).append(column_id)
+    cards: dict[int, list[tuple[bool, bool]]] = {}
+    for project_id, column_id, done in db.execute(select(Task.project_id, Task.column_id, Task.done)
+                                                  .where(Task.project_id.in_(project_ids), Task.archived.is_not(True))):
+        columns = ends.get(project_id) or [column_id]
+        finished = bool(done) or column_id == columns[-1]
+        cards.setdefault(project_id, []).append((finished, finished or column_id != columns[0]))
+    return {project_id: "manutencao" if all(f for f, _ in found) else "andamento" if any(s for _, s in found) else "planejado"
+            for project_id, found in cards.items()}
+
+
 def folder_for(db: Session, user: User, workspace: Workspace, folder_id: int | None) -> Folder | None:
     """A pasta onde a pessoa vai por um quadro: precisa ser desta area e estar aberta para ela."""
     if folder_id is None:
@@ -133,8 +150,7 @@ def list_projects(archived: bool = False, workspace: Workspace = Depends(member_
     projects = db.scalars(select(Project).where(Project.workspace_id == workspace.id, hidden, Project.id.in_(open_projects(user.id)))
                           .order_by(Project.name))
     projects = list(projects)
-    from app.lifecycle import responsibles_of  # lifecycle importa este modulo
-    people = responsibles_of(db, workspace.id, [p.id for p in projects])
+    state = situations(db, [p.id for p in projects])
     of = dict(db.execute(select(Task.id, Task.project_id).where(Task.project_id.in_([p.id for p in projects]))).all())
     spent = {}
     for task_id, seconds in timing.totals(db, list(of))[0].items():
@@ -142,7 +158,7 @@ def list_projects(archived: bool = False, workspace: Workspace = Depends(member_
     return [ProjectListOut(id=p.id, name=p.name, description=p.description, tasks=counts.get(p.id, 0), created_at=p.created_at,
                            **({"open": pending[p.id].open, "overdue": pending[p.id].overdue, "next_due": pending[p.id].next_due} if p.id in pending else {}),
                            restricted=base_of(db, p) == 0, manage=manages(db, user, p), folder_id=p.folder_id,
-                           seconds=spent.get(p.id, 0), situation=p.situation or "planejado", owner_id=p.owner_id, responsibles=people.get(p.id, []),
+                           seconds=spent.get(p.id, 0), situation=state.get(p.id, "planejado"),
                            edit="tarefa.editar" in access.keys_for(db, user, workspace.id, p.id),
                            keys=sorted(access.keys_for(db, user, workspace.id, p.id) & access.BOARD_KEYS))
             for p in projects]
@@ -272,8 +288,6 @@ def new_task(project_id: int, data: NewTask, workspace: Workspace = Depends(memb
              user: User = Depends(security.current_user), db: Session = Depends(get_db)):
     access.require(db, user, "tarefa.criar", workspace.id)
     project = _project(db, workspace, project_id)
-    if project.situation == "encerrado":
-        raise HTTPException(409, "O projeto está encerrado. Reabra para criar tarefas.")
     column = _column(db, project.id, data.column_id)
     lane_id = _lane(db, project.id, data.lane_id).id if data.lane_id is not None else None
     task = Task(project_id=project.id, column_id=column.id, lane_id=lane_id, title=data.title,
@@ -373,6 +387,10 @@ def change_task(task_id: int, data: TaskPatch, workspace: Workspace = Depends(me
             notify(db, db.get(User, person), user, task, f'colocou você como responsável por TH-{task.id} "{task.title}"', "assigned")
         security.audit(db, user, "tarefa_alterada", f"TH-{task.id}", workspace_id=workspace.id, task_id=task.id,
                        detail=detail, undo=undo)
+    # Mudar de coluna ou concluir desfaz as pausas
+    if place[0] != task.column_id or was_finished != recurrence.finished(db, task):
+        for person in task.people:
+            person.paused = False
     # A coluna pode ter sido excluida enquanto a tarefa estava arquivada
     if not task.archived and db.get(BoardColumn, task.column_id).removed:
         first = _live(db, BoardColumn, task.project_id)[0]

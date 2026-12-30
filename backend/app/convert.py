@@ -9,14 +9,13 @@ from sqlalchemy.orm import Session
 from app import security
 from app.db import get_db
 from app.models import (Attachment, AuditLog, BoardColumn, ChecklistItem, Comment, Folder, FolderAccess, Label, Project,
-                        ProjectAccess, ProjectResponsible, Task, TaskLabel, TaskLink, TimeEntry, User, Workspace)
+                        ProjectAccess, Task, TaskLabel, TaskLink, TimeEntry, User, Workspace)
 from app.projects import DEFAULT_COLUMNS, _live, _project
 from app.workspaces import member_workspace
 
 router = APIRouter(prefix="/api/workspaces/{workspace_id}/projects/{project_id}/conversion")
 
 TODO, DOING, REVIEW, DONE = DEFAULT_COLUMNS
-SITUATION_OF = {TODO: "planejado", DOING: "andamento", REVIEW: "andamento", DONE: "manutencao"}
 
 
 def _admin(user: User) -> None:
@@ -66,9 +65,13 @@ def _plan(db: Session, workspace: Workspace, project: Project) -> dict:
     plan = []
     for card in cards:
         stage = _stage(columns, card)
-        plan.append({"card": card, "stage": stage, "situation": SITUATION_OF[stage], "keep": card.id in content,
-                     "subtasks": [t for t in tasks if t.id != card.id and root(t).id == card.id],
-                     "items": [i for i in items if i.task_id == card.id]})
+        # Cartao com responsavel tambem fica, para a pessoa nao sumir
+        keep = card.id in content or bool(card.assignee_ids)
+        subtasks = [t for t in tasks if t.id != card.id and root(t).id == card.id]
+        own = [i for i in items if i.task_id == card.id]
+        stages = [_stage(columns, t) for t in subtasks] + [DONE if i.done else TODO for i in own] + ([stage] if keep else [])
+        situation = "planejado" if all(s == TODO for s in stages) else "manutencao" if all(s == DONE for s in stages) else "andamento"
+        plan.append({"card": card, "stage": stage, "situation": situation, "keep": keep, "subtasks": subtasks, "items": own})
     moved = {t.id for p in plan for t in p["subtasks"]} | {p["card"].id for p in plan if p["keep"]}
     return {"folder": _folder_name(db, workspace, project.name), "columns": columns, "projects": plan,
             "left": sum(1 for t in tasks if t.archived and t.id not in moved)}
@@ -121,14 +124,12 @@ def convert(project_id: int, workspace: Workspace = Depends(member_workspace),
         if len(card.title) > 80:
             description = f"{card.title}\n\n{description}".strip()
         project = Project(workspace_id=workspace.id, folder_id=folder.id, name=card.title[:80],
-                          description=description or None, situation=item["situation"], owner_id=creator or user.id)
+                          description=description or None, owner_id=creator or user.id)
         db.add(project)
         db.flush()
         columns = {name: BoardColumn(project_id=project.id, name=name, position=i) for i, name in enumerate(DEFAULT_COLUMNS)}
         db.add_all(columns.values())
         db.flush()
-        for person in card.assignee_ids:
-            db.add(ProjectResponsible(project_id=project.id, user_id=person))
         security.audit(db, user, "projeto_criado", project.name, workspace_id=workspace.id, project_id=project.id,
                        detail=f'convertido do cartão TH-{card.id} do projeto "{board.name}"')
         position, copies = 0, {}

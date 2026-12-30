@@ -46,16 +46,6 @@ def test_assumir_mover_e_parar(admin):
     admin.put(f"{base}/projects/{board}/access", json={"base_level": None, "users": [{"id": bruno, "level": 3}]})
     admin.post("/api/auth/login", json=BRUNO)
     assert admin.post(f"{base}/tasks/{task}/assume").status_code == 204
-    project = admin.get(f"{base}/projects").json()[0]
-    assert project["situation"] == "andamento" and [p["id"] for p in project["responsibles"]] == [bruno]
-    assert _card(admin, base, board, task)["running"] is False
-    admin.patch(f"{base}/tasks/{task}", json={"column_id": columns["Em andamento"]})
-    assert _card(admin, base, board, task)["running"] is True
-    # Pausar o projeto para o tempo, e retomar volta a contar
-    admin.put(f"{base}/projects/{board}/situation", json={"situation": "pausado"})
-    assert _card(admin, base, board, task)["running"] is False
-    assert admin.post(f"{base}/tasks/{task}/assume").status_code == 409
-    admin.put(f"{base}/projects/{board}/situation", json={"situation": "andamento"})
     assert _card(admin, base, board, task)["running"] is True
     admin.patch(f"{base}/tasks/{task}", json={"column_id": columns["Em revisão"]})
     assert _card(admin, base, board, task)["running"] is False

@@ -58,6 +58,9 @@ export default function Card({ task, owners = [], done, labels, subtasks, blocke
       )}
       <strong>{sealed && <Icon name="check_circle" size={16} />}{task.title}</strong>
       <span className="card-badges">
+        {!done && task.assignee_ids.length > 0 && task.assignee_ids.every((id) => task.paused_ids?.includes(id)) && (
+          <span className="card-due soon"><Icon name="pause_circle" size={14} />Pausado</span>
+        )}
         {blocked && <span className="card-due late" title="Esperando outra tarefa"><Icon name="block" size={14} />Bloqueada</span>}
         {due && (
           <span className={`card-due ${due[0]}`} title={`${due[1]}: ${day(task.due!)}`}>

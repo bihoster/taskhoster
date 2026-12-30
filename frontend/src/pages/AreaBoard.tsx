@@ -581,7 +581,7 @@ export default function AreaBoard({ area, target, access, userId, areas, onBoard
           onConfirm={() => { const item = removing; setRemoving(undefined); save(() => api(itemPath(item), 'DELETE')) }} />
       )}
       {open && board && (
-        <TaskPanel key={open.id} sprints={sprints} error={error} fresh={open.id === freshId} canEdit={allowed('tarefa.editar')} canComment={allowed('tarefa.comentar')} canAttach={allowed('tarefa.anexar')}
+        <TaskPanel key={open.id} me={userId} sprints={sprints} error={error} fresh={open.id === freshId} canEdit={allowed('tarefa.editar')} canComment={allowed('tarefa.comentar')} canAttach={allowed('tarefa.anexar')}
           tasks={board.tasks} canCreate={allowed('tarefa.criar')} onOpen={setOpenId}
           time={<TaskTime path={`${base}/tasks/${open.id}/time`} me={userId} members={members} manage={manages} canEdit={allowed('tarefa.editar')}
             refresh={`${open.column_id}-${open.assignee_ids}-${open.seconds}`} onChange={() => loadBoard(project!.id)} />}

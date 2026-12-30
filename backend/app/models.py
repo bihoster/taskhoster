@@ -274,6 +274,10 @@ class Task(Base):
         current = {p.user_id: p for p in self.people}
         self.people = [current.get(i) or TaskAssignee(user_id=i) for i in dict.fromkeys(ids)]
 
+    @property
+    def paused_ids(self) -> list[int]:
+        return [p.user_id for p in self.people if p.paused]
+
 
 class TaskAssignee(Base):
     __tablename__ = "task_assignees"
@@ -282,6 +286,8 @@ class TaskAssignee(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     task_id: Mapped[int] = mapped_column(ForeignKey("tasks.id"))
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    # Cada um pausa o proprio tempo sem parar o dos outros
+    paused: Mapped[bool | None] = mapped_column(default=False)
 
 
 class TaskLink(Base):

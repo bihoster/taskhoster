@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { can } from '../access.ts'
-import { api, type Access, type Folder, type Project, type Situation, type Workspace } from '../api.ts'
+import { api, type Access, type Folder, type Project, type Workspace } from '../api.ts'
 import { duration, plain } from '../format.ts'
 import { readStars, toggleStar } from '../stars.ts'
-import { SITUATIONS, situationName, situationOf, standing } from '../situation.ts'
+import { SITUATIONS, situationName, situationOf } from '../situation.ts'
 import AboutBoard from './AboutBoard.tsx'
 import BoardAccess from './BoardAccess.tsx'
 import ConfirmDialog from './ConfirmDialog.tsx'
@@ -15,7 +15,6 @@ import MoveBoard from './MoveBoard.tsx'
 import NameModal from './NameModal.tsx'
 import NewItem, { type NewStart } from './NewItem.tsx'
 import ProjectColumns from './ProjectColumns.tsx'
-import Responsibles from './Responsibles.tsx'
 
 type Props = {
   areas: Workspace[]; access: Access; onOpen: (areaId: number, projectId: number) => void; search?: boolean
@@ -43,12 +42,8 @@ export default function MyBoards({ areas, access, onOpen, search, share }: Props
   const [view, setView] = useState(() => (localStorage.getItem(VIEW_KEY) === 'blocks' ? 'blocks' : 'list'))
   // Vazio: todas as pastas. 'loose': só os sem pasta
   const [only, setOnly] = useState('')
-  // Vazio: todas, menos os encerrados
+  // Vazio: todas
   const [situation, setSituation] = useState('')
-  // Vazio: qualquer um. 'free': sem responsavel. Numero: a pessoa
-  const [who, setWho] = useState('')
-  const [asking, setAsking] = useState<{ area: Workspace; board: Project; action: 'assume' | 'close' }>()
-  const [caring, setCaring] = useState<{ area: Workspace; id: number }>()
   const [error, setError] = useState('')
   const [creating, setCreating] = useState<number>()
   const [adding, setAdding] = useState<NewStart>()
@@ -78,11 +73,8 @@ export default function MyBoards({ areas, access, onOpen, search, share }: Props
 
   if (!areas.length) return null
   // Filtros da tela Projetos; na troca de quadro vale so a busca
-  const fits = (p: Project) => !share || ((situation ? situationOf(p) === situation : situationOf(p) !== 'encerrado')
-    && (!who || (who === 'free' ? !p.responsibles?.length : !!p.responsibles?.some((r) => r.id === Number(who)))))
+  const fits = (p: Project) => !share || !situation || situationOf(p) === situation
   const found = (area: Workspace) => (boards[area.id] ?? []).filter((p) => plain(p.name).includes(plain(query.trim())) && fits(p))
-  const everyone = [...new Map(Object.values(boards).flat().flatMap((p) => p.responsibles ?? []).map((r) => [r.id, r])).values()]
-    .sort((a, b) => a.name.localeCompare(b.name))
   const starred = areas.flatMap((area) => found(area).filter((p) => stars.includes(p.id)).map((p) => ({ area, p })))
 
   function toggleFolder(id: number) {
@@ -111,61 +103,6 @@ export default function MyBoards({ areas, access, onOpen, search, share }: Props
   const [leaving, setLeaving] = useState<{ area: Workspace; board: Project; action: 'archive' | 'delete' }>()
   const manages = (area: Workspace, p: Project) => p.manage ?? can(access, 'area.configurar', area.id)
 
-  async function act(area: Workspace, p: Project, call: 'assume' | 'release' | Situation) {
-    setError('')
-    const path = `/workspaces/${area.id}/projects/${p.id}`
-    try {
-      if (call === 'assume') await api(`${path}/assume`, 'POST')
-      else if (call === 'release') await api(`${path}/responsibles/${share!.me}`, 'DELETE')
-      else await api(`${path}/situation`, 'PUT', { situation: call })
-      await load()
-    } catch (e) {
-      setError((e as Error).message)
-    }
-  }
-
-  // Vale para o arraste e para o menu: ir para Em andamento sem ninguem cuidando pergunta se a pessoa assume
-  function move(area: Workspace, p: Project, to: Situation) {
-    const state = standing(p, share!.me, manages(area, p))
-    if (to === 'andamento' && state.canAssume) return setAsking({ area, board: p, action: 'assume' })
-    if (!state.inCharge) {
-      return setError(state.free ? 'Você não pode mudar este projeto.' : `O projeto está com ${state.people.map((r) => r.name).join(', ')}.`)
-    }
-    if (to === 'encerrado') return setAsking({ area, board: p, action: 'close' })
-    void act(area, p, to)
-  }
-
-  const lifecycle = (area: Workspace, p: Project, close: () => void) => {
-    const state = standing(p, share!.me, manages(area, p))
-    const now = situationOf(p)
-    const item = (icon: string, label: string, run: () => void, divided = false) => (
-      <button type="button" key={label} className={divided ? 'divided' : undefined} onClick={() => { close(); run() }}>
-        <Icon name={icon} size={18} />{label}
-      </button>
-    )
-    return (
-      <>
-        {state.canAssume && item('front_hand', 'Assumir', () => void act(area, p, 'assume'), true)}
-        {state.mine && item('logout', 'Liberar', () => void act(area, p, 'release'), true)}
-        {state.inCharge && (
-          <>
-            {(now === 'andamento' || now === 'manutencao') && item('pause_circle', 'Pausar', () => void act(area, p, 'pausado'))}
-            {(now === 'pausado' || now === 'planejado') && !state.free && item('play_circle', now === 'pausado' ? 'Retomar' : 'Iniciar', () => void act(area, p, 'andamento'))}
-            {now === 'andamento' && item('task_alt', 'Entregar', () => void act(area, p, 'manutencao'))}
-            {now === 'encerrado'
-              ? item('restart_alt', 'Reabrir', () => void act(area, p, 'andamento'))
-              : item('cancel', 'Encerrar', () => setAsking({ area, board: p, action: 'close' }))}
-            {item('group', 'Responsáveis', () => setCaring({ area, id: p.id }))}
-          </>
-        )}
-      </>
-    )
-  }
-
-  const who_of = (p: Project) => p.responsibles?.length
-    ? <span className="project-people" title={p.responsibles.map((r) => r.name).join(', ')}>{p.responsibles.map((r) => r.name.split(' ')[0]).join(', ')}</span>
-    : <span className="muted">Livre</span>
-
   const menuOf = (area: Workspace, p: Project) => {
     const canShare = can(access, 'area.participantes', area.id) || manages(area, p)
     const organize = p.keys ? p.keys.includes('projeto.criar') : can(access, 'projeto.criar', area.id)
@@ -175,7 +112,6 @@ export default function MyBoards({ areas, access, onOpen, search, share }: Props
           <>
             <button type="button" onClick={() => { close(); onOpen(area.id, p.id) }}><Icon name="open_in_new" size={18} />Abrir projeto</button>
             <button type="button" onClick={() => { close(); setAbout({ area, board: p }) }}><Icon name="info" size={18} />Sobre o projeto</button>
-                  {share && lifecycle(area, p, close)}
             {canShare && <button type="button" onClick={() => { close(); setSharing({ area, board: p }) }}><Icon name="person_add" size={18} />Gerenciar usuários</button>}
             {manages(area, p) && <button type="button" onClick={() => { close(); setMoving({ area, board: p }) }}><Icon name="drive_file_move" size={18} />Mover para pasta</button>}
             {share && admin && <button type="button" onClick={() => { close(); setConverting({ area, board: p }) }}><Icon name="account_tree" size={18} />Converter em projetos</button>}
@@ -213,7 +149,6 @@ export default function MyBoards({ areas, access, onOpen, search, share }: Props
         {p.restricted && <Icon name="lock" size={14} />} {p.name}{where && <small>{where}</small>}
       </button>
       <span className={`project-situation ${situationOf(p)}`}>{situationName(situationOf(p))}</span>
-      {who_of(p)}
       <span>{p.open === 1 ? '1 aberta' : `${p.open ?? 0} abertas`}</span>
       <span className={p.overdue ? 'project-late' : 'muted'}>{p.overdue ? (p.overdue === 1 ? '1 atrasada' : `${p.overdue} atrasadas`) : ''}</span>
       <span className="muted">{p.next_due ? day(p.next_due) : ''}</span>
@@ -243,7 +178,6 @@ export default function MyBoards({ areas, access, onOpen, search, share }: Props
           </div>
           <small className="muted">{[areas.length > 1 ? area.name : '', where(area, p)].filter(Boolean).join(' / ') || 'Sem pasta'}</small>
           <div className="project-card-foot">
-            {who_of(p)}
             <span>{p.open === 1 ? '1 aberta' : `${p.open ?? 0} abertas`}</span>
             {!!p.overdue && <span className="project-late">{p.overdue === 1 ? '1 atrasada' : `${p.overdue} atrasadas`}</span>}
             {!!p.seconds && <span className="muted" title="Tempo trabalhado">{duration(p.seconds)}</span>}
@@ -278,14 +212,8 @@ export default function MyBoards({ areas, access, onOpen, search, share }: Props
               <option value="loose">Sem pasta</option>
             </select>
             <select className="input" aria-label="Filtrar por situação" value={situation} onChange={(e) => setSituation(e.target.value)}>
-              <option value="">Todas, menos encerrados</option>
+              <option value="">Todas as situações</option>
               {SITUATIONS.map((s) => <option key={s.key} value={s.key}>{s.name}</option>)}
-            </select>
-            <select className="input" aria-label="Filtrar por responsável" value={who} onChange={(e) => setWho(e.target.value)}>
-              <option value="">Qualquer responsável</option>
-              <option value={share.me}>Meus projetos</option>
-              <option value="free">Livres</option>
-              {everyone.filter((r) => r.id !== share.me).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
             </select>
             {open.length > 0 && <button type="button" className="btn btn-primary btn-sm project-add" onClick={addNew}><Icon name="add" size={16} />Novo</button>}
             <div className="project-views" role="group" aria-label="Modo de ver">
@@ -306,10 +234,7 @@ export default function MyBoards({ areas, access, onOpen, search, share }: Props
         </div>
       )}
       {columns && (
-        <ProjectColumns cards={cards} closed={situation === 'encerrado'} onMove={(card, to) => {
-          const moved = cards.find((other) => other.id === card.id)!
-          move(moved.area, moved.project, to)
-        }} />
+        <ProjectColumns cards={cards} />
       )}
       {!columns && areas.map((area) => {
         const creates = can(access, 'quadro.criar', area.id) && !query
@@ -418,23 +343,6 @@ export default function MyBoards({ areas, access, onOpen, search, share }: Props
             api(`/workspaces/${areaId}/folders/${folder.id}`, 'DELETE').then(load).catch((e: Error) => setError(e.message))
           }} />
       )}
-      {asking?.action === 'assume' && (
-        <ConfirmDialog safe title="Assumir projeto" confirmLabel="Assumir" onCancel={() => setAsking(undefined)}
-          message={`Assumir o projeto "${asking.board.name}"? Você vira responsável, e ele vai para Em andamento.`}
-          onConfirm={() => { const { area, board } = asking; setAsking(undefined); void act(area, board, 'assume') }} />
-      )}
-      {asking?.action === 'close' && (
-        <ConfirmDialog title="Encerrar projeto" confirmLabel="Encerrar" onCancel={() => setAsking(undefined)}
-          message={`Encerrar o projeto "${asking.board.name}"? Ele sai do painel e não recebe tarefas. Dá para reabrir pelo filtro Encerrado.`}
-          onConfirm={() => { const { area, board } = asking; setAsking(undefined); void act(area, board, 'encerrado') }} />
-      )}
-      {caring && share && (() => {
-        const project = boards[caring.area.id]?.find((p) => p.id === caring.id)
-        return project && (
-          <Responsibles areaId={caring.area.id} project={project} me={share.me} boss={standing(project, share.me, manages(caring.area, project)).boss}
-            onClose={() => setCaring(undefined)} onChange={load} />
-        )
-      })()}
       {leaving?.action === 'archive' && (
         <ConfirmDialog title="Arquivar projeto" confirmLabel="Arquivar" onCancel={() => setLeaving(undefined)}
           message={`Arquivar o projeto "${leaving.board.name}"? Ele e os cartões somem das telas. Nada é apagado, e dá para restaurar.`}

@@ -133,6 +133,19 @@ def _move_assignees(bind) -> None:
         connection.exec_driver_sql("UPDATE tasks SET assignee_id = NULL WHERE assignee_id IS NOT NULL")
 
 
+def _end_project_states(bind) -> None:
+    """Projeto deixou de ser pausado ou encerrado: o encerrado vai para os arquivados e o tempo do pausado continua
+    parado, agora em cada pessoa. A situacao passa a ser calculada pelos cartoes."""
+    with bind.begin() as connection:
+        if "paused" not in {row[1] for row in connection.exec_driver_sql("PRAGMA table_info(task_assignees)")}:
+            connection.exec_driver_sql("ALTER TABLE task_assignees ADD COLUMN paused BOOLEAN")
+        connection.exec_driver_sql(
+            "UPDATE task_assignees SET paused = 1 WHERE task_id IN (SELECT t.id FROM tasks t "
+            "JOIN projects p ON p.id = t.project_id WHERE p.situation = 'pausado')")
+        connection.exec_driver_sql("UPDATE projects SET archived = 1 WHERE situation = 'encerrado'")
+        connection.exec_driver_sql("UPDATE projects SET situation = NULL WHERE situation IS NOT NULL")
+
+
 def init_db(bind=engine) -> None:
     from app import access  # importa aqui para nao fechar um ciclo com os modelos
 
@@ -142,6 +155,7 @@ def init_db(bind=engine) -> None:
     _add_board_columns(bind)
     _name_checklists(bind)
     _move_assignees(bind)
+    _end_project_states(bind)
     with Session(bind) as session:
         access.seed(session)
     # O banco recusa mudar a auditoria, mesmo que um codigo futuro tente

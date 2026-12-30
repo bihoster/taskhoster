@@ -1,85 +1,87 @@
-"""Ciclo de vida: assumir, liberar, responsaveis e situacao."""
+"""Ciclo de vida da tarefa: assumir, pausar e liberar. A situacao do projeto sai dos cartoes."""
 
-from tests.conftest import ADMIN
+from sqlalchemy.orm import Session
+
+from app.db import init_db
+from app.models import TimeEntry
 from tests.test_auth import BRUNO
-
-CARLA = {"email": "carla@example.com", "name": "Carla", "password": BRUNO["password"]}
-
-
-def _setup(admin):
-    area = admin.post("/api/workspaces", json={"name": "Uma"}).json()["id"]
-    ids = {}
-    for person in (BRUNO, CARLA):
-        ids[person["name"]] = admin.post("/api/users", json=person).json()["id"]
-        admin.post(f"/api/workspaces/{area}/members", json={"user_id": ids[person["name"]]})
-    base = f"/api/workspaces/{area}"
-    board = admin.post(f"{base}/projects", json={"name": "Painel"}).json()["id"]
-    return base, board, f"{base}/projects/{board}", ids[BRUNO["name"]], ids["Carla"]
+from tests.test_time import _card, _setup
 
 
-def _state(client, base):
-    found = client.get(f"{base}/projects").json()[0]
-    return found["situation"], [p["name"] for p in found["responsibles"]]
+def _running(engine, task):
+    with Session(engine) as db:
+        return {e.user_id for e in db.query(TimeEntry).filter_by(task_id=task, ended_at=None, manual=False)}
 
 
-def _login(client, person):
-    client.post("/api/auth/login", json=person)
+def _situation(client, base):
+    return client.get(f"{base}/projects").json()[0]["situation"]
 
 
-def _editor(admin, path, *ids):
-    admin.put(f"{path}/access", json={"base_level": None, "users": [{"id": i, "level": 3} for i in ids]})
+def test_assumir_leva_para_em_andamento_e_cada_um_pausa_o_seu(admin, engine):
+    base, board, columns, new, bruno = _setup(admin)
+    task = new("uma")
+    me = admin.get("/api/auth/me").json()["id"]
+    assert _situation(admin, base) == "planejado"
+    assert admin.post(f"{base}/tasks/{task}/assume").status_code == 204
+    assert _card(admin, base, board, task)["column_id"] == columns["Em andamento"]
+    assert _situation(admin, base) == "andamento"
+    admin.post("/api/auth/login", json=BRUNO)
+    assert admin.post(f"{base}/tasks/{task}/pause").status_code == 409
+    admin.post(f"{base}/tasks/{task}/assume")
+    assert _running(engine, task) == {me, bruno}
+    assert admin.post(f"{base}/tasks/{task}/pause").status_code == 204
+    assert _running(engine, task) == {me}
+    assert _card(admin, base, board, task)["paused_ids"] == [bruno]
+    assert admin.post(f"{base}/tasks/{task}/resume").status_code == 204
+    assert _running(engine, task) == {me, bruno}
+    assert admin.post(f"{base}/tasks/{task}/release").status_code == 204
+    assert _running(engine, task) == {me}
+    found = _card(admin, base, board, task)
+    assert found["assignee_ids"] == [me] and found["column_id"] == columns["Em andamento"]
 
 
-def test_assumir_liberar_e_o_livre_de_novo(admin):
-    base, _, path, bruno, carla = _setup(admin)
-    _editor(admin, path, bruno, carla)
-    assert _state(admin, base) == ("planejado", [])
-    _login(admin, BRUNO)
-    assert admin.post(f"{path}/assume").status_code == 204
-    assert _state(admin, base) == ("andamento", [BRUNO["name"]])
-    _login(admin, CARLA)
-    assert admin.post(f"{path}/assume").status_code == 409
-    assert admin.put(f"{path}/situation", json={"situation": "pausado"}).status_code == 403
-    assert admin.delete(f"{path}/responsibles/{bruno}").status_code == 403
-    _login(admin, BRUNO)
-    assert admin.delete(f"{path}/responsibles/{bruno}").status_code == 204
-    assert _state(admin, base) == ("pausado", [])
-    _login(admin, CARLA)
-    assert admin.post(f"{path}/assume").status_code == 204
-    assert _state(admin, base) == ("andamento", ["Carla"])
+def test_mudar_de_coluna_desfaz_a_pausa_e_concluida_nao_se_assume(admin, engine):
+    base, board, columns, new, _ = _setup(admin)
+    task = new("uma")
+    admin.post(f"{base}/tasks/{task}/assume")
+    admin.post(f"{base}/tasks/{task}/pause")
+    admin.patch(f"{base}/tasks/{task}", json={"column_id": columns["A fazer"]})
+    assert _card(admin, base, board, task)["paused_ids"] == []
+    admin.patch(f"{base}/tasks/{task}", json={"done": True})
+    assert _situation(admin, base) == "manutencao"
+    assert admin.post(f"{base}/tasks/{task}/assume").status_code == 409
 
 
-def test_incluidos_incluem_e_so_o_dono_tira(admin):
-    base, _, path, bruno, carla = _setup(admin)
-    _editor(admin, path, bruno, carla)
-    _login(admin, BRUNO)
-    admin.post(f"{path}/assume")
-    assert admin.post(f"{path}/responsibles", json={"user_id": carla}).status_code == 204
-    assert admin.delete(f"{path}/responsibles/{carla}").status_code == 403
-    _login(admin, ADMIN)
-    assert admin.delete(f"{path}/responsibles/{carla}").status_code == 204
-    assert _state(admin, base) == ("andamento", [BRUNO["name"]])
+def test_subtarefa_assumida_leva_a_principal_sem_tempo(admin, engine):
+    base, board, columns, new, bruno = _setup(admin)
+    parent = new("principal")
+    me = admin.get("/api/auth/me").json()["id"]
+    admin.patch(f"{base}/tasks/{parent}", json={"assignee_ids": [bruno]})
+    child = admin.post(f"{base}/tasks/{parent}/subtasks", json={"title": "parte"}).json()["id"]
+    assert admin.post(f"{base}/tasks/{child}/assume").status_code == 204
+    found = _card(admin, base, board, parent)
+    assert found["column_id"] == columns["Em andamento"] and found["assignee_ids"] == [bruno]
+    assert _running(engine, parent) == set() and _running(engine, child) == {me}
 
 
-def test_leitor_nao_assume_e_encerrado_nao_recebe_tarefa(admin):
-    base, _, path, bruno, _ = _setup(admin)
-    admin.put(f"{path}/access", json={"base_level": 1})
-    _login(admin, BRUNO)
-    assert admin.post(f"{path}/assume").status_code == 403
-    _login(admin, ADMIN)
-    column = admin.get(f"{path}/board").json()["columns"][0]["id"]
-    assert admin.put(f"{path}/situation", json={"situation": "encerrado"}).status_code == 204
-    assert admin.post(f"{path}/tasks", json={"title": "x", "column_id": column}).status_code == 409
-    assert admin.post(f"{path}/assume").status_code == 409
-    assert admin.put(f"{path}/situation", json={"situation": "andamento"}).status_code == 204
-    assert admin.post(f"{path}/tasks", json={"title": "x", "column_id": column}).status_code == 201
+def test_leitor_nao_assume(admin):
+    base, board, _, new, _ = _setup(admin)
+    task = new("uma")
+    admin.put(f"{base}/projects/{board}/access", json={"base_level": 1})
+    admin.post("/api/auth/login", json=BRUNO)
+    assert admin.post(f"{base}/tasks/{task}/assume").status_code == 403
 
 
-def test_quem_sai_da_area_deixa_o_projeto_livre(admin):
-    base, _, path, bruno, _ = _setup(admin)
-    _editor(admin, path, bruno)
-    _login(admin, BRUNO)
-    admin.post(f"{path}/assume")
-    _login(admin, ADMIN)
-    admin.delete(f"{base}/members/{bruno}")
-    assert _state(admin, base)[1] == []
+def test_projeto_encerrado_vai_para_os_arquivados_e_o_pausado_nao_volta_a_contar(admin, engine):
+    base, board, _, new, _ = _setup(admin)
+    task = new("uma")
+    admin.post(f"{base}/tasks/{task}/assume")
+    closed = admin.post(f"{base}/projects", json={"name": "Velho"}).json()["id"]
+    with engine.begin() as connection:
+        connection.exec_driver_sql(f"UPDATE projects SET situation = 'pausado' WHERE id = {board}")
+        connection.exec_driver_sql(f"UPDATE projects SET situation = 'encerrado' WHERE id = {closed}")
+    init_db(engine)
+    assert [p["name"] for p in admin.get(f"{base}/projects").json()] == ["Painel"]
+    assert [p["id"] for p in admin.get(f"{base}/projects", params={"archived": True}).json()] == [closed]
+    admin.patch(f"{base}/tasks/{task}", json={"priority": "Alta"})
+    assert _running(engine, task) == set()

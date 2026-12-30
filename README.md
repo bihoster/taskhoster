@@ -5,7 +5,8 @@ Projetos e tarefas com registro de quem fez o quê e quando. Roda sozinho ou com
 ## O que faz
 
 - **Pastas e projetos**, com acesso por área de trabalho, pasta ou projeto.
-- **Painel de projetos** em lista ou em quadros, com busca, filtros, favoritos, situação e responsáveis.
+- **Painel de projetos** em lista ou em quadros, com busca, filtros, favoritos e situação calculada pelos cartões.
+- **Assumir, pausar e liberar** no cartão e na subtarefa, com vários responsáveis e um tempo por pessoa.
 - **Tarefas** em quadro, lista, calendário ou linha do tempo, com checklist, subtarefas, comentários e anexos.
 - **Tempo por tarefa**, contado sozinho dentro do expediente, com correção manual.
 - **Permissões, auditoria, relatórios e administração** da marca, do e-mail e do login.

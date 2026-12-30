@@ -10,8 +10,10 @@ import Icon from './Icon.tsx'
 import Labels from './Labels.tsx'
 import Relations from './Relations.tsx'
 import TaskProps from './TaskProps.tsx'
+import TaskWork from './TaskWork.tsx'
 
 type Props = {
+  me: number
   canEdit: boolean
   sprints?: Sprint[]
   canComment: boolean
@@ -45,13 +47,16 @@ type Props = {
   time?: ReactNode
 }
 
-export default function TaskPanel({ sprints,  canEdit, canComment, canAttach, canManage, fresh, task, columns, lanes, members, history, files, filesUrl, onClose, onChange, onUpload, comments, onComment, labels, projectId, checklists, act, onCopy, tasks, canCreate, onOpen, error, time }: Props) {
+export default function TaskPanel({ me, sprints,  canEdit, canComment, canAttach, canManage, fresh, task, columns, lanes, members, history, files, filesUrl, onClose, onChange, onUpload, comments, onComment, labels, projectId, checklists, act, onCopy, tasks, canCreate, onOpen, error, time }: Props) {
   const pressed = useRef(false)
   const [labeling, setLabeling] = useState(false)
   const [dropping, setDropping] = useState(false)
   const [checking, setChecking] = useState(0)
   const menu = useDropdownMenu()
   const attachable = canAttach && !task.archived
+  const finished = !!task.done || (columns.length > 1 && columns.at(-1)?.id === task.column_id)
+  // So quem ja parou aparece; o selo no cartao espera todos pararem
+  const stopped = members.filter((m) => task.paused_ids?.includes(m.id)).map((m) => m.name).join(', ')
 
   // Colar uma imagem anexa; colar texto continua como sempre
   useEffect(() => {
@@ -158,6 +163,8 @@ export default function TaskPanel({ sprints,  canEdit, canComment, canAttach, ca
                     else e.target.value = task.title
                   }} />
               </div>
+              {canEdit && !finished && !task.archived && <TaskWork task={task} me={me} act={act} />}
+              {stopped && !finished && <p className="hint">Tempo pausado: {stopped}</p>}
               <TaskProps sprints={sprints} task={task} columns={columns} lanes={lanes} members={members} onChange={onChange} canEdit={canEdit} labels={labels} labeling={labeling} onLabeling={setLabeling} onChecklist={() => setChecking((n) => n + 1)}
               onAttach={() => document.querySelector<HTMLInputElement>('.task-window input[type="file"]')?.click()}
                 createdBy={history.find((h) => h.what.startsWith('criou a tarefa'))?.who} />
@@ -165,7 +172,7 @@ export default function TaskPanel({ sprints,  canEdit, canComment, canAttach, ca
             <Labels task={task} labels={labels} projectId={projectId} canManage={canManage} act={act} picking={labeling} onPicking={setLabeling} />
             <Description value={task.description} canEdit={canEdit} onSave={(description) => onChange({ description })} />
             {time}
-            <Relations task={task} tasks={tasks} columns={columns} canEdit={canEdit} canCreate={canCreate} act={act} onOpen={onOpen} />
+            <Relations me={me} task={task} tasks={tasks} columns={columns} canEdit={canEdit} canCreate={canCreate} act={act} onOpen={onOpen} />
             <Checklist taskId={task.id} lists={checklists} canEdit={canEdit} act={act} open={checking} />
             {(canAttach || files.length > 0) && <section>
               <h3><Icon name="attach_file" size={18} />Anexos</h3>

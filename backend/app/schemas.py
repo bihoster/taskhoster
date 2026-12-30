@@ -106,14 +106,6 @@ class NewProject(Named):
     folder_id: int | None = None
 
 
-class Responsible(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    id: int
-    name: str
-    picture_url: str | None = None
-
-
 class ProjectOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -136,8 +128,6 @@ class ProjectListOut(ProjectOut):
     manage: bool = False
     folder_id: int | None = None
     situation: str = "planejado"
-    owner_id: int | None = None
-    responsibles: list[Responsible] = []
     # Se quem pediu pode editar tarefas, e entao assumir um projeto livre
     edit: bool = False
     # Tempo somado das tarefas
@@ -230,6 +220,7 @@ class TaskOut(BaseModel):
     title: str
     description: str
     assignee_ids: list[int] = []
+    paused_ids: list[int] = []
     due: date | None
     priority: str
     kind: str = "Tarefa"

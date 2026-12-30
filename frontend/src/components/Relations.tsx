@@ -2,11 +2,12 @@ import { useState, type FormEvent } from 'react'
 import type { Act, Column, Task } from '../api.ts'
 import { plain } from '../format.ts'
 import Icon from './Icon.tsx'
+import TaskWork from './TaskWork.tsx'
 
-type Props = { task: Task; tasks: Task[]; columns: Column[]; canEdit: boolean; canCreate: boolean; act: Act; onOpen: (id: number) => void }
+type Props = { me: number; task: Task; tasks: Task[]; columns: Column[]; canEdit: boolean; canCreate: boolean; act: Act; onOpen: (id: number) => void }
 
 /** Subtarefas e dependencias do cartao. */
-export default function Relations({ task, tasks, columns, canEdit, canCreate, act, onOpen }: Props) {
+export default function Relations({ me, task, tasks, columns, canEdit, canCreate, act, onOpen }: Props) {
   const [text, setText] = useState('')
   const [adding, setAdding] = useState(false)
   const [linking, setLinking] = useState(false)
@@ -28,13 +29,14 @@ export default function Relations({ task, tasks, columns, canEdit, canCreate, ac
     if (!(await act(`/tasks/${task.id}/subtasks`, 'POST', { title }))) setText((current) => current || title)
   }
 
-  const item = (t: Task, remove?: () => void) => (
+  const item = (t: Task, remove?: () => void, work?: boolean) => (
     <li key={t.id}>
       <Icon name={done(t) ? 'check_circle' : 'radio_button_unchecked'} size={16} />
       <button type="button" className={done(t) ? 'related done' : 'related'} onClick={() => onOpen(t.id)}>
         <small>TH-{t.id}</small> {t.title}
       </button>
       <span className="muted">{columns.find((c) => c.id === t.column_id)?.name}</span>
+      {work && canEdit && !done(t) && <TaskWork compact task={t} me={me} act={act} />}
       {remove && <button type="button" className="add" aria-label={`Tirar dependência ${t.title}`} title="Tirar" onClick={remove}><Icon name="close" size={16} /></button>}
     </li>
   )
@@ -44,7 +46,7 @@ export default function Relations({ task, tasks, columns, canEdit, canCreate, ac
       {!task.parent_id && (children.length || adding ? (
         <section>
           <h3><Icon name="account_tree" size={18} />Subtarefas {children.length > 0 && <small>{children.filter(done).length}/{children.length}</small>}</h3>
-          <ul className="related-list">{children.map((t) => item(t))}</ul>
+          <ul className="related-list">{children.map((t) => item(t, undefined, true))}</ul>
           {canCreate && (
             <form onSubmit={add}>
               <input className="input" autoFocus={adding} aria-label="Nova subtarefa" placeholder="Adicionar subtarefa e Enter" maxLength={200}

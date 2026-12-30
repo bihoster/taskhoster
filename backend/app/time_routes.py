@@ -8,11 +8,10 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import access, security, timing
+from app import access, recurrence, rules, security, timing
 from app.db import get_db
-from app.lifecycle import _people, _set
-from app.models import BoardColumn, ProjectResponsible, TimeEntry, User, WorkTime, Workspace, now
-from app.projects import _column, _project, _task, manages
+from app.models import BoardColumn, Task, TimeEntry, User, WorkTime, Workspace, now
+from app.projects import _column, _live, _next_position, _project, _task, manages
 from app.workspaces import member_workspace
 
 router = APIRouter(prefix="/api/workspaces/{workspace_id}")
@@ -76,26 +75,87 @@ def save_settings(data: Settings, user: User = Depends(security.current_user), d
     db.commit()
 
 
+def _log(db: Session, user: User, workspace: Workspace, task: Task, detail: str) -> None:
+    security.audit(db, user, "tarefa_alterada", f"TH-{task.id}", workspace_id=workspace.id, task_id=task.id, detail=detail)
+
+
+def _open_task(db: Session, user: User, workspace: Workspace, task_id: int) -> Task:
+    access.require(db, user, "tarefa.editar", workspace.id)
+    task = _task(db, workspace, task_id)
+    _project(db, workspace, task.project_id)
+    if task.archived or recurrence.finished(db, task):
+        raise HTTPException(409, "A tarefa está concluída ou arquivada. Reabra antes.")
+    return task
+
+
+def _move(db: Session, user: User, workspace: Workspace, task: Task, column: BoardColumn) -> None:
+    before = db.get(BoardColumn, task.column_id).name
+    task.column_id, task.position = column.id, _next_position(db, task.project_id)
+    _log(db, user, workspace, task, f'moveu de "{before}" para "{column.name}"')
+    rules.apply(db, user, workspace.id, task)
+
+
 @router.post("/tasks/{task_id}/assume", status_code=204)
 def assume_task(task_id: int, workspace: Workspace = Depends(member_workspace),
                 user: User = Depends(security.current_user), db: Session = Depends(get_db)):
-    """A pessoa entra na tarefa, junto de quem já está. Num projeto livre, passa a responder por ele."""
-    access.require(db, user, "tarefa.editar", workspace.id)
-    task = _task(db, workspace, task_id)
-    project = _project(db, workspace, task.project_id)
-    if project.situation in timing.STOPPED:
-        raise HTTPException(409, "O projeto está parado. Retome antes de iniciar uma tarefa.")
+    """A pessoa entra na tarefa, junto de quem já está, e a tarefa vai para onde o tempo conta."""
+    task = _open_task(db, user, workspace, task_id)
     if user.id not in task.assignee_ids:
         task.assignee_ids = [*task.assignee_ids, user.id]
-        security.audit(db, user, "tarefa_alterada", f"TH-{task.id}", workspace_id=workspace.id, task_id=task.id,
-                       detail="assumiu a tarefa")
-    if not _people(db, project):
-        db.merge(ProjectResponsible(project_id=project.id, user_id=user.id))
-        security.audit(db, user, "quadro_assumido", project.name, workspace_id=workspace.id, project_id=project.id,
-                       detail="assumiu o projeto ao iniciar uma tarefa")
-    if (project.situation or "planejado") == "planejado":
-        _set(db, user, project, "andamento")
+        _log(db, user, workspace, task, "assumiu a tarefa")
+    columns = _live(db, BoardColumn, task.project_id)
+    counted = timing.timed_columns(db, task.project_id)
+    target = next((c for c in columns if c.id in counted), None)
+    if target and task.column_id not in counted:
+        for person in task.people:
+            person.paused = False
+        _move(db, user, workspace, task, target)
+    for person in task.people:
+        if person.user_id == user.id:
+            person.paused = False
+    parent = db.get(Task, task.parent_id) if task.parent_id else None
+    order = [c.id for c in columns]
+    if (target and parent and not parent.archived and not parent.done and parent.project_id == task.project_id
+            and order.index(parent.column_id) < order.index(target.id)):
+        _move(db, user, workspace, parent, target)
+        # A tarefa principal acompanha sem contar tempo para ninguem
+        for person in parent.people:
+            person.paused = True
     db.commit()
+
+
+@router.post("/tasks/{task_id}/release", status_code=204)
+def release_task(task_id: int, workspace: Workspace = Depends(member_workspace),
+                 user: User = Depends(security.current_user), db: Session = Depends(get_db)):
+    """Tira só a própria pessoa; a tarefa fica onde está."""
+    task = _open_task(db, user, workspace, task_id)
+    if user.id in task.assignee_ids:
+        task.assignee_ids = [i for i in task.assignee_ids if i != user.id]
+        _log(db, user, workspace, task, "liberou a tarefa")
+        db.commit()
+
+
+def _pause(db: Session, user: User, workspace: Workspace, task_id: int, paused: bool) -> None:
+    task = _open_task(db, user, workspace, task_id)
+    mine = next((p for p in task.people if p.user_id == user.id), None)
+    if not mine:
+        raise HTTPException(409, "Assuma a tarefa antes")
+    if bool(mine.paused) != paused:
+        mine.paused = paused
+        _log(db, user, workspace, task, "pausou o próprio tempo" if paused else "retomou o próprio tempo")
+        db.commit()
+
+
+@router.post("/tasks/{task_id}/pause", status_code=204)
+def pause_task(task_id: int, workspace: Workspace = Depends(member_workspace),
+               user: User = Depends(security.current_user), db: Session = Depends(get_db)):
+    _pause(db, user, workspace, task_id, True)
+
+
+@router.post("/tasks/{task_id}/resume", status_code=204)
+def resume_task(task_id: int, workspace: Workspace = Depends(member_workspace),
+                user: User = Depends(security.current_user), db: Session = Depends(get_db)):
+    _pause(db, user, workspace, task_id, False)
 
 
 @router.get("/tasks/{task_id}/time")

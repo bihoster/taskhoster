@@ -13,7 +13,6 @@ from app.membership import sees_project, takes_part
 from app.models import (BoardColumn, FolderAccess, GroupArea, GroupMember, Membership, Project, ProjectAccess, Task, TaskAssignee, TimeEntry,
                         User, WorkTime, Workspace, now)
 
-STOPPED = ("pausado", "encerrado")
 # Mudancas aqui podem tirar alguem de um projeto, e ai o tempo dessa pessoa precisa parar
 ACCESS = (Membership, GroupMember, GroupArea, ProjectAccess, FolderAccess, User, Workspace)
 
@@ -102,8 +101,9 @@ def sync(db: Session, task: Task) -> None:
     """Abre ou fecha o período da tarefa conforme onde ela está e com quem."""
     project = db.get(Project, task.project_id)
     runs = (not task.done and not task.archived and not project.archived and not project.deleted
-            and project.situation not in STOPPED and task.column_id in timed_columns(db, project.id))
-    wanted = {person for person in task.assignee_ids if _still_in(db, project, person)} if runs else set()
+            and task.column_id in timed_columns(db, project.id))
+    wanted = {person for person in task.assignee_ids
+              if person not in task.paused_ids and _still_in(db, project, person)} if runs else set()
     moment = now()
     for entry in db.scalars(select(TimeEntry).where(TimeEntry.task_id == task.id, TimeEntry.ended_at.is_(None),
                                                      TimeEntry.manual.is_(False))):

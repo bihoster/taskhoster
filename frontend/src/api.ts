@@ -85,9 +85,8 @@ export type MyTask = { assignees?: string[];
   area: string
   project: string
 }
-export type Project = { id: number; name: string; tasks?: number; description?: string | null; restricted?: boolean; keys?: string[]; manage?: boolean; created_at?: string; folder_id?: number | null; open?: number; overdue?: number; next_due?: string | null; situation?: Situation; owner_id?: number | null; responsibles?: Responsible[]; edit?: boolean; seconds?: number }
-export type Situation = 'planejado' | 'andamento' | 'manutencao' | 'pausado' | 'encerrado'
-export type Responsible = { id: number; name: string; picture_url?: string | null }
+export type Project = { id: number; name: string; tasks?: number; description?: string | null; restricted?: boolean; keys?: string[]; manage?: boolean; created_at?: string; folder_id?: number | null; open?: number; overdue?: number; next_due?: string | null; situation?: Situation; edit?: boolean; seconds?: number }
+export type Situation = 'planejado' | 'andamento' | 'manutencao'
 export type Folder = { id: number; name: string; restricted: boolean; manage: boolean }
 export type Column = { id: number; name: string; timed?: boolean }
 export type Lane = Column
@@ -101,6 +100,7 @@ export type Task = {
   title: string
   description: string
   assignee_ids: number[]
+  paused_ids?: number[]
   due: string | null
   priority: Priority
   comments?: number
