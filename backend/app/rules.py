@@ -22,7 +22,9 @@ def apply(db: Session, actor: User, workspace_id: int, task: Task, skip: set[str
     if rule.assignee_id and takes_part(db, workspace_id, rule.assignee_id) and sees_project(db, task.project_id, rule.assignee_id):
         person = db.get(User, rule.assignee_id)
         if person.active:
-            changes.append(("assignee_id", person.id, f"definiu {person.name} como respons\u00e1vel"))
+            # A automacao inclui a pessoa, sem tirar quem ja estava
+            ids = task.assignee_ids if person.id in task.assignee_ids else [*task.assignee_ids, person.id]
+            changes.append(("assignee_ids", ids, f"incluiu {person.name} como respons\u00e1vel"))
     if rule.priority:
         changes.append(("priority", rule.priority, f"mudou a prioridade de {task.priority} para {rule.priority}"))
     if rule.due_days is not None:
@@ -35,8 +37,8 @@ def apply(db: Session, actor: User, workspace_id: int, task: Task, skip: set[str
         if field in skip or before == value:
             continue
         setattr(task, field, value)
-        if field == "assignee_id":
-            notify(db, db.get(User, value), actor, task,
+        if field == "assignee_ids":
+            notify(db, db.get(User, rule.assignee_id), actor, task,
                    f'moveu TH-{task.id} "{task.title}" para "{column}" e ela passou para voc\u00ea', "assigned")
         security.audit(db, actor, "tarefa_alterada", f"TH-{task.id}", workspace_id=workspace_id, task_id=task.id,
                        detail=f'pela automa\u00e7\u00e3o de "{column}": {detail}',

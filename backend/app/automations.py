@@ -32,7 +32,7 @@ def _out(rule: Automation) -> dict:
 def _sentence(db: Session, rule: Automation, column: str) -> str:
     parts = []
     if rule.assignee_id:
-        parts.append(f"passar para {db.get(User, rule.assignee_id).name}")
+        parts.append(f"incluir {db.get(User, rule.assignee_id).name}")
     if rule.priority:
         parts.append(f"prioridade {rule.priority}")
     if rule.due_days is not None:

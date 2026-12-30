@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { can } from '../access.ts'
-import { api, type Access, type Attachment, type CheckList, type Column, type Comment, type Entry, type Label, type Lane, type Project, type Rule, type Sprint, type Task, type TaskChange, type User, type Workspace } from '../api.ts'
+import { api, type Access, type Attachment, type CheckList, type Column, type Comment, type Entry, type Label, type Lane, type Project, type Rule, type Sprint, type Task, type BulkChange, type TaskChange, type User, type Workspace } from '../api.ts'
 import Automations from '../components/Automations.tsx'
 import BulkBar from '../components/BulkBar.tsx'
 import { orderMoves, sortTasks, type SortKey } from '../sorting.ts'
@@ -206,12 +206,13 @@ export default function AreaBoard({ area, target, access, userId, areas, onBoard
   const act = (path: string, method: string, body?: unknown) => save(() => api(base + path, method, body))
 
   // Uma alteracao por tarefa, para cada uma ficar no historico e na auditoria
-  async function changeMany(ids: number[], patch: TaskChange) {
+  async function changeMany(ids: number[], change: BulkChange) {
     let done = 0
     const ok = await save(async () => {
       for (const id of ids) {
         try {
-          await api(`${base}/tasks/${id}`, 'PATCH', patch)
+          const task = board?.tasks.find((t) => t.id === id)
+          await api(`${base}/tasks/${id}`, 'PATCH', typeof change === 'function' ? change(task!) : change)
         } catch (e) {
           throw new Error(`TH-${id}: ${(e as Error).message}. Alteradas ${done} de ${ids.length}.`)
         }
@@ -247,7 +248,7 @@ export default function AreaBoard({ area, target, access, userId, areas, onBoard
   function moveTask(id: number, column_id: number, lane_id: number | null, before_id: number | null) {
     const task = board?.tasks.find((t) => t.id === id)
     const starts = task && task.column_id !== column_id && !task.done && board?.columns.find((c) => c.id === column_id)?.timed
-    if (starts && task.assignee_id === null) return setStarting({ id, column_id, lane_id, before_id })
+    if (starts && task.assignee_ids.length === 0) return setStarting({ id, column_id, lane_id, before_id })
     place(id, column_id, lane_id, before_id)
   }
 
@@ -583,7 +584,7 @@ export default function AreaBoard({ area, target, access, userId, areas, onBoard
         <TaskPanel key={open.id} sprints={sprints} error={error} fresh={open.id === freshId} canEdit={allowed('tarefa.editar')} canComment={allowed('tarefa.comentar')} canAttach={allowed('tarefa.anexar')}
           tasks={board.tasks} canCreate={allowed('tarefa.criar')} onOpen={setOpenId}
           time={<TaskTime path={`${base}/tasks/${open.id}/time`} me={userId} members={members} manage={manages} canEdit={allowed('tarefa.editar')}
-            refresh={`${open.column_id}-${open.assignee_id}-${open.seconds}`} onChange={() => loadBoard(project!.id)} />}
+            refresh={`${open.column_id}-${open.assignee_ids}-${open.seconds}`} onChange={() => loadBoard(project!.id)} />}
           task={open} columns={board.columns} lanes={board.lanes} members={members}
           history={history?.taskId === open.id ? history.entries : []}
           files={files?.taskId === open.id ? files.items : []}

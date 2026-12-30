@@ -154,7 +154,7 @@ class ProjectPatch(BaseModel):
 
 
 class MyTask(BaseModel):
-    assignee: str | None = None
+    assignees: list[str] = []
     task_id: int
     title: str
     due: date | None
@@ -189,13 +189,13 @@ class NewTask(BaseModel):
 
 
 class TaskPatch(BaseModel):
-    """So os campos enviados mudam. `assignee_id` e `due` aceitam vazio para limpar."""
+    """So os campos enviados mudam. `assignee_ids` aceita lista vazia e `due` aceita vazio para limpar."""
 
     title: str | None = Field(default=None, min_length=1, max_length=200)
     description: str | None = Field(default=None, max_length=10000)
     column_id: int | None = None
     lane_id: int | None = None
-    assignee_id: int | None = None
+    assignee_ids: list[int] | None = Field(default=None, max_length=50)
     start: date | None = None
     due: date | None = None
     priority: Literal["Alta", "Média", "Baixa"] | None = None
@@ -229,7 +229,7 @@ class TaskOut(BaseModel):
     lane_id: int | None
     title: str
     description: str
-    assignee_id: int | None
+    assignee_ids: list[int] = []
     due: date | None
     priority: str
     kind: str = "Tarefa"

@@ -68,7 +68,7 @@ def test_avisos_por_email(admin, sent):
     carla = admin.post("/api/users", json=PERSON).json()["id"]
     admin.post("/api/workspaces/1/members", json={"user_id": carla})
     task = admin.post(f"{base}/projects/{project}/tasks", json={"title": "A", "column_id": columns[0]}).json()["id"]
-    admin.patch(f"{base}/tasks/{task}", json={"assignee_id": carla})
+    admin.patch(f"{base}/tasks/{task}", json={"assignee_ids": [carla]})
     admin.post(f"{base}/tasks/{task}/comments", json={"body": "@Carla Exemplo pode ver?"})
     assert [to for _, to, _ in sent] == [PERSON["email"]] * 2
     assert "responsável" in sent[0][2]["subject"] and "mencionou" in sent[1][2]["subject"]

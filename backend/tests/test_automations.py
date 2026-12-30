@@ -15,9 +15,9 @@ def test_regra_aplica_ao_entrar_na_coluna(admin):
     assert admin.put(url, json=rule).json()["id"] == first["id"] and len(admin.get(url).json()) == 1
 
     task = admin.post(f"{base}/projects/{project}/tasks", json={"title": "T", "column_id": columns[0]}).json()
-    assert task["assignee_id"] is None
+    assert task["assignee_ids"] == []
     moved = admin.patch(f"{base}/tasks/{task['id']}", json={"column_id": columns[2]}).json()
-    assert (moved["assignee_id"], moved["priority"], moved["due"]) == (bruno, "Alta", (today() + timedelta(days=2)).isoformat())
+    assert (moved["assignee_ids"], moved["priority"], moved["due"]) == ([bruno], "Alta", (today() + timedelta(days=2)).isoformat())
     history = [h["what"] for h in admin.get(f"{base}/tasks/{task['id']}/history").json()]
     assert sum("automa" in what for what in history) == 3
 
@@ -28,7 +28,7 @@ def test_regra_aplica_ao_entrar_na_coluna(admin):
 
     # Criada direto na coluna tambem passa pela regra
     born = admin.post(f"{base}/projects/{project}/tasks", json={"title": "N", "column_id": columns[2]}).json()
-    assert born["assignee_id"] == bruno
+    assert born["assignee_ids"] == [bruno]
 
     assert admin.delete(f"{url}/{first['id']}").status_code == 204
     assert admin.get(url).json() == []

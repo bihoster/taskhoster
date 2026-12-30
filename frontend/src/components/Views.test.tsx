@@ -8,7 +8,7 @@ import { span } from './Timeline.tsx'
 afterEach(cleanup)
 
 const task = (id: number, title: string, due: string | null): Task =>
-  ({ id, column_id: 1, lane_id: null, title, description: '', assignee_id: null, due, priority: 'Média' })
+  ({ id, column_id: 1, lane_id: null, title, description: '', assignee_ids: [], due, priority: 'Média' })
 const tasks = [task(1, 'Beta', null), task(2, 'Alfa', new Date().toISOString().slice(0, 8) + '15')]
 
 test('a lista ordena pelo titulo e abre a tarefa', () => {
@@ -40,7 +40,7 @@ test('a barra vai do inicio ao prazo', () => {
 
 test('altera so as tarefas marcadas', () => {
   const bulk = vi.fn(async () => undefined)
-  const task = (id: number) => ({ id, column_id: 1, lane_id: null, title: `T${id}`, description: '', assignee_id: null, due: null, priority: 'Média' as const })
+  const task = (id: number) => ({ id, column_id: 1, lane_id: null, title: `T${id}`, description: '', assignee_ids: [], due: null, priority: 'Média' as const })
   render(<ListView tasks={[task(1), task(2)] as never} columns={[{ id: 1, name: 'A fazer' }, { id: 2, name: 'Feito' }]} members={[]}
     onOpen={() => undefined} onBulk={bulk} />)
   fireEvent.click(screen.getByRole('checkbox', { name: 'Marcar TH-2' }))

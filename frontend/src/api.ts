@@ -74,7 +74,7 @@ export type Report = {
   people: ReportPerson[]
   tasks: ReportTask[]
 }
-export type MyTask = { assignee?: string | null;
+export type MyTask = { assignees?: string[];
   task_id: number
   title: string
   due: string | null
@@ -100,7 +100,7 @@ export type Task = {
   lane_id: number | null
   title: string
   description: string
-  assignee_id: number | null
+  assignee_ids: number[]
   due: string | null
   priority: Priority
   comments?: number
@@ -127,6 +127,8 @@ export type CheckList = { id: number; name: string; items: CheckItem[] }
 export type Act = (path: string, method: string, body?: unknown) => Promise<boolean>
 export type Entry = { who: string; what: string; at: string }
 export type TaskChange = Partial<Omit<Task, 'id'>> & { before_id?: number | null }
+// Na alteracao em lote, o que muda pode depender de cada tarefa
+export type BulkChange = TaskChange | ((task: Task) => TaskChange)
 export type Attachment = { id: number; name: string; size: number }
 export type Comment = { id: number; who: string; body: string; at: string; mine?: boolean; edited?: boolean }
 export type Notice = {

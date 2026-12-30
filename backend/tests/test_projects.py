@@ -16,7 +16,7 @@ def make_project(client, workspace=1, name="Site novo"):
 def test_criar_mover_e_ver_o_historico(admin):
     base, project, columns = make_project(admin)
     task = admin.post(f"{base}/projects/{project}/tasks", json={"title": "Formulário", "column_id": columns[0]}).json()
-    change = {"column_id": columns[1], "priority": "Alta", "due": "2027-01-05", "assignee_id": 1}
+    change = {"column_id": columns[1], "priority": "Alta", "due": "2027-01-05", "assignee_ids": [1]}
     assert admin.patch(f"{base}/tasks/{task['id']}", json=change).status_code == 200
     # Repetir o mesmo valor nao gera registro
     admin.patch(f"{base}/tasks/{task['id']}", json={"priority": "Alta"})
@@ -25,7 +25,7 @@ def test_criar_mover_e_ver_o_historico(admin):
     assert sorted(h["what"] for h in history) == sorted([
         'criou a tarefa em "A fazer"', 'moveu de "A fazer" para "Em andamento"',
         "mudou a prioridade de Média para Alta", "mudou o prazo para 05/01/2027",
-        "definiu Ana Exemplo como responsável",
+        "incluiu Ana Exemplo como responsável",
     ])
     assert history[0]["at"].endswith("Z")
     saved = admin.get(f"{base}/projects/{project}/board").json()["tasks"][0]
@@ -39,7 +39,7 @@ def test_outra_area_nao_alcanca_nada(admin):
     bruno = admin.post("/api/users", json=BRUNO).json()["id"]
     admin.post(f"/api/workspaces/{other}/members", json={"user_id": bruno})
     # Responsavel precisa participar da area
-    assert admin.patch(f"{base}/tasks/{task}", json={"assignee_id": bruno}).status_code == 400
+    assert admin.patch(f"{base}/tasks/{task}", json={"assignee_ids": [bruno]}).status_code == 400
 
     admin.post("/api/auth/login", json=BRUNO)
     mine = f"/api/workspaces/{other}"

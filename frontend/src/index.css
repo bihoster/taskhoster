@@ -1097,3 +1097,10 @@ p.card-items { padding-top: 8px; font-size: 12px; }
 .convert-list th, .convert-list td { padding: 8px 10px; border-bottom: 1px solid var(--color-border); text-align: left; }
 .convert-list th { position: sticky; top: 0; background: var(--color-surface); }
 .convert-notes { padding-left: 18px; font-size: 13px; }
+
+/* Varios responsaveis: avatares sobrepostos */
+.avatars { display: inline-flex; align-items: center; }
+.card-owner .avatar + .avatar, .avatars > * + * { margin-left: -6px; }
+.avatars .user-avatar { width: 22px; height: 22px; margin-top: 0; margin-bottom: 0; font-size: 9px; }
+.quick-people { display: flex; flex-direction: column; gap: 4px; max-height: 140px; overflow-y: auto; }
+.quick-people label { display: flex; align-items: center; gap: 8px; }

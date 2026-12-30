@@ -18,10 +18,10 @@ def test_conta_entregas_atrasos_e_carga(admin):
             admin.patch(f"{base}/tasks/{created}", json=change)
         return created
 
-    task("Atrasada", assignee_id=me, due=(today() - timedelta(days=3)).isoformat())
+    task("Atrasada", assignee_ids=[me], due=(today() - timedelta(days=3)).isoformat())
     task("Solta")
     task("Nasceu pronta", column=-1)
-    done = task("Feita", assignee_id=me)
+    done = task("Feita", assignee_ids=[me])
     admin.patch(f"{base}/tasks/{done}", json={"done": True})
 
     found = admin.get("/api/reports").json()
@@ -57,7 +57,7 @@ def test_sem_a_permissao_ve_so_os_proprios_numeros(admin):
     admin.post("/api/workspaces/1/members", json={"user_id": bruno})
     for assignee in (bruno, 1, None):
         task = admin.post(f"{base}/projects/{project}/tasks", json={"title": "T", "column_id": columns[0]}).json()["id"]
-        admin.patch(f"{base}/tasks/{task}", json={"assignee_id": assignee})
+        admin.patch(f"{base}/tasks/{task}", json={"assignee_ids": [assignee] if assignee else []})
 
     def as_bruno():
         admin.post("/api/auth/logout")
@@ -84,7 +84,7 @@ def test_filtra_por_periodo_projeto_e_pessoas(admin):
 
     for title, assignee, due in (("Em dia", 1, None), ("Fora do prazo", bruno, yesterday), ("Sem dono", None, None)):
         task = admin.post(f"{base}/projects/{project}/tasks", json={"title": title, "column_id": columns[0]}).json()["id"]
-        admin.patch(f"{base}/tasks/{task}", json={"assignee_id": assignee, "due": due})
+        admin.patch(f"{base}/tasks/{task}", json={"assignee_ids": [assignee] if assignee else [], "due": due})
         if assignee:
             admin.patch(f"{base}/tasks/{task}", json={"done": True})
 

@@ -151,7 +151,7 @@ export default function Board({ canManage, onRename, onDelete, onTimed, canAdd, 
                   {marker?.before === t.id && <div className="drop-line" />}
                   <div className={['card-wrap', dragging === t.id && 'card-dragging', checklist && !!t.check_total && expanded.includes(t.id) && 'expanded'].filter(Boolean).join(' ')}
                     style={{ '--check-top': `${8 + (t.parent_id ? 20 : 0) + (labels.some((l) => t.label_ids?.includes(l.id)) ? 14 : 0)}px` } as object}>
-                    <Card task={t} owner={members.find((m) => m.id === t.assignee_id)} done={done || !!t.done} labels={labels} draggable={canMove} marked={marked?.includes(t.id)}
+                    <Card task={t} owners={members.filter((m) => t.assignee_ids.includes(m.id))} done={done || !!t.done} labels={labels} draggable={canMove} marked={marked?.includes(t.id)}
                       onOpen={() => onOpen(t.id)} subtasks={subtasks(t.id)} blocked={blocked(t)} itemsOpen={expanded.includes(t.id)}
                       onItems={checklist && !marked ? () => setExpanded((list) => (list.includes(t.id) ? list.filter((id) => id !== t.id) : [...list, t.id])) : undefined}
                       parent={t.parent_id ? all.find((p) => p.id === t.parent_id)?.title : undefined}

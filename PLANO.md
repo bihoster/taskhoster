@@ -93,7 +93,7 @@ Assumir, Liberar, Pausar e Responsáveis passam do projeto para o cartão e a su
 
 | Etapa | Entrega | Pronto quando |
 |---|---|---|
-| R1 | Vários responsáveis no cartão e na subtarefa, cada um com o seu tempo | Duas pessoas no mesmo cartão têm tempos separados, e filtros, lista e relatórios mostram as duas |
+| R1 (feita) | Vários responsáveis no cartão e na subtarefa, cada um com o seu tempo | Duas pessoas no mesmo cartão têm tempos separados, e filtros, lista e relatórios mostram as duas |
 | R2 | Assumir, Liberar e Pausar/Retomar no cartão e na subtarefa | Uma pessoa pausa e o tempo da outra continua contando |
 | R3 | Ações saem do projeto e a situação passa a ser calculada | O projeto não tem mais as ações, e a situação acompanha os cartões |
 

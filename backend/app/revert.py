@@ -47,10 +47,13 @@ def revert(db: Session, actor: User, log_id: int) -> str:
     extra = {"reverts_id": log.id, "workspace_id": log.workspace_id}
     if undo["type"] == "task":
         task, field = db.get(Task, undo["task_id"]), undo["field"]
+        before, after = undo["before"], undo["after"]
+        # Registro de quando a tarefa tinha um responsavel so
+        if field == "assignee_id":
+            field, before, after = "assignee_ids", [before] if before else [], [after] if after else []
         now_value = getattr(task, field)
-        if (now_value.isoformat() if isinstance(now_value, date) else now_value) != undo["after"]:
+        if (now_value.isoformat() if isinstance(now_value, date) else now_value) != after:
             raise HTTPException(409, CHANGED)
-        before = undo["before"]
         if field in ("due", "start") and before:
             before = date.fromisoformat(before)
         if field == "column_id":
@@ -63,12 +66,13 @@ def revert(db: Session, actor: User, log_id: int) -> str:
                 raise HTTPException(409, CHANGED)
         if field == "sprint_id" and before is not None and (not db.get(Sprint, before) or db.get(Sprint, before).closed_at):
             raise HTTPException(409, CHANGED)
-        if field == "assignee_id" and before is not None:
+        if field == "assignee_ids":
             area = db.get(Project, task.project_id).workspace_id
-            if not takes_part(db, area, before):
-                raise HTTPException(409, "A pessoa que era responsável saiu da área.")
-            if not sees_project(db, task.project_id, before):
-                raise HTTPException(409, "A pessoa que era responsável saiu do projeto.")
+            for person in set(before) - set(task.assignee_ids):
+                if not takes_part(db, area, person):
+                    raise HTTPException(409, "A pessoa que era responsável saiu da área.")
+                if not sees_project(db, task.project_id, person):
+                    raise HTTPException(409, "A pessoa que era responsável saiu do projeto.")
         if field == "archived" and not before and db.get(BoardColumn, task.column_id).removed:
             raise HTTPException(409, "A coluna desta tarefa foi excluída. Restaure pelo próprio cartão.")
         setattr(task, field, before)

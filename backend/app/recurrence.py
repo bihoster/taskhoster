@@ -43,7 +43,7 @@ def finished(db: Session, task: Task) -> bool:
 def create_next(db: Session, user: User, workspace_id: int, task: Task, column_id: int, position: int) -> None:
     """Cria a proxima e passa a repeticao para ela: concluir a antiga de novo nao duplica."""
     due = next_due(task.due, task.recurrence, datetime.now(zone_of(db)[1]).date())
-    fields = ("project_id", "lane_id", "title", "description", "assignee_id", "priority", "kind", "cover", "requester",
+    fields = ("project_id", "lane_id", "title", "description", "assignee_ids", "priority", "kind", "cover", "requester",
               "parent_id", "recurrence", "points")
     following = Task(column_id=column_id, position=position, due=due,
                      start=task.start + (due - task.due) if task.start and task.due else None,

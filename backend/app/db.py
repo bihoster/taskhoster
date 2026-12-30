@@ -123,6 +123,16 @@ def _name_checklists(bind) -> None:
             "(SELECT MAX(c.id) FROM checklists c WHERE c.task_id = checklist_items.task_id) WHERE checklist_id IS NULL")
 
 
+def _move_assignees(bind) -> None:
+    """O responsavel unico de antes vira o primeiro da lista. O campo antigo fica vazio, para nao copiar de novo."""
+    with bind.begin() as connection:
+        if "assignee_id" not in {row[1] for row in connection.exec_driver_sql("PRAGMA table_info(tasks)")}:
+            return
+        connection.exec_driver_sql("INSERT OR IGNORE INTO task_assignees (task_id, user_id) "
+                                   "SELECT id, assignee_id FROM tasks WHERE assignee_id IS NOT NULL")
+        connection.exec_driver_sql("UPDATE tasks SET assignee_id = NULL WHERE assignee_id IS NOT NULL")
+
+
 def init_db(bind=engine) -> None:
     from app import access  # importa aqui para nao fechar um ciclo com os modelos
 
@@ -131,6 +141,7 @@ def init_db(bind=engine) -> None:
     _fill_done_at(bind)
     _add_board_columns(bind)
     _name_checklists(bind)
+    _move_assignees(bind)
     with Session(bind) as session:
         access.seed(session)
     # O banco recusa mudar a auditoria, mesmo que um codigo futuro tente

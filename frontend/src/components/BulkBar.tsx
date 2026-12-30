@@ -1,17 +1,17 @@
 import { useState } from 'react'
-import type { Column, Sprint, TaskChange, User } from '../api.ts'
+import type { BulkChange, Column, Sprint, User } from '../api.ts'
 import AssigneePicker from './AssigneePicker.tsx'
 import Calendar from './Calendar.tsx'
 import Chip from './Chip.tsx'
 
-type Props = { count: number; columns: Column[]; members: User[]; sprints?: Sprint[]; onApply: (change: TaskChange) => Promise<void>; onClear: () => void }
+type Props = { count: number; columns: Column[]; members: User[]; sprints?: Sprint[]; onApply: (change: BulkChange) => Promise<void>; onClear: () => void }
 
 /** Alteracao de varias tarefas de uma vez, na Lista e no quadro. */
 export default function BulkBar({ count, columns, members, sprints = [], onApply, onClear }: Props) {
   const [busy, setBusy] = useState(false)
   const [archiving, setArchiving] = useState(false)
 
-  async function apply(change: TaskChange) {
+  async function apply(change: BulkChange) {
     setBusy(true)
     await onApply(change)
     setBusy(false)
@@ -31,8 +31,12 @@ export default function BulkBar({ count, columns, members, sprints = [], onApply
           </div>
         )}
       </Chip>
-      <Chip label="Mudar responsável" value="Responsável">
-        {(close) => <AssigneePicker members={members} value={null} onPick={(assignee_id) => { close(); void apply({ assignee_id }) }} />}
+      <Chip label="Incluir responsável" value="Responsável">
+        {/* Soma a pessoa a quem ja esta em cada tarefa; Ninguem tira todos */}
+        {(close) => <AssigneePicker members={members} value={[]} onChange={([added]) => {
+          close()
+          void apply(added ? (task) => ({ assignee_ids: [...new Set([...task.assignee_ids, added])] }) : { assignee_ids: [] })
+        }} />}
       </Chip>
       <Chip label="Mudar prazo" value="Prazo">
         {(close) => <Calendar value={null} onPick={(due) => { close(); void apply({ due }) }} />}

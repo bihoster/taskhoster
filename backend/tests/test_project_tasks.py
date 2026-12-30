@@ -28,7 +28,7 @@ def test_minhas_tarefas_so_as_abertas_e_minhas(admin):
 
     def task(title, column=0, mine=True, **change):
         created = admin.post(f"{base}/projects/{project}/tasks", json={"title": title, "column_id": columns[column]}).json()["id"]
-        admin.patch(f"{base}/tasks/{created}", json={"assignee_id": me if mine else None, **change})
+        admin.patch(f"{base}/tasks/{created}", json={"assignee_ids": [me] if mine else [], **change})
         return created
 
     later = task("Sem prazo")
@@ -64,7 +64,7 @@ def test_inicio_da_equipe_so_para_quem_tem_permissao(admin):
     me = admin.get("/api/auth/me").json()["id"]
     for title, owner in (("Minha", me), ("Da Carla", person), ("Sem dono", None)):
         task = admin.post(f"{base}/projects/{project}/tasks", json={"title": title, "column_id": columns[0]}).json()["id"]
-        admin.patch(f"{base}/tasks/{task}", json={"assignee_id": owner})
+        admin.patch(f"{base}/tasks/{task}", json={"assignee_ids": [owner]})
 
     titles = lambda scope: sorted(t["title"] for t in admin.get(f"/api/my-tasks?scope={scope}").json())
     assert titles("all") == ["Da Carla", "Minha", "Sem dono"]

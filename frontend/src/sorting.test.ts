@@ -3,7 +3,7 @@ import type { Task } from './api.ts'
 import { orderMoves, sortTasks } from './sorting.ts'
 
 const task = (id: number, more: Partial<Task>): Task =>
-  ({ id, column_id: 1, lane_id: null, title: 'x', description: '', assignee_id: null, due: null, priority: 'Média', ...more })
+  ({ id, column_id: 1, lane_id: null, title: 'x', description: '', assignee_ids: [], due: null, priority: 'Média', ...more })
 
 test('ordena por prazo, com quem nao tem no fim', () => {
   const tasks = [task(1, {}), task(2, { due: '2027-02-01' }), task(3, { due: '2027-01-01' })]

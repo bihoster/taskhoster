@@ -8,7 +8,7 @@ afterEach(() => {
 })
 
 const user = { id: 1, email: 'ana@example.com', name: 'Ana Exemplo', is_admin: true, active: true }
-const task = { id: 7, column_id: 1, lane_id: null, title: 'Formulário', description: '', assignee_id: 1, due: '2027-01-05', priority: 'Alta' }
+const task = { id: 7, column_id: 1, lane_id: null, title: 'Formulário', description: '', assignee_ids: [1], due: '2027-01-05', priority: 'Alta' }
 
 // Servidor de mentira: cada caminho tem o seu status e corpo, e os pedidos ficam guardados
 function server(routes: Record<string, [number, unknown]>) {

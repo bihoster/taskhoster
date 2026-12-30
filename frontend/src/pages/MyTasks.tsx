@@ -3,7 +3,7 @@ import { api, type MyTask } from '../api.ts'
 import { dueState } from '../components/Card.tsx'
 import Icon from '../components/Icon.tsx'
 import PageTitle from '../components/PageTitle.tsx'
-import UserAvatar from '../components/UserAvatar.tsx'
+import Avatars from '../components/Avatars.tsx'
 import { useToast } from '../toast.ts'
 import { day, shortDay } from '../format.ts'
 import { keep, useAutoRefresh } from '../hooks/useAutoRefresh.ts'
@@ -145,8 +145,8 @@ export default function MyTasks({ onOpen, canTeam }: Props) {
                         </span>
                       )}
                       <span>{t.column}</span>
-                      {scope === 'all' && (t.assignee
-                        ? <span className="card-owner" title={t.assignee}><UserAvatar name={t.assignee} className="avatar" /></span>
+                      {scope === 'all' && (t.assignees?.length
+                        ? <Avatars names={t.assignees} className="avatar" />
                         : <span className="card-due soon">Sem responsável</span>)}
                     </span>
                   </button>
@@ -181,7 +181,7 @@ export default function MyTasks({ onOpen, canTeam }: Props) {
                     <Icon name={PRIORITY[t.priority]?.[0] ?? 'drag_handle'} size={18} />
                   </span>
                   <span className="mine-name"><strong>{t.title}</strong><small>TH-{t.task_id}</small></span>
-                  <span className="mine-where">{where(t)}{scope === 'all' && ` · ${t.assignee ?? 'Sem responsável'}`}</span>
+                  <span className="mine-where">{where(t)}{scope === 'all' && ` · ${t.assignees?.join(', ') || 'Sem responsável'}`}</span>
                   <span className="mine-column">{t.column}</span>
                   <span className="mine-due">{t.due && <span className={`card-due ${dueState(t.due, false)[0]}`}>{day(t.due)}</span>}</span>
                 </button>

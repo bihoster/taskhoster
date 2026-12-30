@@ -3,7 +3,7 @@ import type { Task, TaskChange, User } from '../api.ts'
 import { day, isoToday } from '../format.ts'
 import { PRIORITY } from './Card.tsx'
 import Icon from './Icon.tsx'
-import UserAvatar from './UserAvatar.tsx'
+import Avatars from './Avatars.tsx'
 
 const WEEK = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
 const DRAG = 'application/x-taskhoster-due'
@@ -57,15 +57,15 @@ export default function MonthView({ tasks, members = [], doneColumn, onOpen, onC
   function item(t: Task) {
     const done = isDone(t)
     const state = done ? 'done' : t.due && t.due < today ? 'late' : ''
-    const owner = members.find((m) => m.id === t.assignee_id)?.name
+    const owners = members.filter((m) => t.assignee_ids.includes(m.id)).map((m) => m.name)
     const [icon, level] = PRIORITY[t.priority]
     return (
       <button key={t.id} data-task={t.id} type="button" className={`month-task ${state}`} aria-label={t.title} draggable={!!onChange}
-        title={`TH-${t.id} ${t.title}${owner ? ` - ${owner}` : ''}`} onClick={() => onOpen(t.id)}
+        title={`TH-${t.id} ${t.title}${owners.length ? ` - ${owners.join(', ')}` : ''}`} onClick={() => onOpen(t.id)}
         onDragStart={(e) => { e.dataTransfer.setData(DRAG, String(t.id)); e.dataTransfer.effectAllowed = 'move' }}>
         <span className={`card-priority ${level}`}><Icon name={done ? 'check_circle' : icon} size={14} /></span>
         <span className="month-title">{t.title}</span>
-        {owner && <UserAvatar name={owner} />}
+        {owners.length > 0 && <Avatars names={owners} />}
       </button>
     )
   }

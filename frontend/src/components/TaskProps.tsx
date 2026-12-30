@@ -9,6 +9,7 @@ import Chip from './Chip.tsx'
 import ChipMenu from './ChipMenu.tsx'
 import Icon from './Icon.tsx'
 import RequesterPicker from './RequesterPicker.tsx'
+import Avatars from './Avatars.tsx'
 import UserAvatar from './UserAvatar.tsx'
 
 type Props = {
@@ -36,11 +37,12 @@ export default function TaskProps({ task, columns, lanes, members, onChange, can
   const add = useDropdownMenu()
   // Campo escolhido no menu Adicionar, mostrado junto dos preenchidos ate ganhar um valor
   const [extra, setExtra] = useState<string[]>([])
-  const owner = members.find((m) => m.id === task.assignee_id)
+  const owners = members.filter((m) => task.assignee_ids.includes(m.id))
   const done = !!task.done || (columns.length > 1 && columns[columns.length - 1].id === task.column_id)
   const [state, stateName] = task.due ? dueState(task.due, done) : ['', 'Prazo']
 
-  const hasOwner = task.assignee_id !== null
+  const hasOwner = task.assignee_ids.length > 0
+  const ownerNames = owners.map((m) => m.name).join(', ')
   const hasLane = task.lane_id !== null
   const chosen = labels.filter((l) => task.label_ids?.includes(l.id))
   // Sem permissao de editar nao faz sentido convidar a preencher
@@ -48,10 +50,9 @@ export default function TaskProps({ task, columns, lanes, members, onChange, can
   const plus = canEdit ? <Icon name="add" size={16} /> : undefined
 
   const assignee = (
-    <Chip label="Responsável" value={owner?.name ?? (hasOwner ? 'Fora da área' : 'Vazio')} text={hasOwner ? undefined : invite('Atribuir')} empty={!hasOwner}
-      icon={owner ? <UserAvatar name={owner.name} /> : hasOwner ? <Icon name="person" size={16} /> : plus}>
-      {(close) => <AssigneePicker members={members} value={task.assignee_id}
-        onPick={(assignee_id) => { close(); if (assignee_id !== task.assignee_id) onChange({ assignee_id }) }} />}
+    <Chip label="Responsáveis" value={ownerNames || (hasOwner ? 'Fora da área' : 'Vazio')} text={hasOwner ? undefined : invite('Atribuir')} empty={!hasOwner}
+      icon={owners.length ? <Avatars names={owners.map((m) => m.name)} /> : hasOwner ? <Icon name="person" size={16} /> : plus}>
+      {() => <AssigneePicker members={members} value={task.assignee_ids} onChange={(assignee_ids) => onChange({ assignee_ids })} />}
     </Chip>
   )
   const due = (
@@ -110,7 +111,7 @@ export default function TaskProps({ task, columns, lanes, members, onChange, can
 
   // Nome, controle, se esta preenchido e se o campo existe neste projeto
   const fields: [string, ReactNode, boolean, boolean][] = [
-    ['Responsável', assignee, hasOwner, true],
+    ['Responsáveis', assignee, hasOwner, true],
     ['Etiquetas', labelsButton, chosen.length > 0, true],
     ['Início', start, !!task.start, true],
     ['Prazo', due, !!task.due, true],
@@ -146,9 +147,9 @@ export default function TaskProps({ task, columns, lanes, members, onChange, can
                 {option('sell', 'Etiquetas', 'Organize e priorize', () => onLabeling(true))}
                 {option('schedule', 'Datas', 'Data de início e prazo', () => setExtra((now) => [...now, 'Início', 'Prazo']))}
                 {option('check_box', 'Checklist', 'Lista de passos', onChecklist)}
-                {option('person_add', 'Responsável', 'Atribuir a uma pessoa', () => setExtra((now) => [...now, 'Responsável']))}
+                {option('person_add', 'Responsáveis', 'Atribuir a pessoas', () => setExtra((now) => [...now, 'Responsáveis']))}
                 {option('attach_file', 'Anexo', 'Arquivos da tarefa', onAttach)}
-                {rest.filter(([name]) => !['Etiquetas', 'Início', 'Prazo', 'Responsável'].includes(name))
+                {rest.filter(([name]) => !['Etiquetas', 'Início', 'Prazo', 'Responsáveis'].includes(name))
                   .map(([name]) => option('add', name, 'Mostrar este campo', () => setExtra((now) => [...now, name])))}
               </div>
             )}
@@ -158,9 +159,8 @@ export default function TaskProps({ task, columns, lanes, members, onChange, can
             {(close) => <Calendar value={task.due} onPick={(date) => { close(); if (date !== task.due) onChange({ due: date }) }} />}
           </Chip>
           <button type="button" className="task-action" onClick={onChecklist}>{action('check_box', 'Checklist')}</button>
-          <Chip label="Atribuir" value={owner?.name ?? 'Ninguém'} text="Responsável" tone="task-action" icon={<Icon name="person_add" size={16} />}>
-            {(close) => <AssigneePicker members={members} value={task.assignee_id}
-              onPick={(assignee_id) => { close(); if (assignee_id !== task.assignee_id) onChange({ assignee_id }) }} />}
+          <Chip label="Atribuir" value={ownerNames || 'Ninguém'} text="Responsáveis" tone="task-action" icon={<Icon name="person_add" size={16} />}>
+            {() => <AssigneePicker members={members} value={task.assignee_ids} onChange={(assignee_ids) => onChange({ assignee_ids })} />}
           </Chip>
         </div>
       )}

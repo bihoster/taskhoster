@@ -61,9 +61,9 @@ def report(date_from: date | None = None, date_to: date | None = None,
     names = dict(db.execute(select(User.id, User.name)).all())
 
     visible = [task for task in db.scalars(select(Task).where(Task.project_id.in_(projects)).order_by(Task.id))
-               if projects[task.project_id].workspace_id in team or task.assignee_id == user.id]
+               if projects[task.project_id].workspace_id in team or user.id in task.assignee_ids]
     # As opcoes de pessoa nao encolhem quando um filtro e aplicado
-    everyone = {task.assignee_id or 0 for task in visible}
+    everyone = {person for task in visible for person in task.assignee_ids or [0]}
     for area in team:
         everyone.update(db.scalars(select(User.id).where(people_of(db, area))))
     if not team:
@@ -73,7 +73,7 @@ def report(date_from: date | None = None, date_to: date | None = None,
     tasks = [t for t in visible
              if (not areas_wanted or projects[t.project_id].workspace_id in areas_wanted)
              and (not projects_wanted or t.project_id in projects_wanted)
-             and (not people_wanted or (t.assignee_id or 0) in people_wanted)]
+             and (not people_wanted or people_wanted.intersection(t.assignee_ids or [0]))]
 
     def within(day: date) -> bool:
         return (not date_from or day >= date_from) and (not date_to or day <= date_to)
@@ -97,9 +97,10 @@ def report(date_from: date | None = None, date_to: date | None = None,
         finished = task.done or task.column_id == last.get(task.project_id)
         if not finished and task.archived:
             continue
-        person = per_person.setdefault(task.assignee_id or 0, {
-            "id": task.assignee_id or 0, "name": names.get(task.assignee_id, NOBODY),
-            "open": 0, "late": 0, "delivered": 0, "on_time": 0, "delivered_late": 0})
+        # A tarefa conta uma vez no total e uma vez para cada responsavel
+        owners = [per_person.setdefault(i, {"id": i, "name": names.get(i, NOBODY), "open": 0, "late": 0,
+                                            "delivered": 0, "on_time": 0, "delivered_late": 0})
+                  for i in task.assignee_ids or [0]]
         # O andamento do projeto conta tudo, independente do periodo
         progress = per_project.setdefault(task.project_id, {
             "id": project.id, "name": project.name, "area": areas[project.workspace_id],
@@ -119,23 +120,27 @@ def report(date_from: date | None = None, date_to: date | None = None,
             if done_day and within(done_day):
                 status = "done"
                 summary["delivered"] += 1
-                person["delivered"] += 1
+                for person in owners:
+                    person["delivered"] += 1
                 progress["delivered"] += 1
                 delivered_days.append(done_day)
                 if task.due:
                     on_time = done_day <= task.due
                     status = "done" if on_time else "done_late"
                     summary["on_time" if on_time else "delivered_late"] += 1
-                    person["on_time" if on_time else "delivered_late"] += 1
+                    for person in owners:
+                        person["on_time" if on_time else "delivered_late"] += 1
         else:
             when = "no_due" if not task.due else "late" if task.due < today else "soon" if task.due <= today + timedelta(days=7) else "later"
             status = when
             summary["open"] += 1
             summary[when] += 1
-            person["open"] += 1
+            for person in owners:
+                person["open"] += 1
             progress["open"] += 1
             if when == "late":
-                person["late"] += 1
+                for person in owners:
+                    person["late"] += 1
                 progress["late"] += 1
             if task.column_id in columns:
                 name = columns[task.column_id].name
@@ -145,7 +150,7 @@ def report(date_from: date | None = None, date_to: date | None = None,
                          "workspace_id": project.workspace_id, "project_id": project.id,
                          "area": areas[project.workspace_id], "project": project.name,
                          "column": columns[task.column_id].name if task.column_id in columns else "",
-                         "assignee": names.get(task.assignee_id, NOBODY), "due": task.due, "done_day": done_day})
+                         "assignee": ", ".join(names[i] for i in task.assignee_ids) or NOBODY, "due": task.due, "done_day": done_day})
 
     # O grafico vai do primeiro dia com dado (ou do inicio pedido) ate hoje
     known = delivered_days + created_days
@@ -231,11 +236,11 @@ def sprint_report(date_from: date | None = None, date_to: date | None = None,
             continue
         items = json.loads(sprint.result)["tasks"] if sprint.result else sprints.snapshot(db, sprint, zone)[0]
         # A pessoa de cada tarefa e a responsavel atual
-        owners = dict(db.execute(select(Task.id, Task.assignee_id).where(Task.id.in_([i["task_id"] for i in items]))).all())
+        owners = {t.id: t.assignee_ids for t in db.scalars(select(Task).where(Task.id.in_([i["task_id"] for i in items])))}
         if project.workspace_id not in team:
-            items = [i for i in items if owners.get(i["task_id"]) == user.id]
+            items = [i for i in items if user.id in owners.get(i["task_id"], [])]
         if person_id:
-            items = [i for i in items if (owners.get(i["task_id"]) or 0) in person_id]
+            items = [i for i in items if set(person_id).intersection(owners.get(i["task_id"]) or [0])]
         if not items:
             continue
         closed = sprint.closed_at.replace(tzinfo=timezone.utc).astimezone(zone).date() if sprint.closed_at else None

@@ -2,7 +2,7 @@ import type { DragEvent } from 'react'
 import type { Label, Task, User } from '../api.ts'
 import { day, duration, isoToday, shortDay } from '../format.ts'
 import Icon from './Icon.tsx'
-import UserAvatar from './UserAvatar.tsx'
+import Avatars from './Avatars.tsx'
 
 export const PRIORITY = { Alta: ['keyboard_double_arrow_up', 'high'], Média: ['drag_handle', 'medium'], Baixa: ['keyboard_arrow_down', 'low'] }
 
@@ -19,7 +19,7 @@ export function dueState(due: string, done: boolean): [string, string] {
 
 type Props = {
   task: Task
-  owner?: User
+  owners?: User[]
   done: boolean
   labels: Label[]
   subtasks?: [number, number]
@@ -37,7 +37,7 @@ type Props = {
   onDragOver: (event: DragEvent<HTMLButtonElement>) => void
 }
 
-export default function Card({ task, owner, done, labels, subtasks, blocked, parent, draggable, onOpen, onDragStart, onDragEnd, onDragOver, marked, onItems, itemsOpen }: Props) {
+export default function Card({ task, owners = [], done, labels, subtasks, blocked, parent, draggable, onOpen, onDragStart, onDragEnd, onDragOver, marked, onItems, itemsOpen }: Props) {
   const [icon, level] = PRIORITY[task.priority]
   const due = task.due ? dueState(task.due, done) : null
   const tags = labels.filter((l) => task.label_ids?.includes(l.id))
@@ -84,7 +84,7 @@ export default function Card({ task, owner, done, labels, subtasks, blocked, par
         {!!task.points && <span className="card-points" title="Pontos">{task.points}</span>}
         {kind && <span className={`card-kind ${kind[1]}`} title={task.kind}><Icon name={kind[0]} size={16} /></span>}
         {task.recurrence && <span className="card-repeat" title="Repete: ao concluir, a próxima é criada"><Icon name="repeat" size={16} /></span>}
-        {owner && <span className="card-owner" title={owner.name}><UserAvatar name={owner.name} className="avatar" /></span>}
+        {owners.length > 0 && <Avatars names={owners.map((m) => m.name)} className="avatar" />}
       </span>
     </button>
   )

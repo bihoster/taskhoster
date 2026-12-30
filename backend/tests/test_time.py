@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy.orm import Session
 
 from app import timing
+from app.db import init_db
 from app.models import TimeEntry, WorkTime
 from tests.conftest import ADMIN
 from tests.test_auth import BRUNO
@@ -60,15 +61,49 @@ def test_assumir_mover_e_parar(admin):
     assert _card(admin, base, board, task)["running"] is False
 
 
-def test_tarefa_de_outro_nao_e_tomada(admin):
+def test_tarefa_dos_outros_so_se_inicia_entrando_nela(admin):
     base, board, columns, new, bruno = _setup(admin)
     task = new("minha")
     admin_id = admin.get("/api/auth/me").json()["id"]
-    admin.patch(f"{base}/tasks/{task}", json={"assignee_id": admin_id})
+    admin.patch(f"{base}/tasks/{task}", json={"assignee_ids": [admin_id]})
     admin.post("/api/auth/login", json=BRUNO)
-    assert admin.post(f"{base}/tasks/{task}/assume").status_code == 409
-    assert admin.patch(f"{base}/tasks/{task}", json={"assignee_id": bruno}).status_code == 409
-    assert admin.patch(f"{base}/tasks/{task}", json={"column_id": columns["Em andamento"]}).status_code == 409
+    doing = {"column_id": columns["Em andamento"]}
+    assert admin.patch(f"{base}/tasks/{task}", json=doing).status_code == 409
+    # Tirar outra pessoa e so de quem criou a tarefa e do gestor
+    assert admin.patch(f"{base}/tasks/{task}", json={"assignee_ids": [bruno]}).status_code == 403
+    assert admin.post(f"{base}/tasks/{task}/assume").status_code == 204
+    assert _card(admin, base, board, task)["assignee_ids"] == [admin_id, bruno]
+    assert admin.patch(f"{base}/tasks/{task}", json=doing).status_code == 200
+
+
+def test_cada_responsavel_tem_o_seu_tempo(admin, engine):
+    base, board, columns, new, bruno = _setup(admin)
+    task = new("dupla")
+    admin_id = admin.get("/api/auth/me").json()["id"]
+    admin.patch(f"{base}/tasks/{task}", json={"assignee_ids": [admin_id, bruno], "column_id": columns["Em andamento"]})
+
+    def entries():
+        with Session(engine) as db:
+            return {(e.user_id, e.ended_at is None) for e in db.query(TimeEntry).filter_by(task_id=task)}
+
+    assert entries() == {(admin_id, True), (bruno, True)}
+    # Tirar uma pessoa para o tempo so dela
+    admin.patch(f"{base}/tasks/{task}", json={"assignee_ids": [admin_id]})
+    assert entries() == {(admin_id, True), (bruno, False)}
+
+
+def test_responsavel_de_antes_vira_o_primeiro_da_lista(admin, engine):
+    base, board, _, new, bruno = _setup(admin)
+    task = new("antiga")
+    with engine.begin() as connection:
+        connection.exec_driver_sql("ALTER TABLE tasks ADD COLUMN assignee_id INTEGER REFERENCES users(id)")
+        connection.exec_driver_sql(f"UPDATE tasks SET assignee_id = {bruno} WHERE id = {task}")
+    init_db(engine)
+    assert _card(admin, base, board, task)["assignee_ids"] == [bruno]
+    # Quem for tirado depois nao volta na proxima subida
+    admin.patch(f"{base}/tasks/{task}", json={"assignee_ids": []})
+    init_db(engine)
+    assert _card(admin, base, board, task)["assignee_ids"] == []
 
 
 def test_corrigir_o_tempo_e_configurar_o_expediente(admin):
@@ -123,7 +158,7 @@ def test_renomear_a_coluna_e_mudar_o_expediente_nao_perdem_o_tempo(admin, engine
 def test_quem_sai_da_area_para_de_contar(admin):
     base, board, columns, new, bruno = _setup(admin)
     task = new("uma")
-    admin.patch(f"{base}/tasks/{task}", json={"assignee_id": bruno, "column_id": columns["Em andamento"]})
+    admin.patch(f"{base}/tasks/{task}", json={"assignee_ids": [bruno], "column_id": columns["Em andamento"]})
     assert _card(admin, base, board, task)["running"] is True
     assert admin.delete(f"{base}/members/{bruno}").status_code < 300
     assert _card(admin, base, board, task)["running"] is False

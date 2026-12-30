@@ -15,7 +15,7 @@ def _setup(admin):
     column = admin.get(f"{base}/projects/{board}/board").json()["columns"][0]["id"]
     task = admin.post(f"{base}/projects/{board}/tasks", json={"title": "Tarefa sigilosa", "column_id": column}).json()["id"]
     # Atribuída antes de restringir, para sobrar aviso e tarefa no Início
-    admin.patch(f"{base}/tasks/{task}", json={"assignee_id": bruno, "due": "2020-01-01"})
+    admin.patch(f"{base}/tasks/{task}", json={"assignee_ids": [bruno], "due": "2020-01-01"})
     admin.post(f"{base}/tasks/{task}/comments", json={"body": "comentário sigiloso"})
     return area, base, board, task, column, bruno
 
@@ -100,9 +100,9 @@ def test_so_quem_configura_a_area_muda_quem_ve(admin):
 
 def test_responsavel_precisa_ver_o_quadro(admin):
     _, base, board, task, _, bruno = _setup(admin)
-    admin.patch(f"{base}/tasks/{task}", json={"assignee_id": None})
+    admin.patch(f"{base}/tasks/{task}", json={"assignee_ids": []})
     admin.put(f"{base}/projects/{board}/access", json={"base_level": 0})
-    assert admin.patch(f"{base}/tasks/{task}", json={"assignee_id": bruno}).status_code == 400
+    assert admin.patch(f"{base}/tasks/{task}", json={"assignee_ids": [bruno]}).status_code == 400
 
 
 def test_cada_nivel_libera_o_seu(admin):

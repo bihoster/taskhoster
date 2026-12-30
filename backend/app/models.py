@@ -1,7 +1,7 @@
 from datetime import date, datetime, timezone
 
-from sqlalchemy import ForeignKey, String, Text
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import ForeignKey, String, Text, UniqueConstraint
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app import bihoster
 from app.db import Base
@@ -252,7 +252,6 @@ class Task(Base):
     # Esforco estimado e o sprint em que entrou
     points: Mapped[int | None]
     sprint_id: Mapped[int | None] = mapped_column(ForeignKey("sprints.id"))
-    assignee_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     # Preenchido so nas subtarefas
     parent_id: Mapped[int | None] = mapped_column(ForeignKey("tasks.id"))
     # Quando o trabalho comeca, para a linha do tempo
@@ -262,6 +261,27 @@ class Task(Base):
     # Quem pediu a tarefa; texto livre porque pode ser alguem sem conta
     requester: Mapped[str | None] = mapped_column(String(80))
     created_at: Mapped[datetime] = mapped_column(default=now)
+    # Responsaveis, na ordem em que entraram
+    people: Mapped[list["TaskAssignee"]] = relationship(order_by="TaskAssignee.id", cascade="all, delete-orphan",
+                                                        lazy="selectin")
+
+    @property
+    def assignee_ids(self) -> list[int]:
+        return [p.user_id for p in self.people]
+
+    @assignee_ids.setter
+    def assignee_ids(self, ids: list[int]) -> None:
+        current = {p.user_id: p for p in self.people}
+        self.people = [current.get(i) or TaskAssignee(user_id=i) for i in dict.fromkeys(ids)]
+
+
+class TaskAssignee(Base):
+    __tablename__ = "task_assignees"
+    __table_args__ = (UniqueConstraint("task_id", "user_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    task_id: Mapped[int] = mapped_column(ForeignKey("tasks.id"))
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
 
 
 class TaskLink(Base):

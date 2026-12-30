@@ -81,7 +81,7 @@ def preview(project_id: int, workspace: Workspace = Depends(member_workspace),
     plan = _plan(db, workspace, _project(db, workspace, project_id))
     names = dict(db.execute(select(User.id, User.name)).all())
     return {"folder": plan["folder"], "left": plan["left"], "projects": [
-        {"name": p["card"].title[:80], "situation": p["situation"], "responsible": names.get(p["card"].assignee_id),
+        {"name": p["card"].title[:80], "situation": p["situation"], "responsible": ", ".join(names[i] for i in p["card"].assignee_ids) or None,
          "tasks": len(p["subtasks"]) + len(p["items"]) + p["keep"], "keeps_card": p["keep"]} for p in plan["projects"]]}
 
 
@@ -127,8 +127,8 @@ def convert(project_id: int, workspace: Workspace = Depends(member_workspace),
         columns = {name: BoardColumn(project_id=project.id, name=name, position=i) for i, name in enumerate(DEFAULT_COLUMNS)}
         db.add_all(columns.values())
         db.flush()
-        if card.assignee_id:
-            db.add(ProjectResponsible(project_id=project.id, user_id=card.assignee_id))
+        for person in card.assignee_ids:
+            db.add(ProjectResponsible(project_id=project.id, user_id=person))
         security.audit(db, user, "projeto_criado", project.name, workspace_id=workspace.id, project_id=project.id,
                        detail=f'convertido do cartão TH-{card.id} do projeto "{board.name}"')
         position, copies = 0, {}

@@ -25,7 +25,7 @@ export function filterTasks(tasks: Task[], filter: Filter, lastColumn?: number) 
       return t.due >= isoToday() && t.due <= isoToday(key === 'week' ? 7 : 30)
     }
     if (term && !plain(t.title).includes(term) && !`th-${t.id}`.includes(term)) return false
-    if (filter.assignee.length && !filter.assignee.includes(t.assignee_id ?? 0)) return false
+    if (filter.assignee.length && !(t.assignee_ids.length ? t.assignee_ids : [0]).some((id) => filter.assignee.includes(id))) return false
     if (filter.status.length && !filter.status.includes(done ? 'done' : 'open')) return false
     if (filter.priority.length && !filter.priority.includes(t.priority)) return false
     if (filter.label.length && !filter.label.some((id) => t.label_ids?.includes(id))) return false
@@ -80,7 +80,7 @@ export default function Filters({ filter, onChange, userId, members, labels }: P
               value={filter.text} onChange={(e) => onChange({ ...filter, text: e.target.value })} />
           </label>
           <fieldset>
-            <legend>Responsável</legend>
+            <legend>Responsáveis</legend>
             {check('assignee', 0, 'Sem responsável')}
             {check('assignee', userId, 'Atribuídas a mim')}
             {others.length > 0 && (

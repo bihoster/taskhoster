@@ -79,16 +79,14 @@ def save_settings(data: Settings, user: User = Depends(security.current_user), d
 @router.post("/tasks/{task_id}/assume", status_code=204)
 def assume_task(task_id: int, workspace: Workspace = Depends(member_workspace),
                 user: User = Depends(security.current_user), db: Session = Depends(get_db)):
-    """A pessoa pega a tarefa. Num projeto livre, passa a responder por ele."""
+    """A pessoa entra na tarefa, junto de quem já está. Num projeto livre, passa a responder por ele."""
     access.require(db, user, "tarefa.editar", workspace.id)
     task = _task(db, workspace, task_id)
     project = _project(db, workspace, task.project_id)
-    if task.assignee_id not in (None, user.id):
-        raise HTTPException(409, f"A tarefa é de {db.get(User, task.assignee_id).name}")
     if project.situation in timing.STOPPED:
         raise HTTPException(409, "O projeto está parado. Retome antes de iniciar uma tarefa.")
-    if task.assignee_id is None:
-        task.assignee_id = user.id
+    if user.id not in task.assignee_ids:
+        task.assignee_ids = [*task.assignee_ids, user.id]
         security.audit(db, user, "tarefa_alterada", f"TH-{task.id}", workspace_id=workspace.id, task_id=task.id,
                        detail="assumiu a tarefa")
     if not _people(db, project):

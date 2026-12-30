@@ -12,7 +12,7 @@ from app import mailer, security
 from app.appearance import zone_of
 from app.db import get_db
 from app.membership import areas_of, open_projects, sees_project
-from app.models import BoardColumn, Notification, Project, Task, User, Workspace
+from app.models import BoardColumn, Notification, Project, Task, TaskAssignee, User, Workspace
 from app.schemas import NotificationOut
 
 router = APIRouter(prefix="/api/notifications")
@@ -44,7 +44,7 @@ def _warn_due(db: Session, user: User) -> None:
     tasks = db.scalars(
         select(Task).join(Project, Project.id == Task.project_id)
         .join(Workspace, Workspace.id == Project.workspace_id)
-        .where(Workspace.id.in_(areas_of(user.id)), Task.project_id.in_(open_projects(user.id)), Task.assignee_id == user.id, Task.due <= today + timedelta(days=1), Task.done.is_not(True),
+        .where(Workspace.id.in_(areas_of(user.id)), Task.project_id.in_(open_projects(user.id)), Task.people.any(TaskAssignee.user_id == user.id), Task.due <= today + timedelta(days=1), Task.done.is_not(True),
                Task.archived.is_not(True), Workspace.archived.is_not(True),
                Project.archived.is_not(True))
     ).all()
@@ -68,7 +68,7 @@ def _warn_due(db: Session, user: User) -> None:
 def _still_true(db: Session, user: User, notice: Notification, task: Task, last: dict[int, int]) -> bool:
     """Aviso de prazo so vale enquanto a tarefa continuar do jeito que o gerou."""
     kind, due = notice.due_key.split(":", 1)
-    if task.assignee_id != user.id or task.done or task.archived or not task.due or task.due.isoformat() != due:
+    if user.id not in task.assignee_ids or task.done or task.archived or not task.due or task.due.isoformat() != due:
         return False
     if (kind == "late") != (task.due < datetime.now(zone_of(db)[1]).date()):
         return False

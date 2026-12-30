@@ -17,7 +17,7 @@ def test_comentar_mencionar_e_avisar(admin):
     bruno = admin.post("/api/users", json=BRUNO).json()["id"]
     admin.post("/api/workspaces/1/members", json={"user_id": bruno})
     task = admin.post(f"{base}/projects/{project}/tasks", json={"title": "A", "column_id": columns[0]}).json()["id"]
-    admin.patch(f"{base}/tasks/{task}", json={"assignee_id": bruno})
+    admin.patch(f"{base}/tasks/{task}", json={"assignee_ids": [bruno]})
     sent = admin.post(f"{base}/tasks/{task}/comments", json={"body": " @Bruno Teste pode ver? @Ana Exemplo "})
     assert sent.status_code == 201
     assert [c["who"] for c in admin.get(f"{base}/tasks/{task}/comments").json()] == ["Ana Exemplo"]

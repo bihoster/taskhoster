@@ -6,7 +6,7 @@ import Icon from './Icon.tsx'
 
 type Props = { task: Task; members: User[]; onChange: (change: TaskChange) => void }
 
-/** Lapis do cartao: muda responsavel, prazo e prioridade sem abrir a tarefa. */
+/** Lapis do cartao: muda responsaveis, prazo e prioridade sem abrir a tarefa. */
 export default function QuickEdit({ task, members, onChange }: Props) {
   const { open, setOpen, containerRef, triggerRef } = useDropdownMenu()
   const [place, setPlace] = useState<CSSProperties>({})
@@ -39,16 +39,21 @@ export default function QuickEdit({ task, members, onChange }: Props) {
       </button>
       {open && (
         <div className="filter-panel quick-panel" style={place}>
-          <label className="filter-field">
-            <span>Responsável</span>
-            <select className="input" autoFocus value={task.assignee_id ?? ''} onChange={(e) => onChange({ assignee_id: e.target.value ? Number(e.target.value) : null })}>
-              <option value="">Ninguém</option>
-              {members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-            </select>
-          </label>
+          <fieldset className="filter-field">
+            <legend>Responsáveis</legend>
+            <div className="quick-people">
+              {members.map((m) => (
+                <label key={m.id}>
+                  <input type="checkbox" checked={task.assignee_ids.includes(m.id)}
+                    onChange={(e) => onChange({ assignee_ids: e.target.checked ? [...task.assignee_ids, m.id] : task.assignee_ids.filter((id) => id !== m.id) })} />
+                  {m.name}
+                </label>
+              ))}
+            </div>
+          </fieldset>
           <label className="filter-field">
             <span>Prazo</span>
-            <input className="input" type="date" key={task.due} defaultValue={task.due ?? ''}
+            <input className="input" type="date" autoFocus key={task.due} defaultValue={task.due ?? ''}
               onBlur={(e) => e.target.value !== (task.due ?? '') && onChange({ due: e.target.value || null })}
               onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
           </label>

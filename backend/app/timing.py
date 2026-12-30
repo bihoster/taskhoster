@@ -1,4 +1,4 @@
-"""Tempo por tarefa. Conta sozinho enquanto a tarefa está numa coluna que conta, com uma pessoa, só no expediente.
+"""Tempo por tarefa. Conta sozinho, para cada responsável, enquanto a tarefa está numa coluna que conta, só no expediente.
 
 Toda mudança passa por um único ponto, antes de o banco gravar: assim arraste, lista, automação e reversão dão no mesmo."""
 
@@ -10,8 +10,8 @@ from sqlalchemy.orm import Session
 
 from app.appearance import zone_of
 from app.membership import sees_project, takes_part
-from app.models import (BoardColumn, FolderAccess, GroupArea, GroupMember, Membership, Project, ProjectAccess, Task, TimeEntry, User,
-                        WorkTime, Workspace, now)
+from app.models import (BoardColumn, FolderAccess, GroupArea, GroupMember, Membership, Project, ProjectAccess, Task, TaskAssignee, TimeEntry,
+                        User, WorkTime, Workspace, now)
 
 STOPPED = ("pausado", "encerrado")
 # Mudancas aqui podem tirar alguem de um projeto, e ai o tempo dessa pessoa precisa parar
@@ -101,28 +101,28 @@ def _still_in(db: Session, project: Project, user_id: int) -> bool:
 def sync(db: Session, task: Task) -> None:
     """Abre ou fecha o período da tarefa conforme onde ela está e com quem."""
     project = db.get(Project, task.project_id)
-    runs = (task.assignee_id is not None and not task.done and not task.archived and not project.archived
-            and not project.deleted and project.situation not in STOPPED and task.column_id in timed_columns(db, project.id))
-    runs = runs and _still_in(db, project, task.assignee_id)
-    wanted = task.assignee_id if runs else None
-    moment, found = now(), False
+    runs = (not task.done and not task.archived and not project.archived and not project.deleted
+            and project.situation not in STOPPED and task.column_id in timed_columns(db, project.id))
+    wanted = {person for person in task.assignee_ids if _still_in(db, project, person)} if runs else set()
+    moment = now()
     for entry in db.scalars(select(TimeEntry).where(TimeEntry.task_id == task.id, TimeEntry.ended_at.is_(None),
                                                      TimeEntry.manual.is_(False))):
-        if entry.user_id == wanted:
-            found = True
+        if entry.user_id in wanted:
+            wanted.discard(entry.user_id)
             continue
         entry.seconds = seconds_of(db, entry, moment)
         entry.ended_at = moment
-    if wanted and not found:
-        db.add(TimeEntry(task_id=task.id, user_id=wanted, started_at=moment))
+    for person in sorted(wanted):
+        db.add(TimeEntry(task_id=task.id, user_id=person, started_at=moment))
 
 
 @event.listens_for(Session, "after_flush")
 def _remember(db: Session, _context) -> None:
     if any(isinstance(item, ACCESS) for item in (*db.new, *db.dirty, *db.deleted)):
         db.info["timing_people"] = True
-    for item in (*db.new, *db.dirty):
-        for model, key, value in ((Task, "timing_tasks", "id"), (Project, "timing_projects", "id"),
+    # Incluir ou tirar um responsavel nem sempre marca a tarefa como alterada
+    for item in (*db.new, *db.dirty, *db.deleted):
+        for model, key, value in ((Task, "timing_tasks", "id"), (TaskAssignee, "timing_tasks", "task_id"), (Project, "timing_projects", "id"),
                                   (BoardColumn, "timing_projects", "project_id")):
             if isinstance(item, model):
                 db.info.setdefault(key, set()).add(getattr(item, value))

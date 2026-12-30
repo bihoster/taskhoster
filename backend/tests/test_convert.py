@@ -19,7 +19,7 @@ def _setup(admin):
 def test_quadro_vira_pasta_e_cartoes_viram_projetos(admin):
     base, board, new, bruno = _setup(admin)
     sales, costs = new("Painel de vendas", "Em revisão"), new("Painel de custos", "A fazer")
-    admin.patch(f"{base}/tasks/{sales}", json={"assignee_id": bruno})
+    admin.patch(f"{base}/tasks/{sales}", json={"assignee_ids": [bruno]})
     admin.post(f"{base}/tasks/{sales}/checklist", json={"text": "Modelar"})
     admin.post(f"{base}/tasks/{sales}/comments", json={"body": "combinado"})
     sub = admin.post(f"{base}/tasks/{sales}/subtasks", json={"title": "Publicar"}).json()["id"]

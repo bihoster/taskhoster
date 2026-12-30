@@ -3,10 +3,10 @@ import type { Task } from '../api.ts'
 import { filterTasks, NO_FILTER } from './Filters.tsx'
 
 const task = (id: number, more: Partial<Task>): Task =>
-  ({ id, column_id: 1, lane_id: null, title: 'Revisão', description: '', assignee_id: null, due: null, priority: 'Média', ...more })
+  ({ id, column_id: 1, lane_id: null, title: 'Revisão', description: '', assignee_ids: [], due: null, priority: 'Média', ...more })
 
 const tasks = [
-  task(1, { title: 'Relatório', assignee_id: 9, due: '2020-01-01' }),
+  task(1, { title: 'Relatório', assignee_ids: [9], due: '2020-01-01' }),
   task(2, { due: '2020-01-01', column_id: 2 }),
   task(3, { priority: 'Alta', label_ids: [4] }),
 ]

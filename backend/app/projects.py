@@ -100,14 +100,20 @@ def _place(db: Session, task: Task, before_id: int | None) -> bool:
 
 
 def _others_task(db: Session, user: User, task: Task, data: TaskPatch) -> None:
-    """Tarefa de outra pessoa nao e tomada nem iniciada por quem nao e gestor do quadro."""
-    if task.assignee_id in (None, user.id) or manages(db, user, db.get(Project, task.project_id)):
-        return
-    takes = "assignee_id" in data.model_fields_set and data.assignee_id == user.id
-    starts = data.column_id is not None and data.column_id != task.column_id \
+    """Tirar outra pessoa e so de quem criou a tarefa e do gestor. Iniciar a tarefa dos outros, so entrando nela."""
+    wanted = task.assignee_ids if data.assignee_ids is None else data.assignee_ids
+    removes = set(task.assignee_ids) - set(wanted) - {user.id}
+    starts = bool(task.assignee_ids) and user.id not in wanted and data.column_id not in (None, task.column_id) \
         and data.column_id in timing.timed_columns(db, task.project_id)
-    if takes or starts:
-        raise HTTPException(409, f"A tarefa é de {db.get(User, task.assignee_id).name}")
+    if not (removes or starts) or manages(db, user, db.get(Project, task.project_id)):
+        return
+    if starts:
+        names = ", ".join(db.get(User, i).name for i in task.assignee_ids)
+        raise HTTPException(409, f"A tarefa é de {names}")
+    creator = db.scalar(select(AuditLog.actor_id).where(AuditLog.action == "tarefa_criada", AuditLog.task_id == task.id)
+                        .order_by(AuditLog.id).limit(1))
+    if creator != user.id:
+        raise HTTPException(403, "Só quem criou a tarefa ou o gestor tira outra pessoa")
 
 
 @router.get("/projects", response_model=list[ProjectListOut])
@@ -292,14 +298,19 @@ def _describe(db: Session, workspace: Workspace, task: Task, field: str, value) 
         old = db.get(Lane, task.lane_id).name if task.lane_id else "Sem raia"
         new = _lane(db, task.project_id, value).name if value is not None else "Sem raia"
         return f'mudou da raia "{old}" para "{new}"'
-    if field == "assignee_id":
-        if value is None:
-            return "tirou o responsável"
-        if not takes_part(db, workspace.id, value):
-            raise HTTPException(400, "O responsável precisa participar da área")
-        if not sees_project(db, task.project_id, value):
-            raise HTTPException(400, "O responsável precisa participar deste projeto")
-        return f"definiu {db.get(User, value).name} como responsável"
+    if field == "assignee_ids":
+        added = [i for i in value if i not in task.assignee_ids]
+        for person in added:
+            if not takes_part(db, workspace.id, person):
+                raise HTTPException(400, "O responsável precisa participar da área")
+            if not sees_project(db, task.project_id, person):
+                raise HTTPException(400, "O responsável precisa participar deste projeto")
+        names = lambda ids: ", ".join(db.get(User, i).name for i in ids)
+        removed = [i for i in task.assignee_ids if i not in value]
+        parts = [f"incluiu {names(added)} como responsável"] if added else []
+        if removed:
+            parts.append(f"tirou {names(removed)} dos responsáveis")
+        return " e ".join(parts)
     if field == "title":
         return f'mudou o título de "{task.title}" para "{value}"'
     if field == "description":
@@ -345,16 +356,21 @@ def change_task(task_id: int, data: TaskPatch, workspace: Workspace = Depends(me
     was_finished = recurrence.finished(db, task)
     for field in data.model_fields_set - {"before_id"}:
         value = getattr(data, field)
-        if value is None and field not in ("assignee_id", "due", "lane_id", "cover", "requester", "start", "recurrence", "points", "sprint_id"):
+        if field == "assignee_ids" and value is not None:
+            value = list(dict.fromkeys(value))
+            if set(value) == set(task.assignee_ids):
+                continue
+        if value is None and field not in ("due", "lane_id", "cover", "requester", "start", "recurrence", "points", "sprint_id"):
             continue
         if value == getattr(task, field):
             continue
         detail = _describe(db, workspace, task, field, value)
         plain = lambda v: v.isoformat() if isinstance(v, date) else v
         undo = {"type": "task", "task_id": task.id, "field": field, "before": plain(getattr(task, field)), "after": plain(value)}
+        added = [i for i in value if i not in task.assignee_ids] if field == "assignee_ids" else []
         setattr(task, field, value)
-        if field == "assignee_id" and value is not None:
-            notify(db, db.get(User, value), user, task, f'colocou você como responsável por TH-{task.id} "{task.title}"', "assigned")
+        for person in added:
+            notify(db, db.get(User, person), user, task, f'colocou você como responsável por TH-{task.id} "{task.title}"', "assigned")
         security.audit(db, user, "tarefa_alterada", f"TH-{task.id}", workspace_id=workspace.id, task_id=task.id,
                        detail=detail, undo=undo)
     # A coluna pode ter sido excluida enquanto a tarefa estava arquivada

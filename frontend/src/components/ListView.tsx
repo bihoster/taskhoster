@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { POINTS, type Column, type Label, type Sprint, type Task, type TaskChange, type User } from '../api.ts'
+import { type BulkChange, POINTS, type Column, type Label, type Sprint, type Task, type TaskChange, type User } from '../api.ts'
 import { day, plain } from '../format.ts'
 import AssigneePicker from './AssigneePicker.tsx'
+import Avatars from './Avatars.tsx'
 import Calendar from './Calendar.tsx'
 import { dueState, KIND, PRIORITY } from './Card.tsx'
 import BulkBar from './BulkBar.tsx'
@@ -12,12 +13,12 @@ import UserAvatar from './UserAvatar.tsx'
 
 type Props = { tasks: Task[]; columns: Column[]; members: User[]; onOpen: (id: number) => void; all?: Task[]; labels?: Label[]; sprints?: Sprint[]
   // So quem pode editar recebe: aparecem as caixas de marcar
-  onBulk?: (ids: number[], change: TaskChange) => Promise<void>
+  onBulk?: (ids: number[], change: BulkChange) => Promise<void>
   // Com isto, as celulas viram campos de escolha
   onChange?: (id: number, change: TaskChange) => void }
 
 const ORDER = { Alta: 0, Média: 1, Baixa: 2 }
-const HEADS = ['Número', 'Título', 'Situação', 'Responsável', 'Prazo', 'Prioridade', 'Pontos'] as const
+const HEADS = ['Número', 'Título', 'Situação', 'Responsáveis', 'Prazo', 'Prioridade', 'Pontos'] as const
 
 const avatar = (name: string) => (name ? <UserAvatar name={name} /> : <span className="list-nobody"><Icon name="person" size={15} /></span>)
 const dueIcon = (due: [string, string] | null) => <Icon name={due?.[0] === 'done' ? 'check_circle' : 'schedule'} size={14} />
@@ -29,14 +30,15 @@ const priorityMark = (priority: Task['priority']) => (
 export default function ListView({ tasks, columns, members, onOpen, all = tasks, labels = [], sprints = [], onBulk, onChange }: Props) {
   const [marked, setMarked] = useState<number[]>([])
   const [sort, setSort] = useState<{ by: (typeof HEADS)[number]; up: boolean }>({ by: 'Número', up: true })
-  const owner = (t: Task) => members.find((m) => m.id === t.assignee_id)?.name ?? ''
+  const owners = (t: Task) => members.filter((m) => t.assignee_ids.includes(m.id)).map((m) => m.name)
+  const owner = (t: Task) => owners(t).join(', ')
   const position = (t: Task) => columns.findIndex((c) => c.id === t.column_id)
 
   const value = (t: Task): string | number => {
     if (sort.by === 'Título') return plain(t.title)
     if (sort.by === 'Situação') return position(t)
     // Sem responsavel e sem prazo vao para o fim
-    if (sort.by === 'Responsável') return plain(owner(t)) || '~'
+    if (sort.by === 'Responsáveis') return plain(owner(t)) || '~'
     if (sort.by === 'Prazo') return t.due ?? '~'
     if (sort.by === 'Prioridade') return ORDER[t.priority]
     if (sort.by === 'Pontos') return t.points ?? 99
@@ -108,8 +110,8 @@ export default function ListView({ tasks, columns, members, onOpen, all = tasks,
                         options={columns.map((c) => ({ value: c.id, label: c.name }))} onChange={(column_id) => onChange(t.id, { column_id })} />
                     </td>
                     <td className="list-owner list-edit" onClick={(e) => e.stopPropagation()}>
-                      <Chip label="Responsável" value={name || 'Sem responsável'} empty={!name} tone="list-cell" icon={avatar(name)}>
-                        {(close) => <AssigneePicker members={members} value={t.assignee_id} onPick={(assignee_id) => { close(); if (assignee_id !== t.assignee_id) onChange(t.id, { assignee_id }) }} />}
+                      <Chip label="Responsáveis" value={name || 'Sem responsável'} empty={!name} tone="list-cell" icon={name ? <Avatars names={owners(t)} /> : avatar(name)}>
+                        {() => <AssigneePicker members={members} value={t.assignee_ids} onChange={(assignee_ids) => onChange(t.id, { assignee_ids })} />}
                       </Chip>
                     </td>
                     <td className="list-due list-edit" onClick={(e) => e.stopPropagation()}>
@@ -126,7 +128,7 @@ export default function ListView({ tasks, columns, members, onOpen, all = tasks,
                 ) : (
                   <>
                     <td><span className={`list-status ${stage}`}>{columns[position(t)]?.name}</span></td>
-                    <td className="list-owner"><span className={name ? 'list-person' : 'list-person none'}>{avatar(name)}{name || 'Sem responsável'}</span></td>
+                    <td className="list-owner"><span className={name ? 'list-person' : 'list-person none'}>{name ? <Avatars names={owners(t)} /> : avatar(name)}{name || 'Sem responsável'}</span></td>
                     <td className="list-due">
                       {due ? <span className={`card-due ${due[0]}`} title={due[1]}>{dueIcon(due)}{day(t.due!)}</span> : <span className="list-empty">-</span>}
                     </td>

@@ -216,7 +216,7 @@ def delete_item(task_id: int, item_id: int, workspace: Workspace = Depends(membe
 
 def _duplicate(db: Session, task: Task, column_id: int, title: str) -> Task:
     """Copia do cartao com etiquetas e checklists, no fim da coluna."""
-    fields = ("project_id", "lane_id", "description", "assignee_id", "due", "priority", "kind", "cover", "requester", "start", "points")
+    fields = ("project_id", "lane_id", "description", "assignee_ids", "due", "priority", "kind", "cover", "requester", "start", "points")
     copy = Task(column_id=column_id, title=title, position=_next_position(db, task.project_id),
                 **{name: getattr(task, name) for name in fields})
     db.add(copy)
